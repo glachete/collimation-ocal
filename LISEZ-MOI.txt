@@ -1,4 +1,4 @@
-﻿Collimation OCAL 0.1.0-beta.5 · bêta publique
+﻿Collimation OCAL 0.1.0-beta.6 · bêta publique
 
 Pour Newton sous Windows 10/11, Python 64 bits 3.11 ou plus récent.
 Seul le montage OCAL 4.1 sur Newton 356/1650 a été essayé au télescope.
@@ -41,3 +41,9 @@ pour le relire. Seul ce résumé est destiné au partage. Il est remplacé à ch
 export. Précise séparément ton modèle d’OCAL et l’étape qui a posé problème.
 Le programme lit le Center Code dans OcalQt sans le modifier.
 N’envoie ni le dossier donnees ni le journal brut. Aucun envoi automatique.
+
+Mises à jour
+Au démarrage, si tu es en ligne, le programme lit sur GitHub le numéro de la dernière
+version et te prévient si elle est plus récente. Rien ne s’installe tout seul.
+Ferme Collimation, puis décompresse le nouveau ZIP au même endroit, en remplaçant les
+fichiers : tes réglages, dans le dossier donnees, sont gardés.

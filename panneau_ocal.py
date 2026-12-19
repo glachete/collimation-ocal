@@ -433,3 +433,49 @@ class Info:
         if self.f.winfo_exists():
             self.dessiner()
             self.f.after(300, self.suivre)
+
+
+def rendre_maj(version, actuelle, survol=None):
+    """Petite fenetre « nouvelle version ». Rend (image, zones cliquables)."""
+    m = 22
+    lignes = couper('Version %s, la tienne est %s.' % (version, actuelle), 19, L - 2 * m) + couper(
+        'Décompresse-la dans le même dossier : tes réglages sont gardés.', 19, L - 2 * m)
+    h = 74 + len(lignes) * 28 + 16 + 52 + m
+    c, zones = Dessin(h), []
+    c.texte(m, 38, 'Nouvelle version disponible', 28, BLANC, True)
+    for i, t in enumerate(lignes):
+        c.texte(m, 86 + i * 28, t, 19, TEXTE)
+    y, x = h - m - 52, m
+    for ev, t in (('telecharger', 'Télécharger'), ('fermer', 'Plus tard')):
+        l, s, principal = large(t, 20, True) + 52, survol == ev, ev == 'telecharger'
+        zones.append((x, y, x + l, y + 52, ev))
+        c.carte(x, y, x + l, y + 52, (melange(CYAN, BLANC, .35) if s else CYAN) if principal else SURVOL if s else CARTE,
+                None if principal else BORD, 26, 0 if principal else 1)
+        c.texte(x + l / 2, y + 26, t, 20, HAUT if principal else BLANC, True, 'mm')
+        x += l + 9
+    return c.im.resize((L, round(h)), Image.LANCZOS), zones
+
+
+class Maj(Info):
+    """Meme fenetre que le mode d'emploi, posee devant Collimation. clic('telecharger') ouvre la page."""
+    def __init__(self, root, version, actuelle, clic):
+        self.versions = version, actuelle
+        super().__init__(root, lambda: (), lambda: False, clic)
+        root.update_idletasks()
+        self.f.geometry('+%d+%d' % (root.winfo_x(), root.winfo_y() + 60))
+
+    def cliquer(self, ev):
+        if ev:
+            if ev != 'fermer':
+                self.clic(ev)
+            self.f.destroy()
+
+    def dessiner(self):
+        etat = self.survol, langue.active()
+        if etat != self.etat:
+            self.etat = etat
+            self.f.title(tr('Nouvelle version disponible'))
+            im, self.zones = ajuster(*rendre_maj(*self.versions, self.survol), True)
+            self.photo = ImageTk.PhotoImage(im, master=self.f)
+            self.c.configure(width=im.width, height=im.height)
+            self.c.itemconfigure(self.image, image=self.photo)

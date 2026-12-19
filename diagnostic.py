@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = '0.1.0-beta.5'
+VERSION = '0.1.0-beta.6'
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
 BORD = re.compile(r'Étapes OCAL (po|secondaire|primaire) focus (\d{1,4}) expo (-?\d{1,2}) GD HB R \[\s*' +

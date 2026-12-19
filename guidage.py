@@ -16,7 +16,7 @@ Toutes les phrases viennent d'une liste finie (PHRASES + etapes_ocal) : voix nat
 from pathlib import Path
 from collections import deque
 from contextlib import contextmanager
-import ctypes, hashlib, json, queue, re, subprocess, sys, threading, time, traceback
+import ctypes, hashlib, json, queue, re, subprocess, sys, threading, time, traceback, webbrowser
 if __name__ == '__main__':       # un module manque sur ce PC : proposer de l'installer au lieu de s'arreter sans rien dire
     import installation
     installation.garde()
@@ -35,6 +35,7 @@ import ocal_modele as MO
 import trois_vis as TV
 import tailles
 import rotation_ocal as RT
+import maj
 import parcours_ocal as PO
 
 BASE = Path(__file__).resolve().parent
@@ -403,7 +404,7 @@ class Panneau(threading.Thread):
         finally:
             # Libérer les références Tk depuis le thread qui a créé l'interface.
             import gc
-            self.root = self.page = None
+            self.root = self.page = self.page_maj = None
             gc.collect()
 
     def run_visuel(self):
@@ -441,6 +442,8 @@ class Panneau(threading.Thread):
         root.geometry('+%d+%d' % bureau().droite)
 
         afficher_aide = not self.demo and not info_masquee()
+        if not self.demo:
+            maj.surveiller(lambda v: self.q.put(('maj', v)))
 
         def poll():
             nonlocal afficher_aide
@@ -459,6 +462,9 @@ class Panneau(threading.Thread):
                         f.message = val
                     elif genre == 'actions':
                         f.boutons = {**val, 'stop': 'Stop'} if val.get('ok') != 'Fermer' else dict(val)
+                    elif genre == 'maj':
+                        self.page_maj = panneau_ocal.Maj(root, val, maj.VERSION, lambda ev: webbrowser.open(maj.PAGE))
+                        log('Nouvelle version disponible', val)
                     elif genre == 'place':
                         root.geometry('+%d+%d' % bureau().droite)
             except queue.Empty:
@@ -1835,6 +1841,7 @@ class Guide:
         releve = False              # OK recu pendant la lecon : attend cinq images neuves
         t, ecarts = horloge(), []
         perdu = placee = False
+        lissage = RO.Lissage()
         fenetre = tr('OCAL en direct')          # nom garde jusqu'au bout, meme si la langue change
         suite, sombre = deque(maxlen=12), False
         vue_a_jour = doute = False
@@ -1866,7 +1873,7 @@ class Guide:
         def montrer_direct(im, d):
             nonlocal placee
             try:
-                cv2.imshow(fenetre, np.hstack((gauche.image(), RO.gros_plan(im, centre, d, rayon or 24., cote))))
+                cv2.imshow(fenetre, np.hstack((gauche.image(), RO.gros_plan(im, centre, d, rayon or 24., cote, lissage))))
                 if not placee:
                     try:
                         cv2.setMouseCallback(fenetre, gauche.souris)       # molette : zoom sur le reticule
@@ -2501,6 +2508,8 @@ class GuideOeil(Guide):
         Rend True si l'OCAL a ete touche."""
         if not isinstance(self.flux, FX.Flux) or RT.fait():
             return False
+        if TV.TroisVis('secondaire').appris:        # vis deja apprises : ce telescope n'est pas nouveau (utilisateur, 19/12)
+            return False
 
         def demander(texte, ok, non=None):
             self.ui.msg(texte)
@@ -2822,9 +2831,10 @@ class GuideOeil(Guide):
             self.bord_capteur = None if b is None else tuple(b[:2])
             self.tableau(d, b)
             revoir, self.revoir_secondaire = getattr(self, 'revoir_secondaire', False), False
+            self.finition = False
             if revoir and m:                            # deja dans la tolerance, mais le reticule ne suit pas l'araignee
-                phrase = 'oeil_encore'
-            elif PO.bords_ok(d, b, telescope.marges()) and self.affiner(d):
+                phrase, self.finition = 'oeil_encore', True
+            elif PO.bords_ok(d, b, telescope.marges()) and self.affiner(d, b):
                 phrase = 'oeil_encore'
             elif PO.bords_ok(d, b, telescope.marges()):
                 self.disque, self.bord, self.hauteur = d, b, b[1]
@@ -2834,22 +2844,24 @@ class GuideOeil(Guide):
                 return False
             phrase = 'oeil_encore'
 
-    def affiner(self, d):
-        """Disque valide mais perfectible : utilisateur choisit. True s'il veut affiner."""
-        limite, ecarts = telescope.marges()['disque'], PO.par_vis(d, (0, 0))
-        n = max(('A', 'support'), key=ecarts.get)
-        ecart = ecarts[n]
-        if ecart <= telescope.AFFINER * limite:
+    def affiner(self, d, b):
+        """Dans la tolerance mais perfectible : le sens reste affiche et utilisateur choisit (19/12). True s'il affine."""
+        vis = TV.TroisVis('secondaire')
+        sens = TV.sens_abc(vis) if vis.appris else dict.fromkeys('ABC', 0)
+        fines = PO.marges_fines(d, b, telescope.FIN)
+        conseil = PO.conseil(d, b, fines, sens)
+        if not conseil or 'incertain' in conseil:
             return False
-        texte = ('Vis A : %s px, maximum %s px. C’est bon, mais tu peux affiner.' if n == 'A' else
-                 'Support du secondaire : %s px, maximum %s px. C’est bon, mais tu peux affiner.')
-        self.ui.msg(texte % (PO.px(ecart), PO.px(limite)))
+        self.montrer_vis(TV.lignes_abc(vis, PO.gestes(d, b, fines, sens), True, PO.par_vis(d, b), telescope.marges()))
+        self.ui.msg('C’est bon. Pour affiner : %s' % conseil)
         self.actions(ok='Affiner', non='Continuer')
         rep = self.attendre(('ok', 'non', 'stop'), rappel=float('inf'))
+        self.montrer_vis([])
         if rep == 'stop':
             raise Arret()
-        log('%s a %.1f px, affiner : %s' % (n, ecart, rep == 'ok'))
-        return rep == 'ok'
+        log('Affiner', conseil, rep == 'ok', {n: round(float(v), 1) for n, v in PO.par_vis(d, b).items()})
+        self.finition = rep == 'ok'
+        return self.finition
 
     def montrer_ocalqt(self):
         """Rend la camera a OcalQt et y pose le centre valide, les cercles et la mise au point de la seance."""
@@ -2990,7 +3002,11 @@ class GuideOeil(Guide):
                 self.tableau()
                 continue
             marges = telescope.marges()
-            marges = {**marges, 'disque': telescope.AFFINER * marges['disque']}     # on vise plus fin que la tolerance ; « Controler » reste possible avant
+            dedans = xy is not None and bord is not None and PO.bords_ok(xy, bord, marges)       # vert : dans la tolerance
+            fines = PO.marges_fines(xy, bord, telescope.FIN)
+            # On vise plus fin que la tolerance ; « Controler » reste possible avant.
+            marges = {**marges, 'disque': telescope.AFFINER * marges['disque'],
+                      **(telescope.FIN if getattr(self, 'finition', False) else {})}
             if not auto and xy is not None and bord is not None:
                 courant = np.array([*xy, *bord])
                 if origine is None:
@@ -3008,10 +3024,13 @@ class GuideOeil(Guide):
             if xy is None or bord is None:
                 self.montrer_vis([])
             else:
-                g = PO.gestes(xy, bord, marges, sens)
-                self.montrer_vis(TV.lignes_abc(vis, g, not g, PO.par_vis(xy, bord), telescope.marges()))
-            conseil = PO.conseil(xy, bord, marges, sens) or (
-                'Garde le tube immobile.' if auto else 'Clique sur Contrôler après correction.')
+                g = (not dedans and PO.gestes(xy, bord, marges, sens)) or PO.gestes(xy, bord, fines, sens)
+                self.montrer_vis(TV.lignes_abc(vis, g, dedans, PO.par_vis(xy, bord), telescope.marges()))
+            conseil = PO.conseil(xy, bord, marges, sens)
+            fin = PO.conseil(xy, bord, fines, sens) if dedans else None
+            if fin and 'incertain' not in fin and (conseil or not auto):
+                conseil = 'C’est bon. Pour affiner : %s' % fin
+            conseil = conseil or ('Garde le tube immobile.' if auto else 'Clique sur Contrôler après correction.')
             if fige and not PO.bords_ok(xy, bord, marges):
                 conseil += ' Puis clique sur Contrôler.'
             self.ui.msg(conseil)

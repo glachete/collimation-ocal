@@ -87,6 +87,14 @@ def bords_ok(disque, bord, marges, bruit=0.):
     return abs(bord[0]) <= marges['position'] + bruit and max(map(abs, disque[:2])) <= marges['disque'] + bruit
 
 
+def marges_fines(disque, bord, fin):
+    """Marges qui ne laissent ressortir que la vis la plus loin du but : pour affiner, on commence par elle."""
+    if disque is None or bord is None:
+        return fin
+    pire = max(par_vis(disque, bord).values()) - 1e-6
+    return {**fin, 'position': max(fin['position'], pire), 'disque': max(fin['disque'], pire)}
+
+
 def gestes(disque, bord, marges, sens=None):
     """Vis a tourner maintenant : {vis: (px, +1 horaire / -1 antihoraire)} ; 'support' = rotation. Vide si tout est bon.
     Ordre du manuel : B et C pour le bord du secondaire, puis A, puis la rotation ; B et C jamais pour le disque.

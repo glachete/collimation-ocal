@@ -1,4 +1,4 @@
-﻿OCAL Collimation 0.1.0-beta.5 · public beta
+﻿OCAL Collimation 0.1.0-beta.6 · public beta
 
 For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.
 Only the OCAL 4.1 on a 356/1650 mm Newtonian has been tried on a real telescope.
@@ -42,5 +42,11 @@ Only this summary is meant to be shared. It is replaced at each export. Tell us
 separately your OCAL model and the step that caused trouble. Its field names are in French.
 The program reads the Center Code from OcalQt and never changes it.
 Do not send the "donnees" folder or the raw log. Nothing is sent automatically.
+
+Updates
+At startup, if you are online, the program reads the latest version number from GitHub
+and tells you if it is newer. Nothing installs by itself. Close Collimation, then extract
+the new ZIP to the same place and replace the files: your settings, in the "donnees"
+folder, are kept.
 
 Always check the final result on a star.

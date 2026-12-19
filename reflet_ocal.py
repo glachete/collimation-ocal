@@ -65,11 +65,33 @@ def reflet(im, d):
     return float(u + cx - q), float(v + cy - q), ray, nettete
 
 
-def gros_plan(im, centre, d, rayon_bleu, taille=720):
+class Lissage:
+    """Moyenne des dernieres images, pour l'affichage seulement : moins de grain et de carres de compression.
+    Repart de l'image neuve des que le reflet bouge : aucune trainee pendant qu'on tourne une vis."""
+    def __init__(self, nombre=8, bouge=2.5):
+        self.nombre, self.bouge, self.moyenne, self.n = nombre, bouge, None, 0
+
+    def __call__(self, z):
+        if self.moyenne is None or self.moyenne.shape != z.shape or \
+                np.abs(cv2.GaussianBlur(z - self.moyenne, (0, 0), 3)).mean() > self.bouge:
+            self.moyenne, self.n = z.copy(), 1
+        else:
+            self.n = min(self.n + 1, self.nombre)
+            self.moyenne += (z - self.moyenne) / self.n
+        return self.moyenne.copy()
+
+
+def gros_plan(im, centre, d, rayon_bleu, taille=720, lissage=None):
     """Disque sombre agrandi, contraste pousse, reticule jaune et cercle bleu sur le centre de la seance."""
     LOUPE = tailles.champs()[1]
     x0, y0 = round(centre[0]) - LOUPE, round(centre[1]) - LOUPE
     z = im[y0:y0 + 2*LOUPE, x0:x0 + 2*LOUPE].astype('f')
+    if lissage:
+        z = lissage(z)
+    # La camera compresse la couleur par carres de 16 px : couleur adoucie, details gardes dans la lumiere.
+    y = cv2.cvtColor(np.clip(z, 0, 255) / 255, cv2.COLOR_BGR2YCrCb)
+    y[..., 1:] = cv2.GaussianBlur(y[..., 1:], (0, 0), 5)
+    z = cv2.cvtColor(y, cv2.COLOR_YCrCb2BGR) * 255
     if d:
         j, i = np.mgrid[0:2*LOUPE, 0:2*LOUPE]
         dans = np.hypot(i + x0 - d[0], j + y0 - d[1]) < .85 * d[2]
@@ -77,7 +99,7 @@ def gros_plan(im, centre, d, rayon_bleu, taille=720):
             bas, haut = np.percentile(z[dans], (1, 99), axis=0)
             z = (z - bas) * 235 / np.maximum(haut - bas, 4)
     e = taille / (2 * LOUPE)
-    vue = cv2.resize(np.clip(z, 0, 255).astype('uint8'), (taille, taille), interpolation=cv2.INTER_CUBIC)
+    vue = np.clip(cv2.resize(z, (taille, taille), interpolation=cv2.INTER_CUBIC), 0, 255).astype('uint8')
     c = tuple(round((a - b + .5) * e) for a, b in zip(centre, (x0, y0)))
     cv2.line(vue, (c[0], 0), (c[0], taille), JAUNE, 1, cv2.LINE_AA)
     cv2.line(vue, (0, c[1]), (taille, c[1]), JAUNE, 1, cv2.LINE_AA)

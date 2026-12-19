@@ -172,7 +172,10 @@ def lignes(vis, xy, tol, tous_bons=False):
     if xy is None or vis.axes is None:
         return [('Vis %s   —' % n, None) for n in vis.noms]
     if tous_bons:
-        return [(_carte(n, px, tol), True) for n, (px, _) in vis.ecarts(xy).items()]
+        # vert, mais le sens reste affiche sur la vis la plus loin : on peut affiner (utilisateur, 19/12)
+        e = vis.ecarts(xy)
+        pire = max(e, key=lambda n: e[n][0])
+        return [(_carte(n, px, tol, s if n == pire and px > telescope.FIN['primaire'] else 0), True) for n, (px, s) in e.items()]
     out = []
     tous = vis.ecarts(xy)
     if all(px <= tol for px, _ in tous.values()):       # reflet hors tolerance : jamais trois feux verts (Codex, 17/12)
@@ -203,8 +206,8 @@ def sens_abc(vis):
 
 
 def lignes_abc(vis, gestes, fini, ecarts, marges):
-    """Secondaire : ecart et tolerance de chaque vis. Rouge : vis du geste en cours, hors tolerance. Neutre avec un sens :
-    dans la tolerance, on peut affiner. Les autres restent neutres tant que tout n'est pas bon."""
+    """Secondaire : ecart et tolerance de chaque vis. Rouge : vis du geste en cours, hors tolerance. Vert avec un sens :
+    tout est dans la tolerance, on peut affiner. Les autres restent neutres tant que tout n'est pas bon."""
     out = []
     for n in vis.noms:
         tol, sens = marges['disque' if n == 'A' else 'position'], gestes[n][1] if n in gestes else 0
