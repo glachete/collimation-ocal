@@ -6,7 +6,7 @@ from pathlib import Path
 
 import langue
 
-VERSION = '0.1.0-beta.7'
+VERSION = '0.1.0-beta.8'
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
 BORD = re.compile(r'Étapes OCAL (po|secondaire|primaire) focus (\d{1,4}) expo (-?\d{1,2}) GD HB R \[\s*' +

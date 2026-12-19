@@ -53,6 +53,19 @@ def par_vis(disque, bord):
     return {'A': abs(disque[1]), 'support': abs(disque[0]), 'B': abs(bord[0]), 'C': abs(bord[0])}
 
 
+def cote_hauteur(hb):
+    """Haut de l'image = ouverture du tube (manuel OCAL fig. 10, effet de la vis A, optique). Hauteur dite, jamais reglee."""
+    return 'vers l’ouverture du tube' if hb > 0 else 'vers le primaire'
+
+
+def bilan_hauteur(hb, limite, fin=1.):
+    """Phrase de fin : de combien et de quel cote le secondaire reste decale (utilisateur, 19/12). Vide sous la precision."""
+    if hb is None or not np.isfinite(hb) or abs(hb) <= fin:
+        return ''
+    return ' Hauteur du secondaire : %s px %s, %s.' % (px(hb), cote_hauteur(hb),
+                                                      'dans la tolérance' if abs(hb) <= limite else 'hors tolérance (max %s px)' % px(limite))
+
+
 def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=None):
     """Ecarts et tolerances donnes par vis. vis : {'1': px, ...} du primaire si ses directions sont connues."""
     s1, s2, s3 = stable if isinstance(stable, tuple) else (stable,)*3
@@ -71,7 +84,7 @@ def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=N
     hauteur = ligne('3  Hauteur · vert', None if bord is None else bord[1:2], marges['position'],
                     s3 and centre[2] is True)
     if hauteur[2] is False:             # alerte seule, jamais bloquante, pas de consigne sur la vis centrale
-        hauteur = (hauteur[0], hauteur[1].partition('  ')[0] + '  à surveiller', None)
+        hauteur = (hauteur[0], hauteur[1].partition('  ')[0] + '  ' + cote_hauteur(bord[1]), None)
     rayon = None if reflet is None else (float(np.hypot(*reflet)),)
     primaire = ligne('4  Primaire · bleu', rayon, marges['primaire'], confirme and centre[2] is True)
     if vis and rayon and primaire[1] != '—':         # la vis la plus loin du but
@@ -123,7 +136,8 @@ def conseil(disque, bord, marges, sens=None):
         return 'Sens %s incertain. Ne tourne rien : refais le test des vis A B C.' % ('de A' if 'A' in g else 'de B et C')
     mot = {1: 'horaire', -1: 'antihoraire'}
     if 'support' in g:
-        return 'Tourne le support du secondaire, sens %s.' % mot[g['support'][1]]
+        return ('Tourne le support du secondaire, sens %s vu de l’ouverture du tube. '
+                'S’il est bloqué, desserre à peine A B C, puis resserre.' % mot[g['support'][1]])
     if 'A' in g:
         return 'Vis A, sens %s.' % mot[g['A'][1]]
     # desserrer avant de serrer

@@ -2412,7 +2412,9 @@ class GuideOeil(Guide):
         elif texte == PHRASES['impossible']:
             return  # conserver le message exact déjà affiché
         elif texte == PHRASES['fin']:
-            texte = 'Réglage validé, contrôle final réussi.' + getattr(self, 'alerte_hauteur', '')
+            texte = ('Réglage validé, contrôle final réussi.'
+                     + PO.bilan_hauteur(getattr(self, 'hauteur', None), telescope.marges()['position'])
+                     + getattr(self, 'alerte_hauteur', ''))
         elif texte == PHRASES['accueil']:
             return                              # le message de preparation reste affiche
         for n, (cible, bord) in enumerate((('po', 'porte-oculaire'), ('secondaire', 'secondaire'), ('primaire', 'primaire')), 1):
