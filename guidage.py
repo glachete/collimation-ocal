@@ -36,6 +36,7 @@ import trois_vis as TV
 import tailles
 import rotation_ocal as RT
 import maj
+import diagnostic
 import parcours_ocal as PO
 
 BASE = Path(__file__).resolve().parent
@@ -579,6 +580,16 @@ class Panneau(threading.Thread):
             fenetre.destroy()
         self.clic(ev)
 
+    @staticmethod
+    def signaler():
+        """Prepare le diagnostic et le montre dans son dossier. Rien n'est envoye. Rend la phrase a afficher."""
+        try:
+            f = diagnostic.exporter()
+        except (OSError, ValueError):
+            return 'Aucune séance à signaler : lance d’abord la collimation.'
+        subprocess.Popen('explorer /select,"%s"' % f)
+        return 'Diagnostic-OCAL.json est prêt. Envoie-le à la personne qui t’a partagé le programme.'
+
     def info(self, root):
         """Mode d'emploi : au premier lancement, puis avec le petit « i » (utilisateur, 17/12)."""
         import panneau_ocal
@@ -592,6 +603,8 @@ class Panneau(threading.Thread):
         vue = [MO.detecter()]
 
         def clic(ev):
+            if ev == 'signaler':
+                return self.signaler()
             if ev == 'telescope':
                 d = self.telescope(root)[0]
                 def retour(e):
@@ -3076,6 +3089,12 @@ def main():
     if not lock or ctypes.get_last_error() == 183:
         sys.exit(2)
     log('=' * 20, time.strftime('%Y-%m-%d'))
+    try:                                # pour le diagnostic : quel OCAL, quel telescope, quel ecran
+        t, e, cameras = telescope.lire(), bureau(), list(MO.cameras())
+        log(diagnostic.materiel(maj.VERSION, MO.choix(), MO.reconnaitre(cameras)[0] and MO.reconnaitre(cameras)[1],
+                                t['focale'], t['diametre'], (e.largeur, e.hauteur), cameras))
+    except Exception as exc:
+        log('Materiel illisible', type(exc).__name__)
     events = queue.Queue()
     ui = Panneau(events)
     ui.start()

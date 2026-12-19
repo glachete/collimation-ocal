@@ -5,7 +5,7 @@
 A free assistant for collimating a Newtonian telescope with the OCAL electronic collimator, on Windows.
 You turn the screws. The program sets focus and exposure, measures the live OCAL image, and shows the error for each screw.
 
-**Version 0.1.0-beta.6 · public beta**
+**Version 0.1.0-beta.7 · public beta**
 
 | View through the OCAL | The program |
 |---|---|
@@ -39,7 +39,7 @@ Read [README.txt](README.txt) before the first try.
 
 ## Feedback
 
-Open an [issue](../../issues) with your telescope, your OCAL model and the step that caused trouble. You can attach `Diagnostic-OCAL.json`, made by **Export diagnostics (English).bat**; read it first. Do not send the `donnees` folder or the raw log.
+Open an [issue](../../issues) and say which step caused trouble. Attach `Diagnostic-OCAL.json`: click **i**, then **Report a problem** in the program, or run **Export diagnostics (English).bat**. It holds your OCAL model, your telescope, the measurements and where the error happened; read it first. Do not send the `donnees` folder or the raw log.
 
 This is an independent project, not affiliated with the maker of the OCAL.
 

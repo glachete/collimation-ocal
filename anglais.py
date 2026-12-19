@@ -32,6 +32,11 @@ TEXTES = [
     ('Reflet dans le cercle bleu, puis « Réticule aligné ». Molette : zoom. Test 1 2 3 facultatif, vis par vis si besoin.',
      'Reflection inside the blue circle, then “Reticle aligned”. Mouse wheel: zoom. '
      'Test 1 2 3 is optional, screw by screw if needed.'),
+    ('Signaler un problème', 'Report a problem'),
+    ('Crée un fichier à envoyer. Rien ne part tout seul.', 'Creates a file to send. Nothing is sent by itself.'),
+    ('Aucune séance à signaler : lance d’abord la collimation.', 'No session to report: run the collimation first.'),
+    ('Diagnostic-OCAL.json est prêt. Envoie-le à la personne qui t’a partagé le programme.',
+     'Diagnostic-OCAL.json is ready. Send it to the person who shared the program with you.'),
     ('Nouvelle version disponible', 'New version available'), ('Télécharger', 'Download'),
     ('Version {}, la tienne est {}.', 'Version {}, yours is {}.'),
     ('Décompresse-la dans le même dossier : tes réglages sont gardés.', 'Extract it to the same folder: your settings are kept.'),

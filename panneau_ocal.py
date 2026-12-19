@@ -327,14 +327,17 @@ ETAPES_INFO = [     # pour un proprietaire d'OCAL qui connait la collimation : s
 ]
 
 
-def rendre_info(materiel, masquer, survol=None):
+def rendre_info(materiel, masquer, survol=None, rapport=''):
     """Mode d'emploi. materiel : lignes (titre, valeur). Rend (image, zones cliquables)."""
     m, trou, marge = 22, 9, 64
     blocs = [(t, couper(x, 18, L - 2 * m - marge - 16)) for t, x in ETAPES_INFO]
     haut = lambda n: 46 + n * 24
     valeurs = [(t, couper(v, 18, L - 2 * m - 190)) for t, v in materiel]
     hm = 62 + sum(len(v) * 24 + 7 for _, v in valeurs)
-    h = 74 + sum(haut(len(x)) + trou for _, x in blocs) + hm + trou + 4 + 52 + m
+    lr = large('Signaler un problème', 18, True) + 40
+    souci = couper(rapport or 'Crée un fichier à envoyer. Rien ne part tout seul.', 16, L - 2 * m - lr - 50)
+    hs = max(60, 22 + len(souci) * 21)
+    h = 74 + sum(haut(len(x)) + trou for _, x in blocs) + hm + trou + hs + trou + 4 + 52 + m
     c, zones = Dessin(h), []
 
     def zone(x0, y0, x1, y1, ev):
@@ -366,7 +369,15 @@ def rendre_info(materiel, masquer, survol=None):
             c.texte(m + 170, yy, ligne, 18, BLANC)
             yy += 24
         yy += 7
-    y += hm + trou + 4
+    y += hm + trou
+
+    c.carte(m, y, L - m, y + hs, CARTE)
+    s = zone(m + 14, y + hs / 2 - 19, m + 14 + lr, y + hs / 2 + 19, 'signaler')
+    c.carte(m + 14, y + hs / 2 - 19, m + 14 + lr, y + hs / 2 + 19, melange(CARTE, CYAN, .3) if s else SURVOL, CYAN, 19)
+    c.texte(m + 14 + lr / 2, y + hs / 2, 'Signaler un problème', 18, CYAN, True, 'mm')
+    for i, t in enumerate(souci):
+        c.texte(m + lr + 32, y + hs / 2 + (i - (len(souci) - 1) / 2) * 21, t, 16, BLANC if rapport else TEXTE)
+    y += hs + trou + 4
 
     s = zone(m, y, m + 300, y + 52, 'masquer')
     c.carte(m, y + 13, m + 26, y + 39, CYAN if masquer else CARTE, CYAN if s or masquer else GRIS, 7, 2)
@@ -385,7 +396,7 @@ class Info:
 
     def __init__(self, root, materiel, masquee, clic):
         self.materiel, self.masquee, self.clic = materiel, masquee, clic
-        self.survol, self.zones, self.etat = None, [], None
+        self.survol, self.zones, self.etat, self.rapport = None, [], None, ''
         self.f = tk.Toplevel(root, bg='#%02x%02x%02x' % HAUT)
         self.f.resizable(False, False)
         self.f.attributes('-topmost', True)
@@ -415,15 +426,17 @@ class Info:
         if ev == 'fermer':
             self.f.destroy()
         elif ev:
-            self.clic(ev)
+            rendu = self.clic(ev)
+            if ev == 'signaler':
+                self.rapport = rendu or ''
             self.dessiner()
 
     def dessiner(self):
-        etat = tuple(map(tuple, self.materiel())), self.masquee(), self.survol, langue.active()
+        etat = tuple(map(tuple, self.materiel())), self.masquee(), self.survol, self.rapport, langue.active()
         if etat != self.etat:
             self.etat = etat
             self.f.title(tr('Mode d’emploi'))
-            im, self.zones = rendre_info(*etat[:3])
+            im, self.zones = rendre_info(*etat[:4])
             im, self.zones = ajuster(im, self.zones, True)
             self.photo = ImageTk.PhotoImage(im, master=self.f)
             self.c.configure(width=im.width, height=im.height)

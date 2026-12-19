@@ -89,6 +89,16 @@ def _anglais(t):
     return avant + e + apres
 
 
+CONNUS = [_modele(fr) for fr, _ in TEXTES if '{' in fr and '{}' not in fr]       # phrases du programme, nombres et vis seulement
+
+
+def connu(t):
+    """True si chaque phrase vient du programme, sans partie libre : elle peut figurer dans le diagnostic partage."""
+    t = _plat(t).strip()
+    entier = lambda x: x in EXACTS or any(m.fullmatch(x) for m in CONNUS)
+    return not t or entier(t) or any(entier(t[:m.end()]) and connu(t[m.end():]) for m in re.finditer(r'[.!?](?= )', t))
+
+
 def tr(t):
     """Texte a afficher dans la langue choisie ; un texte inconnu reste tel quel."""
     if active() == 'fr' or not t:

@@ -4,7 +4,9 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = '0.1.0-beta.6'
+import langue
+
+VERSION = '0.1.0-beta.7'
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
 BORD = re.compile(r'Étapes OCAL (po|secondaire|primaire) focus (\d{1,4}) expo (-?\d{1,2}) GD HB R \[\s*' +
@@ -12,26 +14,50 @@ BORD = re.compile(r'Étapes OCAL (po|secondaire|primaire) focus (\d{1,4}) expo (
 VIS = re.compile(r'Vis en direct (secondaire|primaire) ([ABC123]) \[[^]]{1,90}\] tremblement (\d{1,3}\.\d) derive (\d{1,3}\.\d) px')
 ERREURS = {'ValueError','RuntimeError','ImportError','ModuleNotFoundError','OSError','PermissionError','TimeoutError','TypeError','KeyError'}
 
+MATERIEL = re.compile(r'Materiel version (\d+\.\d+\.\d+(?:-beta\.\d+)?) ocal ([234]|auto) reconnu ([234]|non) focale (\d{2,5}) '
+                      r'diametre (\d{2,4}) ecran (\d{3,5})x(\d{3,5}) cameras \[([A-Za-z0-9 .,-]{0,200})\]')
+CAMERA = re.compile(r'(?i)(oca|usb camera|usb2|4k|hd |mg-)[a-z0-9 .-]{0,30}')   # noms generiques ; un nom personnel n'est jamais repris
+IMAGE = re.compile(r'OCAL .{1,40} image \((\d{3,5}), (\d{3,5})\) curseurs ')
+CURSEUR = re.compile(r"'Camera Parameters/(Gain|Exposure|Brightness|Focus)': (?:(None)|\{'min': (-?\d{1,6}), 'max': (-?\d{1,6}))")
+LIEU = re.compile(r'\s*File ".*?([a-z_]{2,30}\.py)", line (\d{1,5}), in ([a-z_]{1,40}|<module>)\s*$')
+DERNIERS = 6
+
+
+def materiel(version, choix, reconnu, focale, diametre, ecran, cameras):
+    """Ligne du journal relue par resume(). Aucun nom de camera personnel."""
+    noms = [c for c in cameras if CAMERA.fullmatch(c)]
+    return 'Materiel version %s ocal %s reconnu %s focale %.0f diametre %.0f ecran %dx%d cameras [%s]' % (
+        version, choix, reconnu or 'non', focale, diametre, *ecran, ', '.join(noms + ['autre'] * (len(cameras) - len(noms))))
+
 
 def resume(lignes):
     bilan = {'version': VERSION, 'python_export': '%d.%d' % sys.version_info[:2], 'seance': None}
     trace = False
     for ligne in lignes:
         if not re.match(r'^\d\d:\d\d:\d\d ', ligne):
-            genre = ligne.split(':', 1)[0]
-            if trace and genre in ERREURS:
+            genre, _, suite = ligne.partition(':')
+            lieu = LIEU.match(ligne)
+            if trace and lieu and (ICI / lieu[1]).exists():     # fichiers du programme seulement
+                bilan['seance']['lieu_erreur'] = '%s ligne %s, %s' % lieu.groups()
+            elif trace and genre in ERREURS:
                 bilan['seance']['erreurs'][-1] = genre
+                if langue.connu(suite):
+                    bilan['seance']['message_erreur'] = suite.strip()
                 trace = False
             continue
         trace = False
         texte = ligne[9:].strip()
         if texte.startswith(('Depart : affichage ', '=' * 20)):
+            avant = bilan['seance'] if texte.startswith('Depart') else None
             bilan['seance'] = {'bords': {}, 'vis': {}, 'erreurs': [], 'trois_references': False}
+            if avant and 'materiel' in avant:
+                bilan['seance']['materiel'] = avant['materiel']
         s = bilan['seance']
         if s is None:
             continue
         b = BORD.fullmatch(texte)
         v = VIS.fullmatch(texte)
+        m, i = MATERIEL.fullmatch(texte), IMAGE.match(texte)
         if b:
             nom, f, e, x, y, r = b.groups()
             s['bords'][nom] = dict(focus=int(f), exposition=int(e), x_px=round(float(x),2),
@@ -39,6 +65,15 @@ def resume(lignes):
         elif v:
             miroir, vis, bruit, derive = v.groups()
             s['vis'][miroir + ' ' + vis] = dict(bruit_px=float(bruit), derive_px=float(derive))
+        elif m:
+            s['materiel'] = dict(version=m[1], ocal_choisi=m[2], ocal_reconnu=m[3], focale=int(m[4]), diametre=int(m[5]),
+                                 ecran=[int(m[6]), int(m[7])], cameras=m[8])
+        elif i:
+            s['image'] = [int(i[1]), int(i[2])]
+            s['curseurs'] = {n: 'absent' if rien else [int(a), int(b)] for n, rien, a, b in CURSEUR.findall(texte)}
+        elif texte.startswith('Panneau '):
+            if langue.connu(texte[8:]):
+                s['derniers_messages'] = (s.get('derniers_messages', []) + [ligne[9:].strip()[8:]])[-DERNIERS:]
         elif texte.startswith('Reference impossible, '):
             s['erreurs'].append('reference_indisponible')
         elif texte.startswith('Refus '):
@@ -75,7 +110,6 @@ def exporter(dossier=ICI):
 
 
 if __name__ == '__main__':
-    import langue
     if '--en' in sys.argv:
         langue.choisir('en', garder=False)
     try:
