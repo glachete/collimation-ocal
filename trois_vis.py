@@ -1,0 +1,224 @@
+"""Ecart d'un reflet selon chacune des trois vis d'un miroir (demande de utilisateur, 16/12).
+
+Meme modele pour le secondaire (A, B, C) et le primaire (1, 2, 3). Pour chaque vis on connait la direction dans
+laquelle le reflet part quand on la tourne dans le sens horaire. L'ecart affiche est la part du decalage portee par
+cette direction. Reperes : px capteur, x > 0 a droite, y > 0 en HAUT.
+Les vis ne sont pas independantes : en ramener deux a zero ramene aussi la troisieme.
+"""
+import json
+import time
+from pathlib import Path
+import donnees
+
+import numpy as np
+
+import telescope
+
+FICHIER = donnees.fichier('vis_collimation.json')      # directions apprises
+NOMS = {'secondaire': 'ABC', 'primaire': '123'}
+# Secondaire : directions observees le 13/12 (vis_secondaire.json, dont l'axe y pointe vers le bas).
+# Valables pour le XX14g seulement : un autre telescope passe par le test vis par vis.
+DEFAUT = {'secondaire': {'A': (-.381, .925), 'B': (.793, -.609), 'C': (-.584, -.812)}}
+BOUGE = 3.0         # deplacement minimal (px) pour apprendre une direction
+# Mouvement demande pendant le test : 5 px au primaire donnaient des axes faux de 50 degres (essai reel, 17/12).
+VISE = {'secondaire': 8, 'primaire': 15}
+MINI = {'secondaire': 5, 'primaire': 10}
+
+
+class TroisVis:
+    def __init__(self, miroir, fichier=None):
+        self.scope = telescope.cle()
+        self.pas = {}               # px parcourus pendant le test, pour un huitieme de tour
+        self.appris = False         # True : directions mesurees par le test sur ce telescope
+        self.miroir, self.noms, self.fichier = miroir, NOMS[miroir], Path(fichier or FICHIER)
+        try:
+            lu = json.loads(self.fichier.read_text(encoding='utf8'))[self.scope][miroir]
+            self.axes = {n: self._unite(lu['axes'][n]) for n in self.noms}
+            self.pas = lu.get('pas', {})
+            self.appris = True
+        except (OSError, ValueError, KeyError, TypeError):
+            d = DEFAUT.get(miroir) if self.scope == telescope.cle(telescope.DEFAUT) else None
+            self.axes = {n: self._unite(d[n]) for n in self.noms} if d else None
+
+    @staticmethod
+    def _unite(v):
+        v = np.asarray(v, float)
+        n = np.linalg.norm(v)
+        if v.shape != (2,) or not np.isfinite(n) or n < .01:
+            raise ValueError('Direction de vis invalide')
+        return v / n
+
+    def ecarts(self, xy):
+        """{vis: (px, sens)} ; sens +1 = horaire, -1 = antihoraire, pour ramener le reflet au centre."""
+        out = {}
+        for n in self.noms:
+            v = float(self.axes[n] @ np.asarray(xy, float))
+            out[n] = abs(v), (-1 if v > 0 else 1)
+        return out
+
+    def bon(self, xy, tol):
+        return all(px <= tol for px, _ in self.ecarts(xy).values())
+
+    def apprendre(self, axes):
+        """Retient trois directions. Refuse (False) si elles ne permettent pas d'aller partout."""
+        pas = {n: round(float(np.linalg.norm(axes[n])), 1) for n in self.noms}
+        axes = {n: self._unite(axes[n]) for n in self.noms}
+        angles = np.sort([np.arctan2(a[1], a[0]) for a in axes.values()])
+        trous = np.diff(np.append(angles, angles[0] + 2 * np.pi))
+        if np.degrees(trous.min()) < 40 or np.degrees(trous.max()) > 200:       # theorie : 120 degres
+            return False
+        self.axes, self.pas, self.appris = axes, pas, True
+        try:
+            tout = json.loads(self.fichier.read_text(encoding='utf8'))
+        except (OSError, ValueError):
+            tout = {}
+        tout.setdefault(self.scope, {})[self.miroir] = {'pas': pas, 'axes': {n: [round(float(c), 4) for c in a] for n, a in axes.items()},
+                             'date': time.strftime('%Y-%m-%d %H:%M')}
+        self.fichier.write_text(json.dumps(tout, indent=1), encoding='utf8')
+        return True
+
+
+def roles(vis):
+    """Ce que fait chaque vis tournee dans le sens horaire, en clair."""
+    cotes = ('à droite', 'en haut à droite', 'en haut', 'en haut à gauche', 'à gauche', 'en bas à gauche', 'en bas',
+             'en bas à droite')
+    out = []
+    for n in vis.noms:
+        a = vis.axes[n]
+        c = cotes[round(np.degrees(np.arctan2(a[1], a[0])) / 45) % 8]
+        out.append('Vis %s horaire : %s' % (n, c) + (' (%.0f px)' % vis.pas[n] if n in vis.pas else ''))
+    return out
+
+
+class Lecon:
+    """Apprentissage : utilisateur tourne chaque vis une fois dans le sens horaire, on regarde ou part le reflet."""
+    def __init__(self, vis, retour=False, seules=None):
+        """retour : chaque vis est remise en place avant la suivante, sinon elles se mettent en tension (utilisateur, 17/12).
+        seules : refaire ces vis-la seulement, les autres gardent leur axe appris (utilisateur, 17/12)."""
+        self.vis, self.reste, self.axes, self.avant = vis, list(seules or vis.noms), {}, None
+        self.seules = list(seules) if seules else None
+        if seules:
+            self.axes = {n: vis.axes[n] * vis.pas.get(n, 1.) for n in vis.noms if n not in seules}
+        self.retour, self.revenir, self.reste_px = retour, None, 0.
+
+    @property
+    def nom(self):
+        return self.revenir or (self.reste[0] if self.reste else None)
+
+    def etat_retour(self, xy):
+        """Même critère sur la vue en direct et sur la médiane après le geste."""
+        axe = self.axes[self.revenir]
+        distance = np.linalg.norm(axe)
+        d = np.asarray(xy, float) - self.avant
+        limite = .60 * distance
+        if np.linalg.norm(d) <= limite:
+            return 'proche'
+        projection = float(d @ axe) / distance
+        if np.linalg.norm(d - projection * axe / distance) > limite:
+            return 'hors_axe'
+        return 'pas_revenue' if projection > 0 else 'depassee'
+
+    def mesurer(self, xy):
+        """Position apres un clic OK. Rend 'depart', 'muette', 'retour', 'pas_revenue', 'depassee', 'hors_axe', 'suivante', 'finie' ou 'refusee'."""
+        xy = np.asarray(xy, float)
+        if self.avant is None:
+            self.avant = xy.copy()
+            return 'depart'
+        d = xy - self.avant
+        if self.revenir:
+            self.reste_px = float(np.linalg.norm(d))
+            etat = self.etat_retour(xy)
+            if etat != 'proche':
+                return etat
+            # La direction vient de l'aller. Le retour réel sert de départ à la vis suivante.
+            self.revenir, self.avant = None, xy.copy()
+            return self._suite()
+        if np.linalg.norm(d) < BOUGE:
+            return 'muette'
+        n = self.reste.pop(0)
+        self.axes[n] = d
+        if self.retour:
+            self.revenir = n                            # avant ne bouge pas : c'est la position a retrouver
+            return 'retour'
+        self.avant = xy.copy()
+        return self._suite()
+
+    def _suite(self):
+        if self.reste:
+            return 'suivante'
+        return 'finie' if self.vis.apprendre(self.axes) else 'refusee'
+
+
+def lignes_lecon(lecon):
+    """Pendant le test : ce qu'a deplace chaque vis deja tournee, et laquelle tourner."""
+    return [('Vis %s   %.0f px   %s' % (n, np.linalg.norm(lecon.axes[n]), 'à remettre' if n == lecon.revenir else 'vue'),
+             None if n == lecon.revenir else True) if n in lecon.axes else
+            ('Vis %s   —' % n + ('   à tourner' if lecon.avant is not None and n == lecon.nom else ''), None)
+            for n in lecon.vis.noms]
+
+
+FLECHE = {1: '↻', -1: '↺'}
+SENS = {1: 'horaire', -1: 'antihoraire'}
+
+
+def lignes(vis, xy, tol, tous_bons=False):
+    """Lignes du panneau : (texte, True vert / False rouge / None gris)."""
+    if xy is None or vis.axes is None:
+        return [('Vis %s   —' % n, None) for n in vis.noms]
+    if tous_bons:
+        return [('Vis %s   %.0f px' % (n, px), True) for n, (px, _) in vis.ecarts(xy).items()]
+    out = []
+    tous = vis.ecarts(xy)
+    if all(px <= tol for px, _ in tous.values()):       # reflet hors tolerance : jamais trois feux verts (Codex, 17/12)
+        pire = max(tous, key=lambda n: tous[n][0])
+        return [('Vis %s   %.1f px   %s %s' % (n, px, FLECHE[s], SENS[s]), False) if n == pire else
+                ('Vis %s   %.1f px' % (n, px), None) for n, (px, s) in tous.items()]
+    for n, (px, sens) in tous.items():
+        bon = px <= tol
+        out.append(('Vis %s   %.0f px' % (n, px) + ('' if bon else '   %s %s' % (FLECHE[sens], SENS[sens])), bon))
+    return out
+
+
+NET = .25           # part minimale de la direction dans l'axe utile pour en tirer un sens
+
+
+def sens_abc(vis):
+    """{vis: -1} si le test l'a montree inverse du XX14g, {vis: 0} si son sens est incertain. A se juge en hauteur,
+    B et C en largeur. B et C doivent tirer le disque en sens opposes ; sinon aucun des deux n'est conseille (Codex)."""
+    if vis.axes is None:
+        return {n: 0 for n in 'ABC'}
+    out = {}
+    for n, k in (('A', 1), ('B', 0), ('C', 0)):
+        v = vis.axes[n][k]
+        out[n] = 0 if abs(v) < NET else int(np.sign(v * DEFAUT['secondaire'][n][k]))
+    if out['B'] != out['C']:
+        out['B'] = out['C'] = 0
+    return {n: s for n, s in out.items() if s != 1}
+
+
+def lignes_abc(vis, gestes, fini):
+    """Secondaire : seules les vis du geste en cours sont rouges, comme le conseil ; les autres restent neutres."""
+    return [('Vis %s   %.0f px   %s %s' % (n, gestes[n][0], FLECHE[gestes[n][1]], SENS[gestes[n][1]]), False)
+            if n in gestes and gestes[n][1] else ('Vis %s   %s' % (n, 'ok' if fini else '—'), True if fini else None) for n in vis.noms]
+
+
+def lignes_secondaire(vis, disque, bord, marges):
+    """Panneau du secondaire, a lire de haut en bas : on corrige la premiere ligne rouge.
+    disque = (x, y) du reflet du primaire ; bord = (x, y) du bord du secondaire ; None si illisible."""
+    def ligne(nom, v, tol, sens):
+        bon = abs(v) <= tol
+        return '%s   %.0f px' % (nom, abs(v)) + ('' if bon else '   ' + sens[v < 0]), bon
+
+    if bord is None:
+        out = [('Position   —', None), ('Hauteur   —', None)]
+    else:
+        out = [ligne('Position', bord[0], marges['position'], ('trop à droite', 'trop à gauche'))]
+        texte, bon = ligne('Hauteur', bord[1], marges['position'], ('trop haut', 'trop bas'))
+        out.append((texte, bon or None))        # gris : a surveiller, la vis centrale n'est jamais demandee
+    if disque is None or bord is None:
+        out.append(('Rotation   —', None))
+    elif not out[0][1]:
+        out.append(('Rotation   après la position', None))      # B et C deplacent aussi le disque
+    else:
+        out.append(ligne('Rotation', disque[0], marges['disque'], ('↺ antihoraire', '↻ horaire')))
+    return out + lignes(vis, disque, marges['disque'])

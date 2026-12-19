@@ -1,0 +1,43 @@
+﻿Collimation OCAL 0.1.0-beta.4 · bêta publique
+
+Pour Newton sous Windows 10/11, Python 64 bits 3.11 ou plus récent.
+Seul le montage OCAL 4.1 sur Newton 356/1650 a été essayé au télescope.
+Des tailles de 130 à 400 mm et des rapports f/4 à f/8 ont été simulés.
+Les autres configurations restent expérimentales. Utilise le mode visuel.
+
+Langue
+Le bouton FR | EN, en haut de la fenêtre, change la langue à tout moment.
+
+Installation
+1. Installe OcalQt séparément et vérifie que tu vois l’image et ton Center Code.
+2. Décompresse tout dans un dossier accessible en écriture. Garde-le à cet endroit.
+3. Double-clique sur « Installer Collimation ». Prévois Internet pour les dépendances.
+   Si nécessaire, indique OcalQt.exe et crée le raccourci. Un raccourci Collimation
+   déjà présent sur le bureau peut être remplacé. Renomme-le avant si tu veux le garder.
+
+Premier essai sans tourner les vis
+1. Monte l’OCAL au porte-oculaire et garde la même orientation. Oriente le tube
+   vers un fond clair uniforme, loin du Soleil. Ne vise jamais le Soleil.
+2. Lance Collimation. Indique la focale native et le diamètre du miroir en mm.
+   Compare le Center Code avec celui de ton appareil. En cas de doute, arrête.
+3. Laisse le tube immobile. La première fois, le programme apprend la taille des
+   trois contours avant les mises au point. Compte plusieurs minutes. Vérifie le centrage
+   sur le porte-oculaire avant d’accepter un changement X/Y.
+4. Pour un nouveau télescope, un contrôle du centrage de l’OCAL est proposé. Tourne
+   l’OCAL d’un quart de tour à chaque mesure, toujours dans le même sens, jusqu’au
+   retour au départ. Enfonce-le et serre-le pareil. « Plus tard » le repropose au
+   prochain lancement. Rien n’est corrigé.
+5. À « Prêt », vérifie les contours. Si un bord est douteux, ne règle aucune vis.
+   Un bord incertain peut persister même si sa taille a été apprise. Contrôle
+   l’uniformité et la lumière du fond avant de recommencer. Un reflet sur la
+   tranche du secondaire peut fausser son centre. Si la mesure reste incertaine,
+   arrête la séance. Ne te fie pas aux consignes de vis si le bord est mal identifié.
+   Stop ferme aussi OcalQt. Pour une séance ultérieure, étalonne A B C puis 1 2 3
+   sur ton propre instrument avant de te fier aux directions indiquées.
+
+En cas de problème
+Après une séance, lance « Exporter le diagnostic ». Ouvre Diagnostic-OCAL.json
+pour le relire. Seul ce résumé est destiné au partage. Il est remplacé à chaque
+export. Précise séparément ton modèle d’OCAL et l’étape qui a posé problème.
+Le programme lit le Center Code dans OcalQt sans le modifier.
+N’envoie ni le dossier donnees ni le journal brut. Aucun envoi automatique.

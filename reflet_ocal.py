@@ -1,0 +1,132 @@
+"""Etape 4 : rendre visible le reflet de l'OCAL dans le primaire (tache coloree au milieu du disque sombre).
+
+Manuel p. 21-22 : reticule sur l'araignee, cercle bleu concentrique au reflet de l'OCAL. La pastille du primaire
+n'est jamais utilisee (utilisateur, 15/12). Le reflet est tres sombre a cote du fond clair : il lui faut sa propre
+pose et sa propre mise au point, cherchees a chaque seance. L'OCAL etant au foyer du primaire, son reflet est vu
+comme tres lointain : sa mise au point est du cote du primaire ou au-dela (petites valeurs), jamais du PO.
+"""
+import cv2
+import numpy as np
+
+import tailles
+
+JAUNE, BLEU, VERT, ROUGE = (60, 220, 255), (255, 150, 60), (80, 220, 80), (80, 80, 255)
+
+
+def disque(im, centre):
+    """Disque sombre au milieu du primaire : (x, y, rayon) dans l'image, ou None."""
+    CHAMP, _, r_max = tailles.champs()      # recherche autour du centre (px capteur)
+    x0, y0 = round(centre[0]) - CHAMP, round(centre[1]) - CHAMP
+    g = cv2.GaussianBlur(im[y0:y0 + 2*CHAMP, x0:x0 + 2*CHAMP].max(axis=2), (5, 5), 0)
+    bas, haut = np.percentile(g, 2), np.percentile(g, 85)
+    if haut - bas < 25:
+        return None
+    m = cv2.morphologyEx((g < (bas + haut) / 2).astype('uint8'), cv2.MORPH_OPEN, np.ones((25, 25), 'uint8'))  # ote les branches
+    n, _, st, ce = cv2.connectedComponentsWithStats(m)
+    if n < 2:
+        return None
+    k = 1 + st[1:, cv2.CC_STAT_AREA].argmax()
+    r = float(np.sqrt(st[k, cv2.CC_STAT_AREA] / np.pi))
+    return (ce[k][0] + x0, ce[k][1] + y0, r) if 20 < r < r_max else None
+
+
+def niveau(im, d):
+    """Lumiere du disque sombre, sans son bord."""
+    x, y, r = d
+    q = int(r * .6)
+    return float(np.median(im[round(y) - q:round(y) + q, round(x) - q:round(x) + q].max(axis=2)))
+
+
+def reflet(im, d):
+    """Tache de l'OCAL dans le disque : (x, y, rayon, nettete) ou None. La couleur la separe du fond noir ;
+    le profil median par couronne ignore les poussieres."""
+    x, y, r = d
+    q = int(r) + 4
+    cx, cy = round(x), round(y)
+    z = cv2.GaussianBlur(im[cy - q:cy + q, cx - q:cx + q].astype('f'), (0, 0), 1.5)
+    c = z[:, :, 0] + z[:, :, 2] - 2 * z[:, :, 1]            # magenta
+    j, i = np.mgrid[0:2*q, 0:2*q].astype('f')
+    dans = np.hypot(i - (x - cx + q), j - (y - cy + q)) < .86 * r
+    bas, haut = np.percentile(c[dans], (12, 88))
+    if haut - bas < 4:
+        return None
+    n, l, st, ce = cv2.connectedComponentsWithStats(((c > (bas + haut) / 2) & dans).astype('uint8'))
+    if n < 2:
+        return None
+    k = 1 + st[1:, cv2.CC_STAT_AREA].argmax()
+    u, v = ce[k]
+    ray = float(np.sqrt(st[k, cv2.CC_STAT_AREA] / np.pi))
+    if not .25 * r < ray < .84 * r:
+        return None
+    h = np.hypot(i - u, j - v)
+    profil = np.array([np.median(c[(h >= a) & (h < a + 2) & dans]) if ((h >= a) & (h < a + 2) & dans).sum() > 8 else np.nan
+                       for a in range(0, int(r), 2)])
+    nettete = float(np.nanmax(-np.diff(profil)) / (haut - bas))
+    return float(u + cx - q), float(v + cy - q), ray, nettete
+
+
+def gros_plan(im, centre, d, rayon_bleu, taille=720):
+    """Disque sombre agrandi, contraste pousse, reticule jaune et cercle bleu sur le centre de la seance."""
+    LOUPE = tailles.champs()[1]
+    x0, y0 = round(centre[0]) - LOUPE, round(centre[1]) - LOUPE
+    z = im[y0:y0 + 2*LOUPE, x0:x0 + 2*LOUPE].astype('f')
+    if d:
+        j, i = np.mgrid[0:2*LOUPE, 0:2*LOUPE]
+        dans = np.hypot(i + x0 - d[0], j + y0 - d[1]) < .85 * d[2]
+        if dans.sum() > 50:
+            bas, haut = np.percentile(z[dans], (1, 99), axis=0)
+            z = (z - bas) * 235 / np.maximum(haut - bas, 4)
+    e = taille / (2 * LOUPE)
+    vue = cv2.resize(np.clip(z, 0, 255).astype('uint8'), (taille, taille), interpolation=cv2.INTER_CUBIC)
+    c = tuple(round((a - b + .5) * e) for a, b in zip(centre, (x0, y0)))
+    cv2.line(vue, (c[0], 0), (c[0], taille), JAUNE, 1, cv2.LINE_AA)
+    cv2.line(vue, (0, c[1]), (taille, c[1]), JAUNE, 1, cv2.LINE_AA)
+    cv2.circle(vue, c, round(rayon_bleu * e), BLEU, 2, cv2.LINE_AA)
+    return vue
+
+
+def ensemble(im, centre, vert, rouge, taille=720, zoom=1., coin=(0., 0.)):
+    """Vue a la pose du primaire : araignee, reticule, cercles vert et rouge. zoom et coin (px capteur) : partie montree."""
+    n = im.shape[0]
+    q = max(8, round(n / zoom))
+    x0, y0 = (int(np.clip(round(a), 0, n - q)) for a in coin)
+    e = taille / q
+    vue = cv2.resize(im[y0:y0 + q, x0:x0 + q], (taille, taille), interpolation=cv2.INTER_AREA if e < 1 else cv2.INTER_CUBIC)
+    c = tuple(round((a - b) * e) for a, b in zip(centre, (x0, y0)))
+    for r, couleur in ((vert, VERT), (rouge, ROUGE)):
+        cv2.circle(vue, c, round(r * e), couleur, 1, cv2.LINE_AA)
+    q = round(rouge * e)
+    cv2.line(vue, (c[0], c[1] - q), (c[0], c[1] + q), JAUNE, 1, cv2.LINE_AA)
+    cv2.line(vue, (c[0] - q, c[1]), (c[0] + q, c[1]), JAUNE, 1, cv2.LINE_AA)
+    return vue
+
+
+class Vue:
+    """Vue de l'araignee, agrandie a la molette autour de la souris (utilisateur, 17/12). L'image reste celle du capteur."""
+    ZOOM_MAX = 12.
+
+    def __init__(self, centre, vert, rouge, taille=720):
+        self.centre, self.vert, self.rouge, self.taille = centre, vert, rouge, taille
+        self.zoom, self.coin, self.im, self.rendu = 1., (0., 0.), None, None
+
+    def poser(self, im):
+        self.im, self.rendu = im.copy(), None
+
+    def molette(self, x, y, cran):
+        """Un cran vers l'avant agrandit ; le point sous la souris ne bouge pas."""
+        if self.im is None or not (0 <= x < self.taille and 0 <= y < self.taille):
+            return
+        n, avant = self.im.shape[0], self.zoom
+        self.zoom = float(np.clip(avant * 1.25 ** cran, 1., self.ZOOM_MAX))
+        self.coin = tuple(float(np.clip(c + p / self.taille * n * (1 / avant - 1 / self.zoom), 0, n - n / self.zoom))
+                          for c, p in zip(self.coin, (x, y)))
+        self.rendu = None
+
+    def souris(self, ev, x, y, drapeaux, _=None):
+        if ev == cv2.EVENT_MOUSEWHEEL:
+            self.molette(x, y, 1 if drapeaux > 0 else -1)
+
+    def image(self):
+        if self.rendu is None:
+            self.rendu = ensemble(self.im, self.centre, self.vert, self.rouge, self.taille, self.zoom, self.coin)
+        return self.rendu

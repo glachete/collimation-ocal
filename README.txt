@@ -1,0 +1,46 @@
+﻿OCAL Collimation 0.1.0-beta.4 · public beta
+
+For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.
+Only the OCAL 4.1 on a 356/1650 mm Newtonian has been tried on a real telescope.
+Sizes from 130 to 400 mm and focal ratios from f/4 to f/8 have been simulated.
+Other setups remain experimental. Use the visual mode.
+
+Language
+The program opens in French if Windows is in French, otherwise in English.
+The FR | EN button at the top of the window switches at any time.
+
+Installation
+1. Install OcalQt separately and check that you can see the image and your Center Code.
+2. Extract everything to a folder you can write to. Keep it there.
+3. Double-click "Install Collimation (English)". Internet is needed to download the modules.
+   If asked, locate OcalQt.exe, then create the shortcut. A Collimation shortcut already
+   on the Desktop may be replaced. Rename it first if you want to keep it.
+
+First try, without turning any screws
+1. Put the OCAL in the focuser and always keep the same orientation. Point the tube
+   at an even, bright background, far from the Sun. Never point at the Sun.
+2. Start Collimation. Enter the native focal length and the mirror diameter in mm.
+   Compare the Center Code with the one for your device. If in doubt, stop.
+3. Keep the tube still. The first time, the program learns the size of the three
+   outlines before focusing. Allow several minutes. Check the centering on the
+   focuser before accepting any X/Y change.
+4. For a new telescope, a check of the OCAL centering is offered. Rotate the OCAL a
+   quarter turn for each measurement, always in the same direction, until it is back
+   where it started. Insert and tighten it the same way each time. "Later" offers it
+   again at the next start. Nothing is corrected.
+5. When "Ready" appears, check the outlines. If an edge looks doubtful, do not adjust
+   any screw. An uncertain edge can remain even if its size has been learned. Check
+   that the background is even and bright enough before trying again. A reflection on
+   the edge of the secondary can shift its measured center. If the measurement is
+   still uncertain, stop the session. Do not trust the screw instructions if the edge
+   is wrongly identified. Stop also closes OcalQt. For a later session, calibrate
+   A B C and then 1 2 3 on your own instrument before trusting the directions shown.
+
+If something goes wrong
+After a session, run "Export diagnostics (English)". Open Diagnostic-OCAL.json to read it.
+Only this summary is meant to be shared. It is replaced at each export. Tell us
+separately your OCAL model and the step that caused trouble. Its field names are in French.
+The program reads the Center Code from OcalQt and never changes it.
+Do not send the "donnees" folder or the raw log. Nothing is sent automatically.
+
+Always check the final result on a star.

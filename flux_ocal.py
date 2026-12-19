@@ -1,0 +1,260 @@
+"""Flux direct du capteur OCAL pour le guidage : images natives, curseurs regles selon la lumiere.
+
+OcalQt et ce module ne peuvent pas avoir la camera en meme temps : ouvrir() la prend (bouton Close d'OcalQt),
+fermer() la lui rend (Open). Les cercles n'existent plus a l'image : le centre est celui du porte-oculaire mesure.
+
+Curseurs, dans l'ordre demande par utilisateur : gain au minimum, exposition, luminosite 32 ; le gain ne monte que
+si l'exposition est deja au maximum, et la luminosite seulement si le gain l'est aussi. Aucune valeur d'un jour
+d'essai n'est acquise : tout est cherche a chaque seance. Le fond clair (plafond ou ciel) sert de reference de lumiere : la pose
+« base » est la plus longue qui ne le brule pas. Le primaire se mesure a la base. Pour le secondaire et le
+porte-oculaire, dans la partie sombre, base + 3 n'est qu'une premiere idee : poses_du_bord() (mesure_ocal)
+mesure la lumiere sur le bord lui-meme et parcourt au besoin toute l'echelle().
+"""
+import sys
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+import ocal_modele as MO
+
+LARGEUR, HAUTEUR = 4000, 3000
+DEMI = 730                  # demi-cote de la zone lue autour du centre (le porte-oculaire fait 675 px de rayon)
+CENTER_CODE = (2012, 1521)  # lu dans OcalQt, jamais ecrit : point du capteur vise par les cercles a X = Y = 0
+CP = 'Camera Parameters/'
+CURSEURS = {CP + 'Gain': cv2.CAP_PROP_GAIN, CP + 'Exposure': cv2.CAP_PROP_EXPOSURE,
+            CP + 'Brightness': cv2.CAP_PROP_BRIGHTNESS, CP + 'Focus': cv2.CAP_PROP_FOCUS}
+NOMS = {CP + 'Gain': 'Gain', CP + 'Exposure': 'Exposure', CP + 'Brightness': 'Brightness', CP + 'Focus': 'Focus'}
+BRULE = 235                 # niveau au-dessus duquel le fond clair est considere comme brule
+GARDE = 120, 250            # fond clair admis sans toucher a la pose deja validee
+SOMBRE = 110                # en dessous, une pose plus longue serait utile
+NEUTRE = 32                 # luminosite de depart
+
+
+def luminosites(plage):
+    return [v for v in (48, 64) if v <= plage['max']]
+
+
+class BordAbsent(ValueError):
+    """Occultation possible pendant le réglage des curseurs."""
+
+
+class ContourIllisible(ValueError):
+    """Image disponible, mais bord trop décalé ou instable pour la mesure."""
+
+
+class Flux:
+    famille, natif, hauteur = '4', (LARGEUR, HAUTEUR), HAUTEUR      # modele d'OCAL, fixe par ouvrir()
+
+    def __init__(self, log=print):
+        self.log, self.cap, self.pilote, self.temoin = log, None, None, None
+        self.lum = NEUTRE               # luminosite retenue pour la lumiere du moment
+        self.centre = None              # centre du porte-oculaire sur le capteur (px)
+        self.regler_tailles()
+
+    demi, part = DEMI, 1.
+
+    def regler_tailles(self):
+        """Zone lue et couronne de lumiere a la taille vue sur ce telescope (tailles.py)."""
+        import tailles
+        c = self.centre if self.centre is not None else CENTER_CODE
+        bord = int(min(c[0], LARGEUR - c[0], c[1], self.hauteur - c[1])) - 22      # X/Y peut encore bouger de 20 px
+        self.demi = max(DEMI, min(round(DEMI * tailles.facteur('po')), bord))
+        self.part = tailles.facteur('primaire')
+
+    def ouvrir(self):
+        from proprietes import Proprietes
+        nom, self.famille = MO.actualiser()
+        self.pilote = Proprietes(nom)
+        self.avant = self.pilote.tout()
+        self.natif = MO.TAILLES[self.famille]
+        self.hauteur = round(self.natif[1] / MO.facteur(self.famille))
+        self.ecrits = {}
+        if self.famille == '4':
+            self.plages = {k: self.pilote.plage(n) for k, n in NOMS.items()}
+        else:                           # autre modele : memes unites que l'OCAL 4 pour tout le programme
+            self.reels = {k: self.avant.get(n) for k, n in NOMS.items()}
+            self.plages = {k: MO.plage_programme(n, self.reels[k]) for k, n in NOMS.items()}
+            self.log('OCAL', nom, 'image', self.natif, 'curseurs', self.reels)
+        cap = cv2.VideoCapture(self.pilote.index, cv2.CAP_DSHOW)
+        self.cap = cap
+        if not cap.isOpened():
+            self.fermer()
+            raise RuntimeError("La caméra de l'OCAL ne répond pas en direct : vérifie le câble USB.")
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.natif[0])
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.natif[1])
+        try:
+            for nom in ('Exposure', 'Focus'):           # automatismes coupes
+                if self.plages[CP + nom]['auto_possible']:
+                    self.pilote.ecrire(nom)
+            if self.famille == '4' or 'WhiteBalance' in self.avant:
+                self.pilote.ecrire('WhiteBalance', 5000)    # automatique, elle derive 6 s apres chaque reglage
+            self.brute()
+        except Exception:
+            self.fermer()
+            raise
+        self.log('Flux direct ouvert', {k.split('/')[1]: (p['min'], p['max']) for k, p in self.plages.items()})
+        return self
+
+    def fermer(self):
+        if self.cap is not None:
+            self.cap.release()
+            self.cap = None
+        for nom, d in (getattr(self, 'avant', None) or {}).items():
+            if d['manuel_possible'] and d['valeur'] is not None and nom != 'Iris':
+                try:
+                    if self.pilote.lire(nom) != (d['valeur'], d['mode']):
+                        self.pilote.ecrire(nom, d['valeur'], auto=d['mode'] == 'auto')
+                except Exception as exc:
+                    self.log('Restauration du pilote', nom, exc)
+
+    # -- Curseurs
+    def get(self, k):
+        if self.famille != '4':
+            if self.reels[k] is None:
+                return self.plages[k]['min']
+            brut = int(round(self.cap.get(CURSEURS[k])))
+            if self.ecrits.get(k, (None,))[0] == brut:      # valeur demandee, sans l'arrondi de la conversion
+                return self.ecrits[k][1]
+            return MO.de_camera(NOMS[k], brut, self.reels[k])
+        return int(round(self.cap.get(CURSEURS[k])))
+
+    def put(self, k, v):
+        p = self.plages[k]
+        v = int(np.clip(round(v), p['min'], p['max']))
+        if self.get(k) == v:
+            return
+        brut = v
+        if self.famille != '4':
+            if self.reels[k] is None:
+                return
+            brut = MO.vers_camera(NOMS[k], v, self.reels[k])
+            self.ecrits[k] = brut, v
+        if not self.cap.set(CURSEURS[k], brut):
+            raise RuntimeError('Réglage refusé par la caméra : %s' % k)
+        if k == CP + 'Focus':
+            time.sleep(.35)             # course de l'objectif
+        # deux trames portent encore l'ancien reglage (mesure du 13/12) : en attendre trois vraiment nouvelles
+        for _ in range(3):
+            self.brute()
+
+    # -- Images
+    def brute(self, delai=3.0):
+        """Prochaine trame vraiment nouvelle : le pilote ressert la derniere tant que la pose suivante dure.
+        Le bruit du capteur suffit a distinguer deux poses."""
+        t = time.monotonic()
+        while time.monotonic() - t < delai:
+            ok, im = self.cap.read()
+            if not ok or im is None or im.shape != (self.natif[1], self.natif[0], 3):
+                raise RuntimeError('Image du capteur absente ou incomplète')
+            temoin = im[800:2200:20, 1300:2700:5].copy()
+            if self.temoin is None or not np.array_equal(temoin, self.temoin):
+                self.temoin = temoin
+                if self.famille != '4':
+                    im = cv2.resize(im, (LARGEUR, self.hauteur), interpolation=cv2.INTER_LINEAR)
+                return im
+            time.sleep(.004)
+        raise RuntimeError('Image du capteur figée')
+
+    def origine(self):
+        c = self.centre if self.centre is not None else CENTER_CODE
+        return int(round(c[0])) - self.demi, int(round(c[1])) - self.demi
+
+    def image(self):
+        """Carre natif, non redimensionne, autour du centre."""
+        x0, y0 = self.origine()
+        n = 2 * self.demi
+        if min(x0, y0) < 0 or x0 + n > LARGEUR or y0 + n > self.hauteur:
+            raise ValueError('Centre hors du capteur')
+        return self.brute()[y0:y0 + n, x0:x0 + n].copy()
+
+    def centre_image(self):
+        """Centre du porte-oculaire dans l'image rendue par image()."""
+        c = self.centre if self.centre is not None else CENTER_CODE
+        x0, y0 = self.origine()
+        return float(c[0] - x0), float(c[1] - y0)
+
+    # -- Adaptation a la lumiere
+    def niveau(self, im=None):
+        """Niveau du fond clair vu dans le primaire (entre le reflet central et son bord)."""
+        if im is None:
+            im = self.image()
+        x, y = self.centre_image()
+        j, i = np.mgrid[0:im.shape[0]:6, 0:im.shape[1]:6]
+        d = np.hypot(i - x, j - y)
+        return float(np.percentile(im[::6, ::6][(d > 130*self.part) & (d < 310*self.part)].max(axis=1), 75))
+
+    def base(self, validee=None):
+        """Regle les curseurs et rend la pose de base : la plus longue qui ne brule pas le fond clair.
+        Une pose deja validee est gardee tant que la lumiere n'a pas franchement change (valide = verrouille) :
+        changer d'un cran pour rien deplace la hauteur du secondaire de 0,7 px (mesure du 15/12)."""
+        E, GAIN = CP + 'Exposure', CP + 'Gain'
+        LUM = CP + 'Brightness'
+        self.lum = NEUTRE
+        self.put(LUM, NEUTRE)
+        self.put(GAIN, self.plages[GAIN]['min'])
+        mini, maxi = self.plages[E]['min'], self.plages[E]['max']
+        if validee is not None:
+            self.put(E, validee)
+            n = self.niveau()
+            if GARDE[0] <= n <= GARDE[1]:
+                self.log('Lumiere : pose validee gardee', validee, 'fond clair %.0f/255' % n)
+                return validee
+        essais = {}
+        e = self.get(E)
+        for _ in range(maxi - mini + 3):
+            self.put(E, e)
+            essais[e] = n = self.niveau()
+            if n >= BRULE:
+                if e == mini or e - 1 in essais:
+                    e = max(mini, e - 1)
+                    break
+                e -= 1
+            else:
+                if e == maxi or essais.get(e + 1, 0) >= BRULE:
+                    break
+                e += 1
+        self.put(E, e)
+        n = essais.get(e) or self.niveau()
+        if n < SOMBRE and e == maxi:                    # pose au maximum et encore sombre : le gain, en dernier
+            g, pas = self.get(GAIN), max(1, (self.plages[GAIN]['max'] - self.plages[GAIN]['min']) // 12)
+            while n < SOMBRE and g < self.plages[GAIN]['max']:
+                g = min(g + pas, self.plages[GAIN]['max'])
+                self.put(GAIN, g)
+                n = self.niveau()
+            for lum in luminosites(self.plages[LUM]):   # luminosite en tout dernier
+                if n >= 25:
+                    break
+                self.lum = lum
+                self.put(LUM, lum)
+                n = self.niveau()
+        self.log('Lumiere : pose de base', e, 'gain', self.get(GAIN), 'luminosite', self.lum, 'fond clair %.0f/255' % n,
+                 {k: round(v) for k, v in sorted(essais.items())})
+        if n >= BRULE:
+            raise ValueError('Trop de lumière, même avec la pose la plus courte. Ne vise jamais près du Soleil.')
+        if n < 25:
+            raise BordAbsent('Presque pas de lumière, même avec tous les curseurs au maximum.')
+        return e
+
+    def echelle(self):
+        """Tous les reglages (pose, gain, luminosite), du plus sombre au plus clair, dans l'ordre des curseurs :
+        la pose, puis le gain quand elle est au maximum, puis la luminosite quand le gain l'est aussi."""
+        pe, pg, pl = (self.plages[CP + k] for k in ('Exposure', 'Gain', 'Brightness'))
+        pas = max(1, (pg['max'] - pg['min']) // 5)
+        gains = sorted({*range(pg['min'] + pas, pg['max'], pas), pg['max']})
+        return ([(e, pg['min'], NEUTRE) for e in range(pe['min'], pe['max'] + 1)]
+                + [(pe['max'], g, NEUTRE) for g in gains]
+                + [(pe['max'], pg['max'], v) for v in luminosites(pl)])
+
+    def sombre(self, base):
+        """Pose pour les bords de la partie sombre : base + 3 crans. Si la pose maximale ne suffit pas, le gain
+        remplace les crans manquants (mesure du 15/12 : sans effet jusqu'a 4, 9 = un cran, 15 = presque deux)."""
+        maxi = self.plages[CP + 'Exposure']['max']
+        manque = base + 3 - maxi
+        if manque > 0:
+            g = max(9 if manque == 1 else 15, self.get(CP + 'Gain'))
+            self.put(CP + 'Gain', g)
+            self.log('Pose au maximum : gain', self.get(CP + 'Gain'))
+        return min(base + 3, maxi)
