@@ -43,26 +43,40 @@ def tremblement(points):
 BRUIT_REFLET = 2.5
 
 
-def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True):
-    """Les trois premières lignes décrivent des écarts de bords, pas des angles mécaniques."""
+def px(v):
+    """1.25 -> « 1,2 », 5.0 -> « 5 »."""
+    return ('%.1f' % abs(v)).replace('.0', '').replace('.', ',')
+
+
+def par_vis(disque, bord):
+    """Ecart (px) que chaque vis du secondaire corrige : jamais par axe (utilisateur, 19/12)."""
+    return {'A': abs(disque[1]), 'support': abs(disque[0]), 'B': abs(bord[0]), 'C': abs(bord[0])}
+
+
+def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=None):
+    """Ecarts et tolerances donnes par vis. vis : {'1': px, ...} du primaire si ses directions sont connues."""
     s1, s2, s3 = stable if isinstance(stable, tuple) else (stable,)*3
 
-    def ligne(titre, valeurs, limite, pret=True):
+    def ligne(titre, valeurs, limite, pret=True, texte='%s px'):
         if valeurs is None or not np.isfinite(valeurs).all():
             return (titre, '—', None)
-        texte = ' / '.join('%+.1f' % v for v in valeurs).replace('.', ',') + ' px'
+        texte = texte % tuple(map(px, valeurs)) + '  max %s px' % px(limite)
         ok = max(map(abs, valeurs)) <= limite
         return titre, texte, (True if pret else None) if ok else False
 
-    position = ligne('1  Secondaire · vert', None if bord is None else bord[:1], marges['position'], s1)
-    centre = ligne('2  Disque · rouge', None if disque is None else disque[:2], marges['disque'],
-                   s2 and position[2] is True)
+    position = ligne('1  Secondaire · vert', None if bord is None else bord[:1], marges['position'], s1,
+                     'B et C · %s px')
+    centre = ligne('2  Disque · rouge', None if disque is None else (disque[1], disque[0]), marges['disque'],
+                   s2 and position[2] is True, 'A %s · support %s px')
     hauteur = ligne('3  Hauteur · vert', None if bord is None else bord[1:2], marges['position'],
                     s3 and centre[2] is True)
     if hauteur[2] is False:             # alerte seule, jamais bloquante, pas de consigne sur la vis centrale
-        hauteur = (hauteur[0], hauteur[1] + '  à surveiller', None)
+        hauteur = (hauteur[0], hauteur[1].partition('  ')[0] + '  à surveiller', None)
     rayon = None if reflet is None else (float(np.hypot(*reflet)),)
     primaire = ligne('4  Primaire · bleu', rayon, marges['primaire'], confirme and centre[2] is True)
+    if vis and rayon and primaire[1] != '—':         # la vis la plus loin du but
+        n = max(vis, key=vis.get)
+        primaire = (primaire[0], 'Vis %s · %s px  max %s px' % (n, px(vis[n]), px(marges['primaire'])), primaire[2])
     return [position, centre, hauteur, primaire]
 
 

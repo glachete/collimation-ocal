@@ -12,6 +12,7 @@ import donnees
 FICHIER = donnees.fichier('telescope.json')
 DEFAUT = {'focale': 1650., 'diametre': 356.}                        # Orion XX14g, f/4,6
 RAD_PX = 178. / 367. / 1650.
+AFFINER = .6
 MIN_PX, MAX_PX = 1., 10.        # bruit de mesure ; au-dela, rien a gagner a etre plus large
 
 
@@ -52,4 +53,5 @@ def marges(t=None):
     f, n = t['focale'], t['focale'] / t['diametre']
     n0 = DEFAUT['focale'] / DEFAUT['diametre']
     borne = lambda v: round(min(MAX_PX, max(MIN_PX, v)), 1)
+    # 'disque' valide ; AFFINER x 'disque' est ce que le programme vise (utilisateur, 19/12 : 5 px acceptes, 3 vises)
     return {'primaire': borne(.005 * n**3 / (f * RAD_PX / 2)), 'disque': borne(5. * n0 / n), 'position': 5.}

@@ -365,7 +365,7 @@ def materiel(camera, famille):
     lignes = [('Télescope', 'F %g · D %g · f/%s' % (t['focale'], t['diametre'], v(t['focale'] / t['diametre']))),
               ('OCAL', MO.CHOIX[famille] + (' (branché : %s)' % camera if camera else ' (non branché)')),
               ('Center Code', '%d / %d' % CC.attendu(camera or MO.nom) if CC.attendu(camera or MO.nom) else 'lu dans OcalQt à l’ouverture'),
-              ('Tolérances', 'Secondaire %s px · disque %s px · primaire %s px' % tuple(v(m[n]) for n in ('position', 'disque', 'primaire')))]
+              ('Tolérances', 'Vis B C %s px · vis A %s px · vis 1 2 3 %s px' % tuple(v(m[n]) for n in ('position', 'disque', 'primaire')))]
     if famille != '4':
         lignes += [('Sur ton image', 'soit %s, %s et %s px de ce modèle' % tuple(v(m[n] * k) for n in ('position', 'disque', 'primaire'))),
                    ('À savoir', 'Modèle jamais essayé : échelle à vérifier, fais d’abord un passage sans toucher aux vis')]
@@ -671,7 +671,7 @@ class Panneau(threading.Thread):
                 c = code_saisi()
                 m = telescope.marges(v)
                 f = MO.reconnaitre([vues] if vues else [], voulu())[1]
-                texte = ('F/D = %.1f\nPrimaire : %.1f px\nDisque clair : %.1f px\nPosition du secondaire : %.0f px'
+                texte = ('F/D = %.1f\nVis 1 2 3 : %.1f px\nVis A : %.1f px\nVis B C : %.0f px'
                          % (v['focale'] / v['diametre'], m['primaire'], m['disque'], m['position'])).replace('.', ',')
                 texte += '\nImage : %d × %d px' % MO.TAILLES[f]
                 if vues:
@@ -1837,7 +1837,7 @@ class Guide:
         perdu = placee = False
         fenetre = tr('OCAL en direct')          # nom garde jusqu'au bout, meme si la langue change
         suite, sombre = deque(maxlen=12), False
-        vue_a_jour = False
+        vue_a_jour = doute = False
         niv0, hors, essais, dernier = None, 0, 0, horloge()
 
         def refaire(complet):
@@ -1904,6 +1904,26 @@ class Guide:
                     self.tableau(self.disque, self.bord)
                     lecon, releve = TV.Lecon(vis), False
                     self.dire(PHRASES['lecon'])
+                elif doute and ev == 'ok':              # retour au secondaire, sans compter un essai
+                    log('Reticule pas aligne : retour au secondaire')
+                    self.montrer_vis([])
+                    try:
+                        cv2.destroyWindow(fenetre)
+                        cv2.waitKey(1)
+                    except cv2.error:
+                        pass
+                    return 'secondaire'
+                elif doute and ev == 'non':
+                    doute = pret = confirme = vue_a_jour = False
+                    ecarts.clear()
+                    serie.ajouter(horloge(), None)
+                    self.actions(mesure='Test vis')
+                    consigne()
+                elif ev == 'non' and pret and not lecon:
+                    doute, pret = True, False
+                    self.actions(ok='Revoir le secondaire', non='Retour')
+                    self.ui.msg('Croix penchée : Stop, tourne un peu l’OCAL, puis relance. '
+                                'Croix décalée : reprends le secondaire, pas les vis 1 2 3.')
                 elif ev == 'non' and lecon:
                     lecon, releve = None, False
                     if test:
@@ -1930,6 +1950,9 @@ class Guide:
                 t = horloge()
             im = fx.image()
             d = RO.disque(im, centre)
+            if doute:                                   # la vue reste en direct pendant la question
+                montrer_direct(im, d)
+                continue
             tache = d and RO.reflet(im, d)
             if vis:
                 niv = RO.niveau(im, d) if d else None
@@ -2035,7 +2058,7 @@ class Guide:
                         return 'ok'
                     if stable != pret and not lecon:
                         if stable:
-                            self.actions(ok='Réticule aligné', mesure='Test vis')
+                            self.actions(ok='Réticule aligné', non='Pas aligné')
                             self.ui.msg('Vérifie le réticule sur l’araignée à gauche, puis confirme.')
                         else:
                             self.actions(mesure='Test vis')
@@ -2178,14 +2201,16 @@ class Guide:
             if self.explique:
                 self.dire(PHRASES['explication'], garder=False)
             for essai in range(2):
-                if not self.etapes_1_a_3(strat) or not self.verifier_hauteur():
-                    return
-                while True:
-                    resultat = self.regler_primaire()
+                resultat = 'secondaire'
+                while resultat == 'secondaire':         # « Pas aligne » a l'etape 4 : le secondaire est repris
+                    if not self.etapes_1_a_3(strat) or not self.verifier_hauteur():
+                        return
+                    resultat = 'reessai'
+                    while resultat == 'reessai':
+                        resultat = self.regler_primaire()
+                    self.revoir_secondaire = resultat == 'secondaire'
                     if resultat == 'stop':
                         return
-                    if resultat != 'reessai':
-                        break
                 final = self.controle_final()
                 if final is None:
                     return
@@ -2332,7 +2357,9 @@ class GuideOeil(Guide):
         return {**m, 'primaire': m['primaire'] + EO.TOL_CONTROLE - EO.MARGE}
 
     def tableau(self, disque=None, bord=None, reflet=None, confirme=False, stable=True):
-        lignes = PO.etapes(disque, bord, self.marges_lues(), reflet, confirme, stable)
+        vis = TV.TroisVis('primaire') if reflet is not None else None
+        vis = {n: v for n, (v, _) in vis.ecarts(reflet).items()} if vis and vis.axes else None
+        lignes = PO.etapes(disque, bord, self.marges_lues(), reflet, confirme, stable, vis)
         if getattr(self, 'ligne_centre', None):
             lignes = [self.ligne_centre] + lignes
         getattr(self.ui, 'etapes', lambda lignes: None)(lignes)
@@ -2792,14 +2819,37 @@ class GuideOeil(Guide):
                 log('Bord illisible', exc)
                 m = {}
             d, b = m.get('primaire'), m.get('secondaire')
+            self.bord_capteur = None if b is None else tuple(b[:2])
             self.tableau(d, b)
-            if PO.bords_ok(d, b, telescope.marges()):
+            revoir, self.revoir_secondaire = getattr(self, 'revoir_secondaire', False), False
+            if revoir and m:                            # deja dans la tolerance, mais le reticule ne suit pas l'araignee
+                phrase = 'oeil_encore'
+            elif PO.bords_ok(d, b, telescope.marges()) and self.affiner(d):
+                phrase = 'oeil_encore'
+            elif PO.bords_ok(d, b, telescope.marges()):
                 self.disque, self.bord, self.hauteur = d, b, b[1]
                 log('Etapes 1-3 sur capteur', d, b)
                 return True
             if self.regler_a_l_oeil(phrase if m else 'oeil_loin') == 'stop':
                 return False
             phrase = 'oeil_encore'
+
+    def affiner(self, d):
+        """Disque valide mais perfectible : utilisateur choisit. True s'il veut affiner."""
+        limite, ecarts = telescope.marges()['disque'], PO.par_vis(d, (0, 0))
+        n = max(('A', 'support'), key=ecarts.get)
+        ecart = ecarts[n]
+        if ecart <= telescope.AFFINER * limite:
+            return False
+        texte = ('Vis A : %s px, maximum %s px. C’est bon, mais tu peux affiner.' if n == 'A' else
+                 'Support du secondaire : %s px, maximum %s px. C’est bon, mais tu peux affiner.')
+        self.ui.msg(texte % (PO.px(ecart), PO.px(limite)))
+        self.actions(ok='Affiner', non='Continuer')
+        rep = self.attendre(('ok', 'non', 'stop'), rappel=float('inf'))
+        if rep == 'stop':
+            raise Arret()
+        log('%s a %.1f px, affiner : %s' % (n, ecart, rep == 'ok'))
+        return rep == 'ok'
 
     def montrer_ocalqt(self):
         """Rend la camera a OcalQt et y pose le centre valide, les cercles et la mise au point de la seance."""
@@ -2917,6 +2967,11 @@ class GuideOeil(Guide):
                 serie.ajouter(horloge(), None)
             xy = m['disque'][:2] if 'disque' in m else None
             bord = m['noir'][:2] if 'noir' in m else None
+            # Bord noir illisible a l'ecran (19/12) : le dernier controle du capteur fait foi, sinon aucune vis n'est
+            # conseillee et « Controler » tourne en rond. Le passage a l'etape 4 reste decide par le capteur.
+            fige = bord is None and xy is not None and not lecon and getattr(self, 'bord_capteur', None) is not None
+            if fige:
+                bord = self.bord_capteur
             if lecon:
                 serie.ajouter(horloge(), None)
                 position.ajouter(horloge(), None)
@@ -2935,6 +2990,7 @@ class GuideOeil(Guide):
                 self.tableau()
                 continue
             marges = telescope.marges()
+            marges = {**marges, 'disque': telescope.AFFINER * marges['disque']}     # on vise plus fin que la tolerance ; « Controler » reste possible avant
             if not auto and xy is not None and bord is not None:
                 courant = np.array([*xy, *bord])
                 if origine is None:
@@ -2953,9 +3009,11 @@ class GuideOeil(Guide):
                 self.montrer_vis([])
             else:
                 g = PO.gestes(xy, bord, marges, sens)
-                self.montrer_vis(TV.lignes_abc(vis, g, not g))
+                self.montrer_vis(TV.lignes_abc(vis, g, not g, PO.par_vis(xy, bord), telescope.marges()))
             conseil = PO.conseil(xy, bord, marges, sens) or (
                 'Garde le tube immobile.' if auto else 'Clique sur Contrôler après correction.')
+            if fige and not PO.bords_ok(xy, bord, marges):
+                conseil += ' Puis clique sur Contrôler.'
             self.ui.msg(conseil)
             if stable and auto:
                 log("Bords stables à l'écran, vérification sur capteur")

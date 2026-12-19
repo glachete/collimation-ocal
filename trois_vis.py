@@ -12,6 +12,7 @@ import donnees
 
 import numpy as np
 
+import parcours_ocal as PO
 import telescope
 
 FICHIER = donnees.fichier('vis_collimation.json')      # directions apprises
@@ -161,21 +162,26 @@ FLECHE = {1: '↻', -1: '↺'}
 SENS = {1: 'horaire', -1: 'antihoraire'}
 
 
+def _carte(n, v, tol, sens=0):
+    """« Vis A · max 5   4,9 px   ↻ horaire » : l'ecart de la vis, sa tolerance, le sens s'il reste a tourner."""
+    return 'Vis %s · max %s   %s px' % (n, PO.px(tol), PO.px(v)) + ('   %s %s' % (FLECHE[sens], SENS[sens]) if sens else '')
+
+
 def lignes(vis, xy, tol, tous_bons=False):
     """Lignes du panneau : (texte, True vert / False rouge / None gris)."""
     if xy is None or vis.axes is None:
         return [('Vis %s   —' % n, None) for n in vis.noms]
     if tous_bons:
-        return [('Vis %s   %.0f px' % (n, px), True) for n, (px, _) in vis.ecarts(xy).items()]
+        return [(_carte(n, px, tol), True) for n, (px, _) in vis.ecarts(xy).items()]
     out = []
     tous = vis.ecarts(xy)
     if all(px <= tol for px, _ in tous.values()):       # reflet hors tolerance : jamais trois feux verts (Codex, 17/12)
         pire = max(tous, key=lambda n: tous[n][0])
-        return [('Vis %s   %.1f px   %s %s' % (n, px, FLECHE[s], SENS[s]), False) if n == pire else
-                ('Vis %s   %.1f px' % (n, px), None) for n, (px, s) in tous.items()]
+        # chaque vis est dans sa tolerance, pas leur somme : encore un peu sur la plus loin, sans rouge contradictoire
+        return [(_carte(n, px, tol, s if n == pire else 0), None) for n, (px, s) in tous.items()]
     for n, (px, sens) in tous.items():
         bon = px <= tol
-        out.append(('Vis %s   %.0f px' % (n, px) + ('' if bon else '   %s %s' % (FLECHE[sens], SENS[sens])), bon))
+        out.append((_carte(n, px, tol, 0 if bon else sens), bon))
     return out
 
 
@@ -196,10 +202,14 @@ def sens_abc(vis):
     return {n: s for n, s in out.items() if s != 1}
 
 
-def lignes_abc(vis, gestes, fini):
-    """Secondaire : seules les vis du geste en cours sont rouges, comme le conseil ; les autres restent neutres."""
-    return [('Vis %s   %.0f px   %s %s' % (n, gestes[n][0], FLECHE[gestes[n][1]], SENS[gestes[n][1]]), False)
-            if n in gestes and gestes[n][1] else ('Vis %s   %s' % (n, 'ok' if fini else '—'), True if fini else None) for n in vis.noms]
+def lignes_abc(vis, gestes, fini, ecarts, marges):
+    """Secondaire : ecart et tolerance de chaque vis. Rouge : vis du geste en cours, hors tolerance. Neutre avec un sens :
+    dans la tolerance, on peut affiner. Les autres restent neutres tant que tout n'est pas bon."""
+    out = []
+    for n in vis.noms:
+        tol, sens = marges['disque' if n == 'A' else 'position'], gestes[n][1] if n in gestes else 0
+        out.append((_carte(n, ecarts[n], tol, sens), True if fini else False if sens and ecarts[n] > tol else None))
+    return out
 
 
 def lignes_secondaire(vis, disque, bord, marges):

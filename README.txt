@@ -1,4 +1,4 @@
-﻿OCAL Collimation 0.1.0-beta.4 · public beta
+﻿OCAL Collimation 0.1.0-beta.5 · public beta
 
 For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.
 Only the OCAL 4.1 on a 356/1650 mm Newtonian has been tried on a real telescope.

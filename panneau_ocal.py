@@ -3,6 +3,8 @@
 Tout est dessine par Pillow (bords lisses), puis pose dans une fenetre Tk. Aucune mesure ici, seulement l'affichage.
 """
 import ctypes
+import math
+import re
 import tkinter as tk
 from functools import lru_cache
 from disposition import bureau
@@ -57,6 +59,17 @@ class Dessin:
         self.d.line([((x + a * r) * F, (y + b * r) * F) for a, b in ((-.45, .02), (-.12, .36), (.48, -.34))],
                     fill=couleur, width=round(r * .22 * F), joint='curve')
 
+    def fleche(self, x, y, r, horaire, couleur):
+        """Fleche tournante, dans le sens ou tourner la vis."""
+        m = 1 if horaire else -1            # l'autre sens est l'image dans un miroir
+        self.d.arc([(x - r) * F, (y - r) * F, (x + r) * F, (y + r) * F], *((0, 285) if horaire else (-105, 180)),
+                   fill=couleur, width=round(r * .26 * F))
+        a, b = math.radians(285), .87 * r   # bout de l'arc : la pointe y suit le mouvement
+        px, py, tx, ty = b * math.cos(a), b * math.sin(a), -math.sin(a), math.cos(a)
+        pointe = [(px + u * r * tx + v * r * math.cos(a), py + u * r * ty + v * r * math.sin(a))
+                  for u, v in ((.8, 0), (-.1, .5), (-.1, -.5))]
+        self.d.polygon([((x + m * u) * F, (y + v) * F) for u, v in pointe], fill=couleur)
+
 
 def large(t, taille, gras=False):
     return police(taille, gras).getlength(tr(t)) / F
@@ -96,7 +109,9 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     refaire = boutons.get('refaire')            # cartes des vis cliquables : refaire une seule vis
     gris, pret = boutons.get('gris'), boutons.get('pret')       # preparation en cours : boutons grises et moulinet ; puis coche
     boutons = {k: v for k, v in boutons.items() if k not in ('refaire', 'gris', 'pret')}
-    icone = 30 if gris or pret else 0
+    tour = re.findall(r'sens (anti)?horaire', message or '')     # une seule rotation demandee : sa fleche devant la consigne
+    tour = tour[0] == '' if len(tour) == 1 and not (gris or pret) else None
+    icone = 30 if gris or pret or tour is not None else 0
     lignes = couper(message, 21, L - 2 * m - 54 - icone) if message else []
     rang = min(3, len(vis)) or 1
     nv = (len(vis) + rang - 1) // rang if vis else 0
@@ -148,12 +163,10 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
         c.texte(m + 66, cy, nom, 23, BLANC, True)
         if cercle in CERCLES:           # l'anneau rappelle le cercle a regarder dans OcalQt
             c.rond(m + 66 + large(nom, 23, True) + 22, cy + 1, 8, None, CERCLES[cercle], 3)
-        if nom == 'Primaire':               # une distance, pas une direction
-            valeur = valeur.lstrip('+')
         valeur, _, note = valeur.partition('  ')
         if note:
             c.texte(L - m - 20, cy - 10, valeur, 23, etat if ok is not None else TEXTE, True, 'rm')
-            c.texte(L - m - 20, cy + 16, note.strip(), 15, (255, 207, 107), ancre='rm')
+            c.texte(L - m - 20, cy + 16, note.strip(), 15, GRIS if note.strip().startswith('max') else (255, 207, 107), ancre='rm')
         else:
             c.texte(L - m - 20, cy, valeur, 25, etat if ok is not None else TEXTE, True, 'rm')
         y += hl + trou
@@ -170,9 +183,11 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
         valeur, _, sens = reste.partition('   ')
         c.texte(x + lc / 2, y0 + 22, nom, 18, TEXTE, ancre='mm')
         c.texte(x + lc / 2, y0 + 57, valeur.replace('.', ','), 38, etat, True, 'mm')
+        decale = 0
         if sens[:1] in ('↻', '↺'):
-            sens = sens[1:].strip()
-        c.texte(x + lc / 2, y0 + 93, sens or ('bon' if ok else ''), 18, BLANC if sens else etat, bool(sens), 'mm')
+            horaire, sens, decale = sens[0] == '↻', sens[1:].strip(), 14
+            c.fleche(x + lc / 2 + decale - large(sens, 18, True) / 2 - 18, y0 + 93, 10, horaire, CYAN)
+        c.texte(x + lc / 2 + decale, y0 + 93, sens or ('bon' if ok else ''), 18, BLANC if sens else etat, bool(sens), 'mm')
     y += nv * (hv + trou)
 
     if lignes:
@@ -182,6 +197,8 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
         elif pret:
             c.rond(m + 31, y + hm / 2, 16, VERT)
             c.coche(m + 31, y + hm / 2, 16, HAUT)
+        elif tour is not None:
+            c.fleche(m + 32, y + hm / 2, 14, tour, CYAN)
         else:
             c.d.rounded_rectangle([(m + 14) * F, (y + 17) * F, (m + 18) * F, (y + hm - 17) * F], 2 * F, fill=CYAN)
         for i, t in enumerate(lignes):
