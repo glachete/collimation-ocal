@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+# Your own settings, learned screws and log stay on your computer
+/donnees/
+/Diagnostic-OCAL.json
