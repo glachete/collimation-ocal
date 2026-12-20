@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 
 import ocal_modele as MO
+import systeme as SY
 
 LARGEUR, HAUTEUR = 4000, 3000
 DEMI = 730                  # demi-cote de la zone lue autour du centre (le porte-oculaire fait 675 px de rayon)
@@ -76,8 +77,12 @@ class Flux:
         else:                           # autre modele : memes unites que l'OCAL 4 pour tout le programme
             self.reels = {k: self.avant.get(n) for k, n in NOMS.items()}
             self.plages = {k: MO.plage_programme(n, self.reels[k]) for k, n in NOMS.items()}
-            self.log('OCAL', nom, 'image', self.natif, 'curseurs', self.reels)
-        cap = cv2.VideoCapture(self.pilote.index, cv2.CAP_DSHOW)
+        self.log('OCAL', nom, 'image', self.natif, 'curseurs', {k: self.avant.get(n) for k, n in NOMS.items()})
+        if SY.LINUX:
+            from camera_linux import Capture
+            cap = Capture(self.pilote)
+        else:
+            cap = cv2.VideoCapture(self.pilote.index, cv2.CAP_DSHOW)
         self.cap = cap
         if not cap.isOpened():
             self.fermer()
@@ -91,7 +96,10 @@ class Flux:
                     self.pilote.ecrire(nom)
             if self.famille == '4' or 'WhiteBalance' in self.avant:
                 self.pilote.ecrire('WhiteBalance', 5000)    # automatique, elle derive 6 s apres chaque reglage
-            self.brute()
+            t = time.monotonic()
+            for _ in range(3):
+                im = self.brute()
+            self.log('Capture %d x %d, %.2f s par image' % (im.shape[1], im.shape[0], (time.monotonic() - t) / 3))
         except Exception:
             self.fermer()
             raise

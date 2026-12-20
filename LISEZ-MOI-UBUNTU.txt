@@ -1,0 +1,33 @@
+Collimation OCAL 0.1.0-beta.11 · version Ubuntu, à l’essai
+
+Elle a tourné sous Ubuntu avec une caméra simulée, faite de vraies images d’OCAL 4.1.
+Aucun vrai OCAL n’a encore été branché sous Linux : tu es le premier. Ne te fie pas
+encore aux consignes de vis, vérifie d’abord ce que tu vois à l’image.
+
+OcalQt n’existe pas sous Linux. Le programme ouvre sa propre fenêtre, OcalVue, avec
+l’image en direct et les cercles vert, rouge et bleu.
+
+Les fichiers .bat sont pour Windows, ne t’en occupe pas.
+
+Installation
+1. Décompresse tout dans un dossier à toi et garde-le à cet endroit.
+2. Ouvre un terminal dans ce dossier et tape :   bash installer-linux.sh
+   Il installe les paquets Ubuntu qui manquent (ton mot de passe est demandé), puis
+   numpy, opencv et pillow dans ce dossier seulement.
+3. Branche l’OCAL, puis lance « Collimation OCAL » depuis tes applications, ou
+   tape :   ./lancer-collimation.sh
+   Ferme avant tout autre logiciel qui utilise la caméra.
+
+Premier essai, sans tourner les vis
+1. OCAL au porte-oculaire, tube vers un fond clair uniforme, jamais vers le Soleil.
+2. Indique la focale et le diamètre en mm, et ton Center Code. Tu ne le connais pas ?
+   Écris 2000 / 1500 : le programme mesure le centre lui-même.
+3. Ne bouge pas le télescope. La première fois, il apprend la taille des trois bords,
+   cela prend plusieurs minutes. À « Prêt », vérifie que les cercles suivent les bords.
+
+En cas de problème, ou si tout va bien
+Clique sur « i », puis « Signaler un problème » : le rapport part directement, il faut
+seulement être connecté à Internet. Il ne contient ni nom ni adresse. Si la fenêtre ne s’ouvre pas, tape ./exporter-diagnostic.sh et envoie Diagnostic-OCAL.json
+à la personne qui t’a partagé le programme.
+Si la caméra n’est pas trouvée, envoie aussi ce qu’affiche :
+   .venv/bin/python camera_linux.py

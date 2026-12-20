@@ -16,7 +16,7 @@ Toutes les phrases viennent d'une liste finie (PHRASES + etapes_ocal) : voix nat
 from pathlib import Path
 from collections import deque
 from contextlib import contextmanager
-import ctypes, hashlib, json, queue, re, subprocess, sys, threading, time, traceback, webbrowser
+import hashlib, json, queue, re, subprocess, sys, threading, time, traceback, webbrowser
 if __name__ == '__main__':       # un module manque sur ce PC : proposer de l'installer au lieu de s'arreter sans rien dire
     import installation
     installation.garde()
@@ -25,6 +25,7 @@ import donnees
 import langue
 from langue import tr
 import center_code as CC
+import systeme as SY        # avant ocalqt : sous Linux il le remplace
 import ocalqt as o
 from disposition import bureau
 import etapes_ocal as EO
@@ -37,6 +38,7 @@ import tailles
 import rotation_ocal as RT
 import maj
 import diagnostic
+import envoi
 import parcours_ocal as PO
 
 BASE = Path(__file__).resolve().parent
@@ -275,6 +277,8 @@ class Voix:
     def jouer(self, text):
         """Lance la phrase et rend sa duree (s), sans attendre la fin. Jamais d'enregistrement ici
         (hors ligne au telescope) : une phrase absente passe a la voix Windows, et le journal le dit."""
+        if SY.LINUX:                # pas de voix : tout est ecrit dans la fenetre
+            return 0.
         f = self.fichier(text)
         if f.exists() and self.commande('PLAY %s' % f):
             return f.stat().st_size / 6000          # MP3 a 48 kbit/s : duree exacte du fichier
@@ -474,6 +478,8 @@ class Panneau(threading.Thread):
             except queue.Empty:
                 pass
             f.dessiner()
+            if SY.LINUX:
+                o.afficher(root)
             if afficher_aide and 'abc' in f.boutons:
                 afficher_aide = False
                 self.info(root)
@@ -583,14 +589,31 @@ class Panneau(threading.Thread):
             fenetre.destroy()
         self.clic(ev)
 
-    @staticmethod
-    def signaler():
-        """Prepare le diagnostic et le montre dans son dossier. Rien n'est envoye. Rend la phrase a afficher."""
+    def signaler(self=None):
+        """Prepare le diagnostic et l'envoie, seulement sur ce clic. Sans envoi possible, il est montre dans son dossier.
+        Rend la phrase a afficher ; la suite de l'envoi la remplace."""
         try:
             f = diagnostic.exporter()
         except (OSError, ValueError):
             return 'Aucune séance à signaler : lance d’abord la collimation.'
-        subprocess.Popen('explorer /select,"%s"' % f)
+        if envoi.actif() and self is not None:
+            def partir():
+                try:
+                    etat = envoi.envoyer(f.read_text(encoding='utf8'))
+                except Exception as exc:
+                    log('Envoi du diagnostic', type(exc).__name__)
+                    etat = 'refuse'
+                log('Envoi du diagnostic', etat)
+                if etat == 'refuse':
+                    SY.montrer_fichier(f)
+                if self.page:
+                    self.page.rapport = {
+                        'envoye': 'Rapport envoyé. Merci !',
+                        'hors_ligne': 'Pas d’Internet. Connecte-toi, puis clique de nouveau pour envoyer le rapport.',
+                        'refuse': 'L’envoi n’a pas marché. Envoie Diagnostic-OCAL.json à la personne qui t’a partagé le programme.'}[etat]
+            threading.Thread(target=partir, daemon=True).start()
+            return 'Envoi du rapport…'
+        SY.montrer_fichier(f)
         return 'Diagnostic-OCAL.json est prêt. Envoie-le à la personne qui t’a partagé le programme.'
 
     def info(self, root):
@@ -707,14 +730,16 @@ class Panneau(threading.Thread):
                 texte += '\nOCAL branché reconnu : %s' % vues
                 if voulu() not in ('auto', f):
                     texte += '\nCe n’est pas le modèle choisi : le programme garde celui branché.'
-            if c and c != code:
+            if c and c != code and not SY.LINUX:
                 texte += '\nCenter Code comparé à OcalQt à la prochaine ouverture.'
             alertes = []
             if not lisibles:
                 alertes.append('Focale ou diamètre illisible : l’ancienne valeur est gardée.')
             elif not telescope.plausible(v):
                 alertes.append('La focale ou le diamètre paraît incohérent. Vérifie les millimètres.')
-            if refus:
+            if SY.LINUX and (refus or not champs['code'].get().strip()):
+                alertes.append('Center Code inconnu ? Écris 2000 / 1500 : le programme mesure le centre lui-même.')
+            elif refus:
                 alertes.append('Center Code illisible : écris les deux nombres d’OcalQt.')
             elif c and not CC.plausible(c, MO.TAILLES[f]):
                 alertes.append('Ce Center Code paraît incohérent pour cet OCAL.')
@@ -850,6 +875,9 @@ class Guide:
 
     def ranger_ocalqt(self, reduire):
         """OcalQt reduit quand il n'a pas la camera : il cachait la vue en direct (utilisateur, 17/12)."""
+        if SY.LINUX:
+            self.w.ranger(reduire, bureau().gauche)
+            return
         try:
             import win32gui
             h = self.w.NativeWindowHandle
@@ -899,6 +927,8 @@ class Guide:
                 time.sleep(1)
                 self.r = o.reglages(self.w)
                 return
+            if SY.LINUX and self.w.erreur:
+                raise self.w.erreur
             time.sleep(.5)
         raise RuntimeError("La caméra de l'OCAL ne s'ouvre pas : vérifie le câble USB.")
 
@@ -984,6 +1014,8 @@ class Guide:
                 return ev
 
     def afficher_reperes(self):
+        if SY.LINUX:                # la vue les dessine elle-meme
+            return
         import win32gui
         if not win32gui.FindWindow(None, 'Repères OCAL'):
             pyw = Path(sys.executable).with_name('pythonw.exe')
@@ -2546,9 +2578,14 @@ class GuideOeil(Guide):
 
     def telescope_connu(self):
         """Premier lancement : F et D d'abord, la taille des bords en depend. False si on arrete."""
-        if not telescope.renseigne():
-            self.ui.msg('Indique ton télescope, en haut à droite, pour commencer.')
-        while not telescope.renseigne():
+        def complet():              # sous Linux, pas d'OcalQt ou lire le Center Code : il est saisi avec le telescope
+            if SY.LINUX:
+                MO.actualiser()
+            return telescope.renseigne() and not (SY.LINUX and CC.attendu(MO.nom) is None)
+        if not complet():
+            self.ui.msg('Indique ton télescope et ton Center Code, en haut à droite, pour commencer.' if SY.LINUX else
+                        'Indique ton télescope, en haut à droite, pour commencer.')
+        while not complet():
             if ARRET.wait(.2):
                 return False
         return True
@@ -2939,10 +2976,14 @@ class GuideOeil(Guide):
         if ARRET.is_set():
             raise Arret()
         try:
-            import win32gui
-            if win32gui.IsIconic(self.w.NativeWindowHandle):
+            if not SY.LINUX:
+                import win32gui
+            if not SY.LINUX and win32gui.IsIconic(self.w.NativeWindowHandle):
                 self.ranger_ocalqt(False)
                 return {}
+            if SY.LINUX:                # image sans cercles, centre et echelle connus
+                im, repere = o.image_nue(self.w)
+                return affichage_ocal.mesure(im, vert, repere)
             return affichage_ocal.mesure(o.image(self.w, plein_ecran=False), vert)
         except (ValueError, np.linalg.LinAlgError) as exc:
             log('Affichage illisible', exc)
@@ -3105,6 +3146,9 @@ class GuideOeil(Guide):
 
 def fermer_ocalqt(g):
     """Ferme OcalQt comme avec sa croix. Jamais de fermeture forcee, rien n'est enregistre."""
+    if SY.LINUX:
+        o.fermer()
+        return
     try:
         import win32gui
         # La poignee Windows, pas une nouvelle recherche : elle echouait en silence et OcalQt restait ouvert (17/12).
@@ -3127,12 +3171,11 @@ def main():
         manquent = Voix().preparer(vocabulaire())
         print('%d phrases, %d manquantes' % (len(vocabulaire()), len(manquent)), *manquent, sep='\n')
         return
-    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-    kernel.CreateMutexW.restype = ctypes.c_void_p
-    lock = kernel.CreateMutexW(None, False, 'Local\\OCAL_Guidage')
-    if not lock or ctypes.get_last_error() == 183:
+    lock = SY.verrou()
+    if lock is None:
         sys.exit(2)
     log('=' * 20, time.strftime('%Y-%m-%d'))
+    log('Systeme', SY.version())
     try:                                # pour le diagnostic : quel OCAL, quel telescope, quel ecran
         t, e, cameras = telescope.lire(), bureau(), list(MO.cameras())
         log(diagnostic.materiel(maj.VERSION, MO.choix(), MO.reconnaitre(cameras)[0] and MO.reconnaitre(cameras)[1],

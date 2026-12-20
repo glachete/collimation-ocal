@@ -16,6 +16,8 @@ from langue import tr
 ICI = Path(__file__).resolve().parent
 MODULES = {'numpy': 'numpy', 'cv2': 'opencv-python', 'PIL': 'pillow', 'win32gui': 'pywin32', 'comtypes': 'comtypes',
            'uiautomation': 'uiautomation'}
+if sys.platform.startswith('linux'):
+    MODULES = {m: MODULES[m] for m in ('numpy', 'cv2', 'PIL')}
 MEMOIRE = donnees.fichier('ocalqt.json')
 SANS_FENETRE = 0x08000000
 
@@ -234,6 +236,8 @@ def page():
 
 def garde():
     """Au lancement de Collimation : s'il manque un module, la page d'installation remplace le programme."""
+    if manquants() and sys.platform.startswith('linux'):
+        sys.exit('Lance ./installer-linux.sh  /  Run ./installer-linux.sh')
     if manquants():
         page().mainloop()
         if manquants():

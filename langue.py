@@ -1,7 +1,9 @@
 """Langue de l'affichage : francais ou anglais (utilisateur, 19/12). Le programme raisonne et ecrit son journal en francais ;
 la traduction se fait au moment d'afficher, a partir de anglais.py. N'utilise que Python seul : l'installation s'en sert."""
 import ctypes
+import os
 import re
+import sys
 from functools import lru_cache
 
 import donnees
@@ -14,7 +16,10 @@ _active = None
 
 
 def _windows():
-    """Francais si Windows est en francais, anglais sinon."""
+    """Francais si Windows (ou Linux) est en francais, anglais sinon."""
+    if sys.platform.startswith('linux'):
+        v = next((os.environ[k] for k in ('LC_ALL', 'LC_MESSAGES', 'LANG') if os.environ.get(k)), '')
+        return 'fr' if v.startswith('fr') else 'en'
     try:
         return 'fr' if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3ff == 0x0c else 'en'
     except (AttributeError, OSError):
@@ -101,6 +106,12 @@ def connu(t):
 
 def tr(t):
     """Texte a afficher dans la langue choisie ; un texte inconnu reste tel quel."""
+    if t and sys.platform.startswith('linux'):          # la fenetre qui y remplace OcalQt (vue_linux)
+        return _tr(t).replace('OcalQt', 'OcalVue')
+    return _tr(t)
+
+
+def _tr(t):
     if active() == 'fr' or not t:
         return t
     return re.sub(r'(?<=\d),(?=\d)', '.', _anglais(_plat(t)))

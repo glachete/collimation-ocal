@@ -6,15 +6,14 @@ from pathlib import Path
 
 import langue
 
-VERSION = '0.1.0-beta.10'
+VERSION = '0.1.0-beta.11'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Corrigé : « Vérifie F et D » au premier lancement, les trois bords n’étaient pas trouvés.',
-     'Fixed: “Check F and D” on first launch, the three edges were not found.'),
-    ('Porte-oculaire et miroirs retrouvés même loin du centre de l’image.',
-     'Focuser and mirrors are found even far from the image centre.'),
-    ('Corrigé : « Enregistrer » restait grisé avec certains Center Codes. Une valeur étonnante donne une alerte, sans bloquer.',
-     'Fixed: “Save” stayed greyed out with some Center Codes. An unusual value now shows a warning without blocking.'),
+    ('Version Ubuntu à l’essai, dans le même fichier.', 'Ubuntu version, for testing, in the same file.'),
+    ('Signaler un problème : un clic envoie le rapport, plus complet, si tu es en ligne. Ni nom ni adresse.',
+     'Report a problem: one click sends a fuller report when you are online. No name or address.'),
+    ('Premier lancement : l’apprentissage des trois bords ne s’arrête plus sur un faux bord.',
+     'First launch: learning the three edges no longer stops on a false edge.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
@@ -30,6 +29,18 @@ IMAGE = re.compile(r'OCAL .{1,40} image \((\d{3,5}), (\d{3,5})\) curseurs ')
 CURSEUR = re.compile(r"'Camera Parameters/(Gain|Exposure|Brightness|Focus)': (?:(None)|\{'min': (-?\d{1,6}), 'max': (-?\d{1,6}))")
 LIEU = re.compile(r'\s*File ".*?([a-z_]{2,30}\.py)", line (\d{1,5}), in ([a-z_]{1,40}|<module>)\s*$')
 DERNIERS = 6
+SYSTEME = re.compile(r'Systeme ((?:windows|linux)(?: [A-Za-z0-9.?-]{1,20}){1,3})')
+CAPTURE = re.compile(r'Capture (\d{3,5}) x (\d{3,5}), (\d{1,3}\.\d\d) s par image')
+PO_VU = re.compile(r'Porte-oculaire : centre capteur (\d{1,4}\.\d\d) (\d{1,4}\.\d\d), rayon (\d{1,4}\.\d), X/Y OcalQt \((-?\d{1,4}), (-?\d{1,4})\)')
+CENTRE = re.compile(r"Center Code lu dans OcalQt \((\d{1,4})(?:\.\d+)?, (\d{1,4})(?:\.\d+)?\) X/Y (-?\d{1,4})(?:\.\d+)? (-?\d{1,4})(?:\.\d+)?")
+LUMIERE = re.compile(r'Lumiere : pose de base (-?\d{1,2}) gain (\d{1,4}) luminosite (\d{1,4}) fond clair (\d{1,3})/255')
+
+
+def bords_vus(texte):
+    """« Tailles vues {...} » -> {bord: [[rayon px, nettete, focus], ...]}, nombres seulement."""
+    texte = re.sub(r'np\.\w+\(([^()]*)\)', r'\1', texte)
+    return {nom: [[int(r), float(q), int(f)] for r, q, f in re.findall(r'\((\d{1,4}), (-?\d{1,6}\.\d{1,2}), (\d{1,4})\)', liste)]
+            for nom, liste in re.findall(r"'(po|secondaire|primaire)': \[([^]]{0,400})\]", texte)}
 
 
 def materiel(version, choix, reconnu, focale, diametre, ecran, cameras):
@@ -59,8 +70,7 @@ def resume(lignes):
         if texte.startswith(('Depart : affichage ', '=' * 20)):
             avant = bilan['seance'] if texte.startswith('Depart') else None
             bilan['seance'] = {'bords': {}, 'vis': {}, 'erreurs': [], 'trois_references': False}
-            if avant and 'materiel' in avant:
-                bilan['seance']['materiel'] = avant['materiel']
+            bilan['seance'].update({k: avant[k] for k in ('systeme', 'materiel') if avant and k in avant})
         s = bilan['seance']
         if s is None:
             continue
@@ -80,6 +90,22 @@ def resume(lignes):
         elif i:
             s['image'] = [int(i[1]), int(i[2])]
             s['curseurs'] = {n: 'absent' if rien else [int(a), int(b)] for n, rien, a, b in CURSEUR.findall(texte)}
+        elif SYSTEME.fullmatch(texte):
+            s['systeme'] = SYSTEME.fullmatch(texte)[1]
+        elif CAPTURE.fullmatch(texte):
+            c = CAPTURE.fullmatch(texte)
+            s['capture'] = dict(largeur=int(c[1]), hauteur=int(c[2]), secondes_par_image=float(c[3]))
+        elif texte.startswith('Tailles vues '):
+            s['bords_vus'] = bords_vus(texte)
+        elif PO_VU.fullmatch(texte):
+            c = PO_VU.fullmatch(texte)
+            s['porte_oculaire'] = dict(centre=[float(c[1]), float(c[2])], rayon_px=float(c[3]), decalage=[int(c[4]), int(c[5])])
+        elif texte.startswith('Porte-oculaire pas vu au centre attendu'):
+            s['porte_oculaire_cherche_partout'] = True
+        elif CENTRE.fullmatch(texte):
+            s['center_code'], s['xy'] = [int(v) for v in CENTRE.fullmatch(texte).groups()[:2]], [int(v) for v in CENTRE.fullmatch(texte).groups()[2:]]
+        elif LUMIERE.match(texte):
+            s['lumiere'] = dict(zip(('pose', 'gain', 'luminosite', 'fond_clair'), map(int, LUMIERE.match(texte).groups())))
         elif texte.startswith('Panneau '):
             if langue.connu(texte[8:]):
                 s['derniers_messages'] = (s.get('derniers_messages', []) + [ligne[9:].strip()[8:]])[-DERNIERS:]

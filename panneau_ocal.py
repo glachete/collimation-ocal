@@ -5,9 +5,12 @@ Tout est dessine par Pillow (bords lisses), puis pose dans une fenetre Tk. Aucun
 import ctypes
 import math
 import re
+import subprocess
+import sys
 import tkinter as tk
 from functools import lru_cache
 from disposition import bureau
+import envoi
 import langue
 from langue import tr
 
@@ -28,6 +31,12 @@ def police(taille, gras=False):
         try:
             return ImageFont.truetype(nom, taille * F)
         except OSError:
+            pass
+    if sys.platform.startswith('linux'):
+        try:
+            f = subprocess.run(['fc-match', '-f', '%{file}', 'sans:bold' if gras else 'sans'], capture_output=True, text=True, timeout=5).stdout
+            return ImageFont.truetype(f, round(taille * F * .92))       # un peu plus large que Segoe
+        except (OSError, subprocess.SubprocessError):
             pass
     return ImageFont.load_default(taille * F)
 
@@ -335,7 +344,8 @@ def rendre_info(materiel, masquer, survol=None, rapport=''):
     valeurs = [(t, couper(v, 18, L - 2 * m - 190)) for t, v in materiel]
     hm = 62 + sum(len(v) * 24 + 7 for _, v in valeurs)
     lr = large('Signaler un problème', 18, True) + 40
-    souci = couper(rapport or 'Crée un fichier à envoyer. Rien ne part tout seul.', 16, L - 2 * m - lr - 50)
+    souci = couper(rapport or ('Envoie les mesures et l’endroit de l’erreur, sans nom ni adresse.' if envoi.actif() else
+                               'Crée un fichier à envoyer. Rien ne part tout seul.'), 16, L - 2 * m - lr - 50)
     hs = max(60, 22 + len(souci) * 21)
     h = 74 + sum(haut(len(x)) + trou for _, x in blocs) + hm + trou + hs + trou + 4 + 52 + m
     c, zones = Dessin(h), []

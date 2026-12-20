@@ -48,6 +48,7 @@ def reconnaitre(cameras, voulu='auto'):
 
 def cameras():
     """Noms des cameras branchees, sans les ouvrir."""
+    import systeme              # noqa: F401  sous Linux, remplace proprietes
     import proprietes
     return proprietes.noms()
 

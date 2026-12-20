@@ -23,24 +23,29 @@ def cercle(P, tol=3.):
     return cx, cy, r, float(k.mean())
 
 
-def mesure(im, r_vert):
-    """{'disque': (x, y, rayon, part de bord lue), 'noir': idem}, cle absente si illisible."""
+def mesure(im, r_vert, repere=None):
+    """{'disque': (x, y, rayon, part de bord lue), 'noir': idem}, cle absente si illisible.
+    repere : (x, y, px ecran par px capteur) d'une image sans aucun trait (vue_linux), sinon lus sur le cercle vert."""
     h, l = im.shape[:2]
     # marges du cadre et de ses etiquettes, relevees sur une vue de 1870 x 1536
     x0, x1, y0, y1 = (round(v) for v in (.032 * l, .96 * l, .107 * h, .908 * h))
-    b, g, r = (im[..., i].astype(int) for i in range(3))
-    zone = np.zeros((h, l), bool)
-    zone[y0:y1, x0:x1] = True
-    vert = (g > 150) & (g - r > 60) & (g - b > 30) & zone
-    y, x = np.nonzero(vert)
-    if len(x) < 200:
-        return {}
-    cx, cy, rv, _ = cercle(np.c_[x, y])
-    s = rv / r_vert                                 # px ecran par px capteur
-    if not .3 < s < 12:
-        return {}
-    traits = vert | ((r - b > 90) & (r - g > 40) & zone) | ((r > 180) & (g > 150) & (b < 120) & zone)
-    net = cv2.inpaint(im, cv2.dilate(traits.astype('u1'), np.ones((5, 5), 'u1')), 3, cv2.INPAINT_TELEA)
+    if repere:
+        x0, x1, y0, y1, net = 0, l, 0, h, im
+        cx, cy, s = repere
+    else:
+        b, g, r = (im[..., i].astype(int) for i in range(3))
+        zone = np.zeros((h, l), bool)
+        zone[y0:y1, x0:x1] = True
+        vert = (g > 150) & (g - r > 60) & (g - b > 30) & zone
+        y, x = np.nonzero(vert)
+        if len(x) < 200:
+            return {}
+        cx, cy, rv, _ = cercle(np.c_[x, y])
+        s = rv / r_vert                                 # px ecran par px capteur
+        if not .3 < s < 12:
+            return {}
+        traits = vert | ((r - b > 90) & (r - g > 40) & zone) | ((r > 180) & (g > 150) & (b < 120) & zone)
+        net = cv2.inpaint(im, cv2.dilate(traits.astype('u1'), np.ones((5, 5), 'u1')), 3, cv2.INPAINT_TELEA)
     gris = cv2.GaussianBlur(net.astype('f').mean(2), (0, 0), 1.5)
     D, N, rayons = [], [], 0
     r0, r1 = 300 * tailles.facteur('primaire'), 470 * tailles.facteur('secondaire')

@@ -1,6 +1,7 @@
-﻿OCAL Collimation 0.1.0-beta.10 · public beta
+﻿OCAL Collimation 0.1.0-beta.11 · public beta
 
 For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.
+On Ubuntu, test version: read README-UBUNTU.txt instead of this file.
 Only the OCAL 4.1 on a 356/1650 mm Newtonian has been tried on a real telescope.
 Sizes from 130 to 400 mm and focal ratios from f/4 to f/8 have been simulated.
 Other setups remain experimental. Use the visual mode.
@@ -37,14 +38,14 @@ First try, without turning any screws
    A B C and then 1 2 3 on your own instrument before trusting the directions shown.
 
 If something goes wrong
-Click "i" at the top of the window, then "Report a problem". If the window no longer
-opens, run "Export diagnostics (English)" in the program folder. Send Diagnostic-OCAL.json
-to the person who shared the program with you, and say which step caused trouble. It holds
-your OCAL model, your telescope, the measurements and where the error happened, without
-any name or address. Read it first if you like; its field names are in French. It is
-replaced at each export.
+Click "i" at the top of the window, then "Report a problem": the report is sent directly,
+you only need to be online. It holds your OCAL model, your telescope, the measurements and
+where the error happened, without any name or address. Nothing is sent without that click.
+A copy, Diagnostic-OCAL.json, stays in the program folder; its field names are in French.
+If the window no longer opens, run "Export diagnostics (English)" in that folder and send
+Diagnostic-OCAL.json to the person who shared the program with you.
 The program reads the Center Code from OcalQt and never changes it.
-Do not send the "donnees" folder or the raw log. Nothing is sent automatically.
+Do not send the "donnees" folder or the raw log.
 
 Updates
 At startup, if you are online, the program reads the latest version number from GitHub

@@ -1,10 +1,10 @@
 """Repères des vis OCAL. Lecture seule, aucune écriture des réglages."""
-import ctypes,math,sys
+import math,sys
 from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox
+import systeme  # sous Linux, remplace ocalqt
 import ocalqt as o
-import win32gui as gui
 
 CONFIG=__import__('donnees').fichier('reperes.json')
 TITRES=('Repères OCAL','Guidage OCAL','Collimation OCAL','OCAL Collimation')
@@ -26,6 +26,7 @@ def points(x,y,r,flip,angle):
         yield name,round(x+r*math.sin(t)),round(y-r*math.cos(t))
 
 def run():
+    import win32gui as gui
     root=tk.Tk();root.withdraw();root.title('Repères OCAL')
     w=o.fenetre(False)
     if not w:

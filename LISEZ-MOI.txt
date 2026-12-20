@@ -1,6 +1,7 @@
-﻿Collimation OCAL 0.1.0-beta.10 · bêta publique
+﻿Collimation OCAL 0.1.0-beta.11 · bêta publique
 
 Pour Newton sous Windows 10/11, Python 64 bits 3.11 ou plus récent.
+Sous Ubuntu, version à l’essai : lis LISEZ-MOI-UBUNTU.txt à la place de ce fichier.
 Seul le montage OCAL 4.1 sur Newton 356/1650 a été essayé au télescope.
 Des tailles de 130 à 400 mm et des rapports f/4 à f/8 ont été simulés.
 Les autres configurations restent expérimentales. Utilise le mode visuel.
@@ -36,14 +37,14 @@ Premier essai sans tourner les vis
    sur ton propre instrument avant de te fier aux directions indiquées.
 
 En cas de problème
-Clique sur « i » en haut de la fenêtre, puis « Signaler un problème ». Si la fenêtre ne
-s’ouvre plus, lance « Exporter le diagnostic » dans le dossier du programme.
-Envoie Diagnostic-OCAL.json à la personne qui t’a partagé le programme, avec l’étape
-qui a posé problème. Il contient ton modèle d’OCAL, ton télescope, les mesures et
-l’endroit de l’erreur, sans nom ni adresse. Relis-le si tu veux. Il est remplacé à
-chaque export.
+Clique sur « i » en haut de la fenêtre, puis « Signaler un problème » : le rapport part
+directement, il faut seulement être connecté à Internet. Il contient ton modèle d’OCAL,
+ton télescope, les mesures et l’endroit de l’erreur, sans nom ni adresse. Rien ne part
+sans ce clic. Une copie, Diagnostic-OCAL.json, reste dans le dossier du programme.
+Si la fenêtre ne s’ouvre plus, lance « Exporter le diagnostic » dans ce dossier et
+envoie Diagnostic-OCAL.json à la personne qui t’a partagé le programme.
 Le programme lit le Center Code dans OcalQt sans le modifier.
-N’envoie ni le dossier donnees ni le journal brut. Aucun envoi automatique.
+N’envoie ni le dossier donnees ni le journal brut.
 
 Mises à jour
 Au démarrage, si tu es en ligne, le programme lit sur GitHub le numéro de la dernière

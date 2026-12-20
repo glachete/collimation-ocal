@@ -1,6 +1,7 @@
 """Centrage hors ligne OCAL 4.1, 4000 x 3000, ClickLock de utilisateur."""
 from pathlib import Path
-import time, sys, traceback, ctypes
+import time, sys, traceback
+import systeme  # sous Linux, remplace ocalqt
 import cv2
 import numpy as np
 import ocalqt as o

@@ -220,6 +220,13 @@ class Recherche:
                 return net
             net = plus_petit
 
+    def coherent(self):
+        """Les trois bords sont vus dans le bon ordre : un faux primaire flou (580 au lieu de 300) arretait la recherche (20/12)."""
+        try:
+            return bool(self.resultat())
+        except ValueError:
+            return False
+
     def resultat(self):
         """{'po', 'secondaire', 'primaire'} en px, ou ValueError qui dit ce qui manque."""
         p = self.primaire()
@@ -258,7 +265,7 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None):
                 flux.put(E, e)
                 r.ajouter(flux.brute(), f)
             p = r.primaire()
-            if p and p[1] <= vu and f <= p[2] - 160 and r.meilleur('secondaire', p[0] * 1.01):
+            if p and p[1] <= vu and f <= p[2] - 160 and r.coherent():
                 break                       # nettement passe le maximum (a 80, un premier bord flou arretait tout)
             vu = p[1] if p else 0.
         p = r.primaire()

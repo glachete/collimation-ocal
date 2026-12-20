@@ -2,10 +2,10 @@
 
 *[English version](README.md)*
 
-Un assistant gratuit pour collimater un télescope de Newton avec le collimateur électronique OCAL, sous Windows.
+Un assistant gratuit pour collimater un télescope de Newton avec le collimateur électronique OCAL, sous Windows. Une version Ubuntu est à l'essai.
 C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposition, mesure l'image de l'OCAL en direct et affiche l'écart pour chaque vis.
 
-**Version 0.1.0-beta.10 · bêta publique**
+**Version 0.1.0-beta.11 · bêta publique**
 
 | Vue dans l'OCAL | Le programme |
 |---|---|
@@ -28,6 +28,8 @@ C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposit
 
 Il faut Windows 10 ou 11, Python 64 bits 3.11 ou plus récent (l'installateur propose de l'ajouter) et OcalQt, le logiciel de l'OCAL, installé séparément.
 
+**Sous Ubuntu :** même téléchargement. Dans le dossier, lance `bash installer-linux.sh`, puis `./lancer-collimation.sh`. OcalQt n'est pas nécessaire. Lis [LISEZ-MOI-UBUNTU.txt](LISEZ-MOI-UBUNTU.txt) : elle a seulement tourné avec une caméra simulée, jamais avec un vrai OCAL.
+
 Lis [LISEZ-MOI.txt](LISEZ-MOI.txt) avant le premier essai.
 
 ## À savoir
@@ -39,7 +41,7 @@ Lis [LISEZ-MOI.txt](LISEZ-MOI.txt) avant le premier essai.
 
 ## Retours
 
-Ouvre une [« issue »](../../issues) avec ton télescope, ton modèle d'OCAL et l'étape qui a posé problème. Tu peux joindre `Diagnostic-OCAL.json`, fabriqué par **Exporter le diagnostic.bat** ; relis-le avant. N'envoie ni le dossier `donnees` ni le journal brut.
+Dans le programme, clique sur **i**, puis **Signaler un problème** : le rapport part directement si tu es en ligne. Il contient ton modèle d'OCAL, ton télescope, les mesures et l'endroit de l'erreur, sans nom ni adresse. Rien ne part sans ce clic. Tu peux aussi ouvrir une [« issue »](../../issues) en disant quelle étape a posé problème. N'envoie ni le dossier `donnees` ni le journal brut.
 
 Projet indépendant, sans lien avec le fabricant de l'OCAL.
 
