@@ -444,6 +444,9 @@ class Panneau(threading.Thread):
 
         afficher_aide = not self.demo and not info_masquee()
         if not self.demo:
+            neuf = maj.a_presenter(telescope.FICHIER.exists() or tailles.FICHIER.exists())
+            if neuf:
+                self.page_nouveautes = panneau_ocal.Maj(root, maj.VERSION, None, nouveautes=neuf)
             maj.surveiller(lambda v: self.q.put(('maj', v)))
 
         def poll():
@@ -464,7 +467,7 @@ class Panneau(threading.Thread):
                     elif genre == 'actions':
                         f.boutons = {**val, 'stop': 'Stop'} if val.get('ok') != 'Fermer' else dict(val)
                     elif genre == 'maj':
-                        self.page_maj = panneau_ocal.Maj(root, val, maj.VERSION, lambda ev: webbrowser.open(maj.PAGE))
+                        self.page_maj = panneau_ocal.Maj(root, val, maj.VERSION, lambda ev: webbrowser.open(maj.PAGE), maj.en_ligne)
                         log('Nouvelle version disponible', val)
                     elif genre == 'place':
                         root.geometry('+%d+%d' % bureau().droite)
@@ -1604,7 +1607,14 @@ class Guide:
                     depart = FX.LARGEUR / 2, getattr(f, 'hauteur', 3000) / 2
                 x, y = f.centre if f.centre is not None else depart
                 f.centre = (float(x), float(y))
-                dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
+                try:
+                    dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
+                except ValueError as exc:
+                    if essai or not isinstance(f, FX.Flux):
+                        raise
+                    log('Porte-oculaire pas vu au centre attendu', exc)
+                    x, y = f.centre = tailles.centre_po(f, log)
+                    dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
                 f.centre = (float(x + dx), float(y + dy))
                 centres.append(f.centre)
                 decalage = self.decalage_ocalqt()

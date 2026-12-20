@@ -6,7 +6,16 @@ from pathlib import Path
 
 import langue
 
-VERSION = '0.1.0-beta.9'
+VERSION = '0.1.0-beta.10'
+# (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
+NOUVEAUTES = (
+    ('Corrigé : « Vérifie F et D » au premier lancement, les trois bords n’étaient pas trouvés.',
+     'Fixed: “Check F and D” on first launch, the three edges were not found.'),
+    ('Porte-oculaire et miroirs retrouvés même loin du centre de l’image.',
+     'Focuser and mirrors are found even far from the image centre.'),
+    ('Corrigé : « Enregistrer » restait grisé avec certains Center Codes. Une valeur étonnante donne une alerte, sans bloquer.',
+     'Fixed: “Save” stayed greyed out with some Center Codes. An unusual value now shows a warning without blocking.'),
+)
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
 BORD = re.compile(r'Étapes OCAL (po|secondaire|primaire) focus (\d{1,4}) expo (-?\d{1,2}) GD HB R \[\s*' +
