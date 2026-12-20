@@ -5,7 +5,7 @@
 Un assistant gratuit pour collimater un télescope de Newton avec le collimateur électronique OCAL, sous Windows.
 C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposition, mesure l'image de l'OCAL en direct et affiche l'écart pour chaque vis.
 
-**Version 0.1.0-beta.8 · bêta publique**
+**Version 0.1.0-beta.9 · bêta publique**
 
 | Vue dans l'OCAL | Le programme |
 |---|---|

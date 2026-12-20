@@ -160,7 +160,8 @@ class Flux:
 
     def origine(self):
         c = self.centre if self.centre is not None else CENTER_CODE
-        return int(round(c[0])) - self.demi, int(round(c[1])) - self.demi
+        # fenetre gardee dans le capteur, meme avec un Center Code incoherent (20/12)
+        return tuple(max(0, min(int(round(v)) - self.demi, t - 2 * self.demi)) for v, t in zip(c, (LARGEUR, self.hauteur)))
 
     def image(self):
         """Carre natif, non redimensionne, autour du centre."""

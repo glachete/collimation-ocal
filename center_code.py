@@ -4,6 +4,8 @@ Il est lu a chaque ouverture et confirme une seule fois (utilisateur, 18/12). Il
 quand on change d'OCAL : la saisie ne remplace pas OcalQt, elle sert de controle. Aucun conflit possible : on mesure
 toujours avec le code lu dans OcalQt, et seulement s'il est confirme ou identique a la saisie.
 Fichier : {nom de la camera: {'confirme': [x, y], 'saisi': [x, y]}}."""
+import re
+
 import donnees
 
 FICHIER = donnees.fichier('center_code.json')
@@ -22,11 +24,23 @@ def _paire(v):
         return None
 
 
-def verifier(x, y, taille=(4000, 3000)):
-    """Code plausible : pres du milieu de l'image."""
+def lire(texte):
+    """Les deux nombres ecrits par l'utilisateur, avec ou sans decimales : « 2012 / 1521 », « 2012,0 1521,0 », « 2012,1521 »."""
+    n = re.findall(r'(?<!\d)\d{3,4}(?:[.,]\d{1,2})?(?!\d)', texte)
+    if len(n) != 2:
+        raise ValueError('Center Code incomplet')
+    return tuple(float(v.replace(',', '.')) for v in n)
+
+
+def plausible(code, taille=(4000, 3000)):
+    """Pres du milieu de l'image. Sert a prevenir, jamais a bloquer (utilisateur, 20/12)."""
+    return all(abs(v - t / 2) <= t / 10 for v, t in zip(code, taille))
+
+
+def verifier(x, y):
     p = _paire((x, y))
-    if p is None or abs(p[0] - taille[0] / 2) > taille[0] / 10 or abs(p[1] - taille[1] / 2) > taille[1] / 10:
-        raise ValueError('Center Code invraisemblable pour cet OCAL.')
+    if p is None:
+        raise ValueError('Center Code illisible dans OcalQt.')
     return p
 
 
@@ -39,8 +53,8 @@ def attendu(camera):
     return _paire(_tout().get(camera, {}).get('saisi')) or confirme(camera)
 
 
-def saisir(camera, x, y, taille=(4000, 3000)):
-    p, d = verifier(x, y, taille), _tout()
+def saisir(camera, x, y):
+    p, d = verifier(x, y), _tout()
     c = d.setdefault(camera, {})
     c.pop('saisi', None)
     if p != _paire(c.get('confirme')):

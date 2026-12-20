@@ -115,7 +115,7 @@ def previous():
     import json
     try:
         x,y,r=json.loads(CACHE.read_text(encoding='utf8'))
-        if all(type(k) is int for k in (x,y,r)) and max(abs(x),abs(y))<=20 and 657<=r<=689:
+        if all(type(k) is int for k in (x,y,r)) and max(abs(x),abs(y))<=2000 and 657<=r<=689:
             return x,y,r
     except (OSError,ValueError,TypeError): pass
 

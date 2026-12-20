@@ -19,9 +19,15 @@ MIN_PX, MAX_PX = 1., 10.        # bruit de mesure ; au-dela, rien a gagner a etr
 
 def verifier(focale, diametre):
     f, d = float(focale), float(diametre)
-    if not (50 <= d <= 1500 and 200 <= f <= 10000 and 2.5 <= f / d <= 15):
-        raise ValueError('Focale ou diamètre invraisemblable : vérifie les millimètres.')
+    if not (0 < d < 1e5 and 0 < f < 1e6):
+        raise ValueError('Focale ou diamètre illisible.')
     return {'focale': f, 'diametre': d}
+
+
+def plausible(t):
+    """Sert a prevenir, jamais a bloquer (utilisateur, 20/12)."""
+    f, d = t['focale'], t['diametre']
+    return 50 <= d <= 1500 and 200 <= f <= 10000 and 2.5 <= f / d <= 15
 
 
 def lire():

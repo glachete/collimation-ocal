@@ -674,44 +674,61 @@ class Panneau(threading.Thread):
             return next(k for k, t in MO.CHOIX.items() if t == modele.get())
 
         def valeurs():
-            return telescope.verifier(*(champs[k].get().replace(',', '.') for k in ('focale', 'diametre')))
+            """(valeurs, lisibles) ; un champ illisible garde son ancienne valeur : rien n'empeche d'enregistrer."""
+            def nombre(k):
+                try:
+                    return telescope.verifier(*[float(re.sub(r'[^\d.]', '', champs[k].get().replace(',', '.')))] * 2)[k]
+                except ValueError:
+                    return None
+            n = {k: nombre(k) for k in ('focale', 'diametre')}
+            return {k: t[k] if v is None else v for k, v in n.items()}, None not in n.values()
 
         def code_saisi():
-            n = re.findall(r'\d+', champs['code'].get())
-            if not n:
+            if not champs['code'].get().strip():
                 return None                     # vide : celui d'OcalQt sera demande a l'ouverture
-            if len(n) != 2:
-                raise ValueError('Center Code incomplet')
-            return CC.verifier(*n, MO.TAILLES[MO.reconnaitre([vues] if vues else [], voulu())[1]])
+            return CC.verifier(*CC.lire(champs['code'].get()))
 
         def maj(*_):
+            # Des alertes, jamais de blocage : « Enregistrer » reste toujours actif (utilisateur, 20/12)
+            v, lisibles = valeurs()
             try:
-                v = valeurs()
-                c = code_saisi()
-                m = telescope.marges(v)
-                f = MO.reconnaitre([vues] if vues else [], voulu())[1]
-                texte = ('F/D = %.1f\nVis 1 2 3 : %.1f px\nVis A : %.1f px\nVis B C : %.0f px'
-                         % (v['focale'] / v['diametre'], m['primaire'], m['disque'], m['position'])).replace('.', ',')
-                texte += '\nImage : %d × %d px' % MO.TAILLES[f]
-                if vues:
-                    texte += '\nOCAL branché reconnu : %s' % vues
-                    if voulu() not in ('auto', f):
-                        texte += '\nCe n’est pas le modèle choisi : le programme garde celui branché.'
-                if c and c != code:
-                    texte += '\nCenter Code comparé à OcalQt à la prochaine ouverture.'
-                bilan.config(text=tr(texte))
-                bouton.config(state='normal')
-            except ValueError as exc:
-                bilan.config(text=tr('Center Code à vérifier, par exemple 2000 / 1500.' if 'Center' in str(exc)
-                                     else 'Valeurs en millimètres à vérifier.'))
-                bouton.config(state='disabled')
+                c, refus = code_saisi(), False
+            except ValueError:
+                c, refus = None, True
+            m = telescope.marges(v)
+            f = MO.reconnaitre([vues] if vues else [], voulu())[1]
+            texte = ('F/D = %.1f\nVis 1 2 3 : %.1f px\nVis A : %.1f px\nVis B C : %.0f px'
+                     % (v['focale'] / v['diametre'], m['primaire'], m['disque'], m['position'])).replace('.', ',')
+            texte += '\nImage : %d × %d px' % MO.TAILLES[f]
+            if vues:
+                texte += '\nOCAL branché reconnu : %s' % vues
+                if voulu() not in ('auto', f):
+                    texte += '\nCe n’est pas le modèle choisi : le programme garde celui branché.'
+            if c and c != code:
+                texte += '\nCenter Code comparé à OcalQt à la prochaine ouverture.'
+            alertes = []
+            if not lisibles:
+                alertes.append('Focale ou diamètre illisible : l’ancienne valeur est gardée.')
+            elif not telescope.plausible(v):
+                alertes.append('La focale ou le diamètre paraît incohérent. Vérifie les millimètres.')
+            if refus:
+                alertes.append('Center Code illisible : écris les deux nombres d’OcalQt.')
+            elif c and not CC.plausible(c, MO.TAILLES[f]):
+                alertes.append('Ce Center Code paraît incohérent pour cet OCAL.')
+            if alertes:
+                alertes.append('Tu peux enregistrer quand même.')
+            bilan.config(text=tr('\n'.join([texte] + alertes)), fg='#ffc861' if alertes else '#a9b8dc')
 
         def enregistrer():
-            v = valeurs()
+            v, _ = valeurs()
             telescope.ecrire(v['focale'], v['diametre'])
             MO.choisir(voulu())
-            if code_saisi() and code_saisi() != code:
-                CC.saisir(camera, *code_saisi(), MO.TAILLES[MO.reconnaitre([vues] if vues else [], voulu())[1]])
+            try:
+                c = code_saisi()
+            except ValueError:
+                c = None
+            if c and c != code:
+                CC.saisir(camera, *c)
             log('Telescope', v, telescope.marges(v))
             d.destroy()
         bouton.config(command=enregistrer)
@@ -806,7 +823,9 @@ class Guide:
             else:
                 self.virtuel[k] = v
         elif self.get(k) != v and not self.ecrire_ocalqt(k, v):
-            raise RuntimeError('Réglage refusé : ' + k)
+            if k not in (X, Y):
+                raise RuntimeError('Réglage refusé : ' + k)
+            log('OcalQt limite', k, 'demande', v, 'obtenu', self.get(k))        # cercles decales, mesures justes : on continue
 
     def prendre_flux(self):
         """Prend la camera a OcalQt. Centre, contextes et references de la seance sont conserves."""
@@ -1580,14 +1599,16 @@ class Guide:
             centres = []
             for essai in range(4):
                 self.virtuel[R] = 672                   # bord du porte-oculaire, pas celui du secondaire
-                x, y = f.centre if f.centre is not None else FX.CENTER_CODE
+                depart = FX.CENTER_CODE         # code incoherent : on cherche depuis le milieu de l'image
+                if not CC.plausible(depart, (FX.LARGEUR, getattr(f, 'hauteur', 3000))):
+                    depart = FX.LARGEUR / 2, getattr(f, 'hauteur', 3000) / 2
+                x, y = f.centre if f.centre is not None else depart
+                f.centre = (float(x), float(y))
                 dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
                 f.centre = (float(x + dx), float(y + dy))
                 centres.append(f.centre)
                 decalage = self.decalage_ocalqt()
                 log('Porte-oculaire : centre capteur %.2f %.2f, rayon %.1f, X/Y OcalQt %s' % (*f.centre, r, decalage))
-                if max(map(abs, decalage)) > 20:
-                    raise ValueError("Porte-oculaire trop loin du centre : vérifie que l'OCAL est bien enfoncé.")
                 if np.hypot(dx, dy) < .3:
                     break
             else:                       # lumiere faible : 0,6 px de bruit le 16/12 au soir
@@ -1598,6 +1619,16 @@ class Guide:
                 decalage = self.decalage_ocalqt()
                 log('Centre bruite, mediane retenue', f.centre, 'ecarts', np.ptp(a, axis=0).round(2))
         x, y = decalage
+        if max(map(abs, decalage)) > 20:        # alerte, plus un blocage (utilisateur, 20/12)
+            if not hasattr(self, 'actions'):    # ancien guidage vis par vis : pas de boutons pour repondre
+                raise ValueError("Porte-oculaire trop loin du centre : vérifie que l'OCAL est bien enfoncé.")
+            self.ui.msg('Attention : le porte-oculaire est à %.0f px du Center Code, cela paraît incohérent. Vérifie que l’OCAL est bien '
+                        'enfoncé et que le Center Code est le bon. Tu peux continuer quand même.' % np.hypot(*decalage))
+            self.actions(ok='Continuer', non='Arrêter')
+            rep = self.attendre(('ok', 'non', 'stop'), rappel=float('inf'))
+            log('Porte-oculaire loin du Center Code', decalage, rep)
+            if rep != 'ok':
+                return False
         self.montrer_centre()
         if not self.centre_tient():
             self.dire(PHRASES['po_decale'])         # X/Y ne changent qu'avec l'accord de utilisateur
@@ -1635,11 +1666,12 @@ class Guide:
         """Center Code relu dans OcalQt a chaque lancement, jamais ecrit : les cercles et X/Y en dependent."""
         lu = o.lire('Center Settings/Center Code', self.r), o.lire('Center Settings/Center Code#1', self.r)
         log('Center Code lu dans OcalQt', lu, 'X/Y', self.get(X), self.get(Y))
-        lu = CC.verifier(*lu, MO.TAILLES[MO.famille])
+        lu = CC.verifier(*lu)
         etat = CC.etat(MO.nom, lu)
         if etat in ('premier', 'change'):       # confirme une seule fois, puis garde pour cet OCAL (utilisateur, 18/12)
             self.actions(ok='C’est le bon', non='Non')
-            self.ui.msg('Center Code lu dans OcalQt : %d / %d. ' % lu + (
+            doute = '' if CC.plausible(lu, MO.TAILLES[MO.famille]) else 'Il paraît incohérent pour cet OCAL, mais tu peux continuer. '
+            self.ui.msg('Center Code lu dans OcalQt : %d / %d. ' % lu + doute + (
                 'C’est bien celui de ton OCAL ?' if etat == 'premier' else
                 ('Avant, c’était %d / %d. As-tu changé d’OCAL ?' if CC.attendu(MO.nom) == CC.confirme(MO.nom) else
                  'Tu avais saisi %d / %d. Lequel est le bon ? « C’est le bon » garde celui d’OcalQt.') % CC.attendu(MO.nom)))
