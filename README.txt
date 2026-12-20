@@ -1,4 +1,4 @@
-﻿OCAL Collimation 0.1.0-beta.11 · public beta
+﻿OCAL Collimation 0.1.0-beta.12 · public beta
 
 For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.
 On Ubuntu, test version: read README-UBUNTU.txt instead of this file.

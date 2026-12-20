@@ -1,4 +1,4 @@
-OCAL Collimation 0.1.0-beta.11 · Ubuntu version, for testing
+OCAL Collimation 0.1.0-beta.12 · Ubuntu version, for testing
 
 It has run on Ubuntu with a simulated camera built from real OCAL 4.1 images.
 No real OCAL has been connected on Linux yet: you are the first. Do not trust the

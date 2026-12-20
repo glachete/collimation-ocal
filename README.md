@@ -5,7 +5,7 @@
 A free assistant for collimating a Newtonian telescope with the OCAL electronic collimator, on Windows. An Ubuntu version is being tested.
 You turn the screws. The program sets focus and exposure, measures the live OCAL image, and shows the error for each screw.
 
-**Version 0.1.0-beta.11 · public beta**
+**Version 0.1.0-beta.12 · public beta**
 
 | View through the OCAL | The program |
 |---|---|

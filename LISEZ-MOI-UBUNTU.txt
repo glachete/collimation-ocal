@@ -1,4 +1,4 @@
-Collimation OCAL 0.1.0-beta.11 · version Ubuntu, à l’essai
+Collimation OCAL 0.1.0-beta.12 · version Ubuntu, à l’essai
 
 Elle a tourné sous Ubuntu avec une caméra simulée, faite de vraies images d’OCAL 4.1.
 Aucun vrai OCAL n’a encore été branché sous Linux : tu es le premier. Ne te fie pas

@@ -6,14 +6,12 @@ from pathlib import Path
 
 import langue
 
-VERSION = '0.1.0-beta.11'
+VERSION = '0.1.0-beta.12'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Version Ubuntu à l’essai, dans le même fichier.', 'Ubuntu version, for testing, in the same file.'),
-    ('Signaler un problème : un clic envoie le rapport, plus complet, si tu es en ligne. Ni nom ni adresse.',
-     'Report a problem: one click sends a fuller report when you are online. No name or address.'),
-    ('Premier lancement : l’apprentissage des trois bords ne s’arrête plus sur un faux bord.',
-     'First launch: learning the three edges no longer stops on a false edge.'),
+    ('Premier lancement : le secondaire est retrouvé même quand il n’est net qu’à une seule mise au point.',
+     'First launch: the secondary is found even when it is sharp at only one focus position.'),
+    ('De faux bords ne cachent plus le secondaire.', 'False edges no longer hide the secondary.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

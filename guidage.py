@@ -758,6 +758,7 @@ class Panneau(threading.Thread):
             if c and c != code:
                 CC.saisir(camera, *c)
             log('Telescope', v, telescope.marges(v))
+            noter_materiel()
             d.destroy()
         bouton.config(command=enregistrer)
         import panneau_ocal
@@ -3166,6 +3167,16 @@ def fermer_ocalqt(g):
         log('Fermeture OcalQt', exc)
 
 
+def noter_materiel():
+    """Pour le diagnostic : quel OCAL, quel telescope, quel ecran. Refait quand le telescope est saisi (20/12)."""
+    try:
+        t, e, cameras = telescope.lire(), bureau(), list(MO.cameras())
+        log(diagnostic.materiel(maj.VERSION, MO.choix(), MO.reconnaitre(cameras)[0] and MO.reconnaitre(cameras)[1],
+                                t['focale'], t['diametre'], (e.largeur, e.hauteur), cameras))
+    except Exception as exc:
+        log('Materiel illisible', type(exc).__name__)
+
+
 def main():
     if '--voix' in sys.argv:     # enregistre toutes les phrases (a faire avec Internet, une fois)
         manquent = Voix().preparer(vocabulaire())
@@ -3176,12 +3187,7 @@ def main():
         sys.exit(2)
     log('=' * 20, time.strftime('%Y-%m-%d'))
     log('Systeme', SY.version())
-    try:                                # pour le diagnostic : quel OCAL, quel telescope, quel ecran
-        t, e, cameras = telescope.lire(), bureau(), list(MO.cameras())
-        log(diagnostic.materiel(maj.VERSION, MO.choix(), MO.reconnaitre(cameras)[0] and MO.reconnaitre(cameras)[1],
-                                t['focale'], t['diametre'], (e.largeur, e.hauteur), cameras))
-    except Exception as exc:
-        log('Materiel illisible', type(exc).__name__)
+    noter_materiel()
     events = queue.Queue()
     ui = Panneau(events)
     ui.start()

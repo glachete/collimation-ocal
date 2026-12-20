@@ -1,4 +1,4 @@
-﻿Collimation OCAL 0.1.0-beta.11 · bêta publique
+﻿Collimation OCAL 0.1.0-beta.12 · bêta publique
 
 Pour Newton sous Windows 10/11, Python 64 bits 3.11 ou plus récent.
 Sous Ubuntu, version à l’essai : lis LISEZ-MOI-UBUNTU.txt à la place de ce fichier.

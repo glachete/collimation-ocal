@@ -227,8 +227,30 @@ class Recherche:
         except ValueError:
             return False
 
+    def trio(self, confirme=True):
+        """(primaire, secondaire, po) : le secondaire le plus franc qui tient entre les deux autres, en taille et en mise au point.
+        Les faux bords plus grands que le porte-oculaire cachaient le vrai (rapport d'un 254/1200, 20/12)."""
+        p = self.primaire()
+        for s in sorted(self.vus['secondaire'], key=lambda a: -a[1]) if p else ():
+            vues = {b[5] for b in self.vus['secondaire'] if abs(b[0] - s[0]) < .012 * s[0]}
+            if not p[0] * 1.01 < s[0] or not p[2] <= s[2] or confirme and len(vues) < 2:
+                continue
+            po = self.meilleur('po', s[0] * 1.02)
+            if po and s[2] <= po[2]:
+                return p, s, po
+        return None
+
     def resultat(self):
         """{'po', 'secondaire', 'primaire'} en px, ou ValueError qui dit ce qui manque."""
+        try:
+            return self._resultat()
+        except ValueError:
+            t = self.trio()
+            if not t:
+                raise
+            return {'po': t[2][0], 'secondaire': t[1][0], 'primaire': t[0][0]}
+
+    def _resultat(self):
         p = self.primaire()
         if p is None:
             raise ValueError('Bord du miroir primaire introuvable dans l’image. Vérifie qu’il est visible en entier dans OcalQt, sur un fond clair.')
@@ -273,6 +295,18 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None):
             break
         log('Primaire vu a %.0f px au lieu de %.0f : second passage a cette taille' % (p[0], r.p))
         r.p = p[0]                          # les deux autres bords se cherchent d'apres lui
+    t = None if r.coherent() else r.trio(confirme=False)
+    if t:                                   # secondaire net a une seule mise au point : le revoir la, sans rien demander
+        log('Secondaire a confirmer', round(t[1][0]), 'focus', t[1][2])
+        for f in (t[1][2], t[1][2] - 15, t[1][2] + 15):
+            flux.put(F, f)
+            for e, g in poses:
+                stop()
+                flux.put(G, g)
+                flux.put(E, e)
+                r.ajouter(flux.brute(), f)
+            if r.coherent():
+                break
     log('Tailles vues', {c: [(round(a[0]), round(a[1], 2), a[2]) for a in sorted(v, key=lambda a: -a[1])[:6]] for c, v in r.vus.items()})
     t = r.resultat()
     flux.centre = r.centre                  # le porte-oculaire vient d'etre vu : la mesure fine part de la
