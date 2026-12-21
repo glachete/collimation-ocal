@@ -6,6 +6,7 @@ from pathlib import Path
 
 import langue
 
+ANDROID = '0.9.5'
 VERSION = '0.1.0-beta.12'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
