@@ -344,7 +344,7 @@ def rendre_info(materiel, masquer, survol=None, rapport=''):
     valeurs = [(t, couper(v, 18, L - 2 * m - 190)) for t, v in materiel]
     hm = 62 + sum(len(v) * 24 + 7 for _, v in valeurs)
     lr = large('Signaler un problème', 18, True) + 40
-    souci = couper(rapport or ('Envoie les mesures et l’endroit de l’erreur, sans nom ni adresse.' if envoi.actif() else
+    souci = couper(rapport or ('Mesures et erreur. Image OCAL sur accord uniquement.' if envoi.actif() else
                                'Crée un fichier à envoyer. Rien ne part tout seul.'), 16, L - 2 * m - lr - 50)
     hs = max(60, 22 + len(souci) * 21)
     h = 74 + sum(haut(len(x)) + trou for _, x in blocs) + hm + trou + hs + trou + 4 + 52 + m

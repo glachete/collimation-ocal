@@ -61,11 +61,15 @@ def dernier_pic(journal=None):
         if m and 100<int(m[1])<900:return int(m[1])
     return None
 
-def contour_tissu(im, centre, scale, rayon, fixe=False, ovale=-2., *, diagnostic=None):
+OVALE_MAX = 8.          # px à l'échelle du modèle ; au-delà, plusieurs contours mélangés
+
+
+def contour_tissu(im, centre, scale, rayon, fixe=False, ovale=None, *, diagnostic=None):
     """Arc bas du secondaire, tissu seul. Les angles partent vers la droite, y vers le bas.
 
     Le biseau supérieur ne participe jamais au calcul. L'incertitude est
     interne à l'ajustement et ne couvre pas un biais commun du biseau.
+    ovale : déformation en sin(2t) du bord, en px. None : mesurée sur cette image, propre à chaque télescope.
     """
     t = np.deg2rad(np.arange(37)*5.)
     angles = (t[:, None] + np.deg2rad(np.arange(-2.5, 2.5, .25))).reshape(-1, 1)
@@ -85,7 +89,7 @@ def contour_tissu(im, centre, scale, rayon, fixe=False, ovale=-2., *, diagnostic
     return ajuster_profils(profils, rayon, fixe, ovale, diagnostic)
 
 
-def ajuster_profils(profils, rayon, fixe=False, ovale=-2., diagnostic=None):
+def ajuster_profils(profils, rayon, fixe=False, ovale=None, diagnostic=None):
     """Ajustement commun au flux et au rejeu des profils du demi-arc bas."""
     t = np.deg2rad(np.arange(37)*5.)
     r = rayon + np.arange(-30., 31., .5)
@@ -105,13 +109,16 @@ def ajuster_profils(profils, rayon, fixe=False, ovale=-2., diagnostic=None):
     autre = pics & (abs(distance)>=10) & (d >= .70*v[:,None])
     bon = (v>.125) & (creux<-.04) & (k>8) & (j<len(r)-3) & (lisse[i,k+2]<248)
     bon &= ~autre[:,4:-4].any(axis=1)
-    # Harmonie mesurée sur le XX14g, OCAL dans son orientation habituelle.
-    pos -= ovale*np.sin(2*t)
+    # Bord vu un peu ovale. Imposer la valeur d'un autre télescope décalait le centre de 1,7 px (22/12).
     A = np.column_stack((np.cos(t),np.sin(t)))
     if fixe:
         pos -= rayon
     else:
         A = np.column_stack((A,np.ones_like(t)))
+    if ovale is None:
+        A = np.column_stack((A,np.sin(2*t)))
+    else:
+        pos -= ovale*np.sin(2*t)
     masque = bon.copy()
     for _ in range(10):
         if masque.sum() < 23 or min(masque[:9].sum(), masque[-9:].sum(), masque[14:23].sum()) < 4:
@@ -128,11 +135,16 @@ def ajuster_profils(profils, rayon, fixe=False, ovale=-2., diagnostic=None):
         raise ValueError('Ajustement du secondaire instable')
     rms = np.sqrt(np.mean(residu[masque]**2))
     erreur = np.sqrt(np.diag(np.linalg.inv(B.T@B)))*max(.25, rms)
+    if ovale is None:
+        c, ovale = c[:-1], float(c[-1])
+        if abs(ovale) > OVALE_MAX:
+            raise ValueError('Bord du secondaire trop déformé')
+        pos -= ovale*np.sin(2*t)
     if fixe:
         c=np.r_[c,rayon]
     if rms > 1.5 or max(erreur[:2]) > .75 or abs(c[2]-rayon) > 12:
         raise ValueError('Arc du secondaire trop incertain')
     if diagnostic is not None:
-        diagnostic.update(masque=masque, pos=pos.copy() + (rayon if fixe else 0),
+        diagnostic.update(ovale=ovale, masque=masque, pos=pos.copy() + (rayon if fixe else 0),
                           sommet=lisse.max(axis=1))
     return c, float(np.median(v[masque])), int(masque.sum()), erreur

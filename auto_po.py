@@ -106,6 +106,8 @@ def consensus(samples):
 
 import donnees
 CACHE=donnees.fichier('dernier_centrage.json')
+RAYON = 672          # cercle vert d'attente dans OcalQt, pas une taille mesurée
+
 def remember(values):
     import json
     tmp=CACHE.with_suffix('.tmp')
@@ -116,7 +118,7 @@ def previous():
     import json
     try:
         x,y,r=json.loads(CACHE.read_text(encoding='utf8'))
-        if all(type(k) is int for k in (x,y,r)) and max(abs(x),abs(y))<=2000 and 657<=r<=689:
+        if all(type(k) is int for k in (x,y,r)) and max(abs(x),abs(y))<=2000 and r>0:
             return x,y,r
     except (OSError,ValueError,TypeError): pass
 
@@ -234,7 +236,7 @@ def _recaler(arret):
         for k,v in zip(CAM,[False,False,False,0,32,550,-4,1]): put(k,v)
         put(OFF,True)
         for k in OVER[1:]: put(k,False)
-        put(R,672)
+        put(R,RAYON)
         jour=False
         def measure(z,expos,full=False):
             put(CP+'Zoom',z)

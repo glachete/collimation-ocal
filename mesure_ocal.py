@@ -13,11 +13,13 @@ from secondaire import contour, contour_tissu, dernier_pic
 import bord_partiel as BP
 import donnees
 import tailles
+import capture_ocal
 
 
 # Échelle des modèles d'origine, en pixels capteur. Ne pas la confondre
 # avec le rayon optique de la séance ni avec le zoom de l'écran.
 R_MODELE = 429.
+PO_VISE = 672       # marque de guidage.EO_PO, jamais une taille
 
 
 def _amorce(vert, rouge, facteur=1.):
@@ -25,7 +27,7 @@ def _amorce(vert, rouge, facteur=1.):
     # Après recalage, le rouge peut désigner l'un ou l'autre miroir.
     # Les plages se chevauchent. Ne jamais en déduire un rayon secondaire.
     # Le modèle amorce la recherche, puis le passage secondaire mesure le vert.
-    sur_po = 657 <= vert <= 689 if facteur == 1 else vert == 672      # 672 : pas encore mesure
+    sur_po = vert == PO_VISE        # secondaire pas encore mesuré
     rs = R_MODELE if sur_po else vert / facteur
     if not np.isfinite(rs) or not .80*R_MODELE <= rs <= 1.20*R_MODELE:
         raise ValueError(f'Rayon initial du secondaire hors plage ({rs:g} px). '
@@ -53,10 +55,14 @@ class Contexte:
     rigide: bool = False  # primaire en partie cache : cercle porte par la partie visible
     direct: bool = False  # flux du capteur : OcalQt n'y dessine aucun cercle
     facteur: float = 1.  # taille du bord vise sur ce telescope / taille de reference (tailles.py) ; rayons ramenes au modele
+    pointe: tuple = ()  # départ de recherche relatif au PO, en pixels de l’image
+    vert_reference: float = 0.  # rayon virtuel à contrôler à la reprise
+    plafond: float = 0.  # rayon du contour englobant confirmé, en pixels capteur
+    ovale: float | None = None  # déformation du secondaire de ce télescope, mesurée puis gardée pour la séance
 
 
 # Bande provisoire, symétrique en rapport de lumière. Les variations observées
-# de 50 à 60 % déplacent la hauteur mesurée de plus d'un pixel sur le XX14g.
+# de 50 à 60 % ont déplacé la hauteur mesurée de plus d'un pixel.
 RAPPORT_BORD = 1.22
 
 
@@ -173,6 +179,27 @@ def _mesurer(im, ctx):
     if ctx.cible == 'po':
         co,score,n = bord_po(im,(x,y),s)
         return {'po': tuple(co*ctx.facteur), 'qualite': n/72},score
+    if ctx.direct and ctx.pointe:
+        # Un déplacement de la fenêtre n'est jamais un déplacement de la référence.
+        u,v = ctx.pointe
+        local = replace(ctx, x=x+u, y=y+v, pointe=(), rigide=ctx.cible=='primaire' or ctx.rigide)
+        mesure, score = _mesurer(im, local)
+        dx,dy,r = mesure[ctx.cible]
+        a = math.radians(ctx.angle_deg)
+        mesure[ctx.cible] = (dx+(u*math.cos(a)+v*math.sin(a))/ctx.echelle,
+                             dy+(-u*math.sin(a)+v*math.cos(a))/ctx.echelle,r)
+        return mesure, score
+    if ctx.direct and ctx.cible=='primaire' and ctx.rigide:
+        # Pas de contrôle de marge basé sur un secondaire fictif.
+        rayon = ctx.rayon_mesure or tailles.REFERENCE['primaire']
+        co, vus, niveau, _, score = BP.premier(im, (x,y), s, None, attendu=rayon,
+                                              confirme=ctx.rayon_mesure is not None)
+        dx,dy,r = co*ctx.facteur
+        if niveau >= 250 or (ctx.plafond and r >= ctx.plafond):
+            raise ValueError('Bord du primaire saturé ou hors champ')
+        a = math.radians(ctx.angle_deg)
+        return dict(secondaire=None, primaire=(dx*math.cos(a)+dy*math.sin(a),
+                    -dx*math.sin(a)+dy*math.cos(a),r), qualite=len(vus)/72), float(score)
     facteur = ctx.rayon_secondaire / R_MODELE
     if facteur <= 0 or s < .4 or ctx.rayon_secondaire*s < 160:
         raise ValueError('Zoom ou rayon secondaire insuffisant')
@@ -192,18 +219,20 @@ def _mesurer(im, ctx):
         d = {}
         try:
             dxyr, score, n, erreur = contour_tissu(im, (x, y), s, ctx.rayon_secondaire,
-                                                  fixe=False, diagnostic=d)
+                                                  fixe=False, ovale=ctx.ovale, diagnostic=d)
+            ovale = d['ovale']
             niveau = float(np.median(d['sommet'][d['masque']]))
         except ValueError:
             # L'image du primaire, décalée par B/C, vient contre le biseau (16/12 : 21 px, bord pourtant visible).
             try:
                 if ctx.rayon_mesure is None:
                     raise ValueError('Rayon pas encore mesuré')
-                dxyr, vus, niveau, erreur, score = BP.rigide(im, (x, y), s, 'secondaire', ctx.rayon_mesure)
+                dxyr, vus, niveau, erreur, score = BP.rigide(im, (x, y), s, 'secondaire', ctx.rayon_mesure,
+                                                              ctx.ovale or 0.)
             except ValueError:
                 dxyr, vus, niveau, erreur, score = BP.entier(im, (x, y), s, 'secondaire',
-                                                             ctx.rayon_mesure or ctx.rayon_secondaire)
-            n = len(vus)
+                                                             ctx.rayon_mesure or ctx.rayon_secondaire, ctx.ovale)
+            n, ovale = len(vus), ctx.ovale
         dx, dy, r = dxyr
     elif ctx.cible == 'secondaire':
         # Éclairage frontal et obturateurs. Ne pas confondre le biseau et le bord.
@@ -231,13 +260,15 @@ def _mesurer(im, ctx):
     else:
         raise ValueError('Cible inconnue')
     dx, dy, r = (v*ctx.facteur for v in (dx, dy, r))        # vrais pixels du capteur
+    if ctx.plafond and r >= ctx.plafond:
+        raise ValueError("Contour hors de la référence")
     a = math.radians(ctx.angle_deg)
     gd = dx*math.cos(a) + dy*math.sin(a)
     hb = -dx*math.sin(a) + dy*math.cos(a)
     mesure = dict(secondaire=None, primaire=None, qualite=float(n/36))
     mesure[ctx.cible] = (float(gd), float(hb), float(r))
     if tissu:
-        mesure['niveau_bord'] = niveau
+        mesure['niveau_bord'], mesure['ovale'] = niveau, ovale
         if ctx.niveau_bord is not None and not _comparable(niveau, ctx.niveau_bord):
             mesure['lumiere_changee'] = True
         mesure['qualite'] = n/37
@@ -268,6 +299,17 @@ def mesure_etapes(im, ctx):
         return None
 
 
+def suivre_bord(ctx, mesure):
+    """Après validation, suivre le miroir sans déplacer le réticule ni changer de rayon."""
+    if not ctx.direct or not ctx.pointe or ctx.rayon_mesure is None:
+        return ctx
+    gd,hb,r = mesure[ctx.cible]
+    a = math.radians(ctx.angle_deg)
+    u = ctx.echelle*(gd*math.cos(a)-hb*math.sin(a))
+    v = ctx.echelle*(gd*math.sin(a)+hb*math.cos(a))
+    return replace(ctx, pointe=(u,v))
+
+
 def mesure_partielle(im, ctx, proche=None):
     """Pendant un geste seulement : centre estimé sur la partie visible du bord, la main cachant le reste.
     Le rayon est celui validé bord entier. None si trop peu de bord est visible.
@@ -284,11 +326,15 @@ def mesure_partielle(im, ctx, proche=None):
         gd, hb = proche
         proche = gd*math.cos(a)-hb*math.sin(a), gd*math.sin(a)+hb*math.cos(a)
     q = ctx.facteur
+    u,v = ctx.pointe if ctx.direct and ctx.pointe else (0.,0.)
+    cible = (ctx.x+u, ctx.y+v)
+    if proche is not None:
+        proche = ((proche[0]-u/ctx.echelle)/q, (proche[1]-v/ctx.echelle)/q)
     try:
-        dx, dy, r = BP.partiel(im, (ctx.x, ctx.y), ctx.echelle*q, ctx.cible, ctx.rayon_mesure, proche and tuple(v/q for v in proche))
+        dx, dy, r = BP.partiel(im, cible, ctx.echelle*q, ctx.cible, ctx.rayon_mesure, proche, ctx.ovale or 0.)
     except ValueError:
         return None
-    dx, dy, r = dx*q, dy*q, r*q
+    dx, dy, r = dx*q+u/ctx.echelle, dy*q+v/ctx.echelle, r*q
     mesure = dict(secondaire=None, primaire=None)
     mesure[ctx.cible] = (float(dx*math.cos(a)+dy*math.sin(a)), float(-dx*math.sin(a)+dy*math.cos(a)), float(r))
     return mesure
@@ -307,7 +353,7 @@ def _accord_tissu(series, reference=-2):
 def _profil_po():
     # Le code est lu dans OcalQt et exprimé dans les coordonnées normalisées du flux.
     import flux_ocal
-    return [tailles.cle(), *flux_ocal.CENTER_CODE]
+    return [tailles.cle(), *(flux_ocal.CENTER_CODE or ())]
 
 
 def _focus_po():
@@ -341,10 +387,57 @@ def _controle_po(lire, ctx, reference):
     return np.asarray(points)
 
 
+def confirmer_centre_po(guide, G, rayon):
+    """Vérification indépendante après le dernier recentrage du cadrage. Jamais de correction."""
+    f = guide.flux
+    ctx = guide._contextes_ocal['po']
+    x, y = f.centre_image()
+    ctx = replace(ctx, x=x, y=y)
+    derniere = None
+
+    def lire():
+        nonlocal derniere
+        for _ in range(14):
+            if G.ARRET.is_set():
+                raise G.Arret()
+            im = f.image()
+            if im is not None and im.size and not np.array_equal(im, derniere):
+                derniere = im.copy()
+                return im
+            time.sleep(.05)
+        raise ValueError('Image figée')
+
+    for _ in range(2):
+        pts = _controle_po(lire, ctx, (ctx.focus, rayon, 0.))
+        if pts is not None and np.linalg.norm(np.median(pts[:, :2], axis=0)) <= 1.:
+            G.log('Confirmation du PO (dx, dy, rayon)', np.median(pts, axis=0))
+            return
+    raise ValueError('Centre du porte-oculaire non validé.')
+
+
 def mesurer_po(guide, G):
     """Première référence. Une vérification après correction reprend le pic du cycle."""
     preparer_etapes(guide,G,'po',0,eclairage='tissu')
     return guide._centre_po
+
+
+def _score_partiel(im, ctx):
+    """Sonde de secours du primaire sur la trame déjà acquise, sans valider le bord."""
+    try:
+        return _mesurer(im, replace(ctx, rigide=True))[1]
+    except ValueError:
+        return 0.
+
+
+def _sonde_partielle(sonde, notes, scores, stop):
+    """Ne pas refaire le balayage initial. Toujours confirmer le pic sur trois images neuves."""
+    def lire(f, n=1):
+        stop()
+        if n == 1 and f in notes:
+            scores[f] = notes[f]
+            return scores[f]
+        return sonde(f, n)
+    return lire
 
 
 def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
@@ -364,7 +457,7 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
     if eclairage not in (None,'tissu','frontale'):
         raise ValueError('Éclairage inconnu')
     po = cible == 'po'
-    q, qs = (tailles.facteur(cible), tailles.facteur('secondaire')) if getattr(guide,'flux',None) else (1., 1.)
+    q, qs = (tailles.facteur_seance(guide, cible), tailles.facteur_seance(guide, 'secondaire')) if getattr(guide,'flux',None) else (1., 1.)
     tissu = (sans_frontale or eclairage == 'tissu') and cible == 'secondaire'
     zoom = 1 if po else 2
     if (focus is None) != (exposition is None):
@@ -439,7 +532,9 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             # La référence appartient à ce Guide. Les mesures stables du guidage
             # suivent immédiatement, sans second balayage ni cercle à détecter.
             ctx = contextes[cle]
-            if ctx.angle_deg != angle_deg or abs(avant[R]/qs-ctx.rayon_secondaire)>1:
+            rayon_modifie = (avant[R] != ctx.vert_reference if ctx.vert_reference
+                              else abs(avant[R]/qs-ctx.rayon_secondaire)>1)
+            if ctx.angle_deg != angle_deg or rayon_modifie:
                 raise ValueError('Orientation ou rayon de référence modifié')
             for k in G.OVER:
                 changer(k,False)
@@ -471,7 +566,13 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
         if avant[R] <= 0:
             raise ValueError('Rayon vert invalide')
         try:
-            rs, sur_po = _amorce(avant[R],avant[R2],qs)
+            if flux and cible == 'primaire':
+                # Le facteur q vient de son rayon pointé, appris ou estimé, pas du secondaire.
+                rs, sur_po = R_MODELE, False
+            elif cible == 'secondaire' and cible in getattr(guide, '_rayons_pointes', {}):
+                rs, sur_po = R_MODELE, False
+            else:
+                rs, sur_po = _amorce(avant[R],avant[R2],qs)
         except ValueError as exc:
             G.log('Refus du rayon',str(exc))
             raise
@@ -481,9 +582,19 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
         plage = '%.1f à %.1f px' % (limites[0]*rs*q,limites[1]*rs*q)
         if po:
             plage = '%.0f à %.0f px' % (657*q,689*q)
-        G.log('Recherche',cible,'rayon secondaire de départ',rs,'plage',plage)
+        if flux and cible=='primaire':
+            plage = '%.1f à %.1f px' % ((tailles.REFERENCE[cible]-36)*q,(tailles.REFERENCE[cible]+36)*q)
+        G.log('Recherche',cible,'plage en px',plage)
         rejets = {}
         ctx = Contexte(x,y,rv/avant[R],angle_deg,cible,rs,vue.shape,sans_frontale=tissu,direct=bool(flux),facteur=q)
+        if flux and not po:
+            aide = getattr(guide,'_amorces_points',{}).get(cible)
+            if aide and aide[0] == (x,y) and cible in getattr(guide,'_rayons_pointes',{}):
+                ctx = replace(ctx,pointe=aide[1][:2],rigide=cible=='primaire')
+            if cible=='primaire' and 'secondaire_tissu' in contextes:
+                ctx = replace(ctx,plafond=avant[R]+.5)
+            elif cible=='secondaire' and hasattr(guide,'_centre_po'):
+                ctx = replace(ctx,plafond=guide._centre_po[2])
         changer(vert,False)
         if not flux:
             time.sleep(.4)
@@ -508,8 +619,14 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             G.log('Reprise du focus de séance',cible,pic_initial,expo_initiale)
         haute = 900 if cible=='secondaire' else 700
         scores = {}
+        meilleur_score = -1.
+        if flux and not po:
+            guide._vue_pointage = {}
+
+        partiels = {}
 
         def sonde(f,n=1):
+            nonlocal meilleur_score
             if not 100<=f<=haute:
                 return 0.
             changer(F,f)
@@ -520,9 +637,17 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
                     m,q=_mesurer(im,ctx)
                 except ValueError as exc:
                     rejets[str(exc)] = rejets.get(str(exc),0)+1
+                    if (flux and cible == 'primaire' and eclairage == 'tissu'
+                            and not ctx.rigide and n == 1 and not any(scores.values())):
+                        partiels[f] = _score_partiel(im, ctx)
                     continue
                 valeurs.append(q)
             scores[f]=float(np.median(valeurs)) if len(valeurs)>n//2 else 0.
+            if flux and scores[f] > meilleur_score:
+                meilleur_score = scores[f]
+                capture_ocal.retenir(guide, G, cible, im, 'focus', getattr(guide, '_rayons_pointes', {}).get(cible))
+            if flux and not po and scores[f] > guide._vue_pointage.get(cible, (0,))[0]:
+                guide._vue_pointage[cible] = (scores[f], (f, get(E), get(gain), get(lum)))
             return scores[f]
 
         # Même exposition pendant toute la recherche du pic.
@@ -536,15 +661,18 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
         def chercher_pic():
             nonlocal ctx
             scores.clear()
+            partiels.clear()  # une seule pose, un seul balayage
             if po or tissu or eclairage == 'tissu':
                 bas,sommet = (max(100,seed-autour),min(haute,seed+autour)) if autour else (100,haute)
+                mode_initial = ctx.rigide
                 resultat = pic_encadre(sonde,seed,bas,sommet)
-                if resultat is None and cible == 'primaire' and flux and not ctx.rigide and not any(scores.values()):
+                if resultat is None and cible == 'primaire' and flux and not ctx.rigide:
                     ctx = replace(ctx, rigide=True)         # nulle part lisible en entier : partie visible seulement
                     scores.clear()
-                    resultat = pic_encadre(sonde,seed,bas,sommet)
-                    if resultat is None and not any(scores.values()):
-                        ctx = replace(ctx, rigide=False)
+                    secours = _sonde_partielle(sonde, partiels, scores, stop)
+                    resultat = pic_encadre(secours,seed,bas,sommet)
+                    if resultat is None:
+                        ctx = replace(ctx, rigide=mode_initial)
                     else:
                         G.log('Primaire lu sur la partie visible du bord')
                 G.log('Balayage initial',cible,expo,scores,'pic',resultat)
@@ -576,7 +704,7 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
                     if v is not None:
                         changer(k,v)
             niveau = ((lambda: flux.niveau(lire())) if cible == 'primaire' else
-                      (lambda: niveau_bord(lire(),(x,y),ctx.echelle*q,cible,rs)))
+                      (lambda: niveau_bord(lire(),(x+ctx.pointe[0],y+ctx.pointe[1]) if ctx.pointe else (x,y),ctx.echelle*q,cible,rs)))
 
             def au_besoin():        # une pose n'est essayee que si la precedente n'a pas suffi (18/12 : 30 s gagnees par bord)
                 source = iter(poses_du_bord(flux,(debut,get(gain),get(lum)),regler,niveau,G.log))
@@ -674,7 +802,11 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             if cible=='primaire' and sur_po:
                 changer(R,round(rs*qs))
             if cible=='secondaire':
-                ctx=replace(ctx,rayon_secondaire=float(np.median(points[:,2]))/q,rayon_fixe=False)
+                ovales = [m['ovale'] for m in vals if m and m.get('ovale') is not None] if tissu and not precedent else []
+                ctx=replace(ctx,rayon_secondaire=float(np.median(points[:,2]))/q,rayon_fixe=False,
+                            ovale=float(np.median(ovales)) if ovales else ctx.ovale)
+                if ovales:
+                    G.log('Déformation du secondaire propre à ce télescope (px)', round(ctx.ovale*q, 2))
                 for _ in range(4):      # une hesitation n'est pas un refus (17/12, 09:35) ; meme limite de 1 px a chaque essai
                     controles = [mesure_etapes(lire(),ctx) for _ in range(3)]
                     valides = [m[cible] for m in controles if m is not None]
@@ -695,6 +827,8 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             G.log('Étapes OCAL',cible,'focus',pic,'expo',expo,'GD HB R',np.median(points,axis=0))
             ctx=replace(ctx,focus=int(pic),exposition=int(expo),gain=get(gain),luminosite=get(lum) if flux else 32,
                         rayon_mesure=None if po else float(np.median(points[:,2]))/q)
+            if flux and cible=='primaire':
+                ctx = replace(ctx,vert_reference=get(R))
             guide._pics_ocal={**memoire,cle:(ref,ctx.focus,ctx.exposition)}
             guide._contextes_ocal={**contextes,cle:ctx}
             guide._bases_ocal={**getattr(guide,'_bases_ocal',{}),cle:base}

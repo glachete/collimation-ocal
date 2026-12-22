@@ -1,4 +1,5 @@
-OCAL Collimation 0.1.0-beta.12 · Ubuntu version, for testing
+OCAL Collimation 0.1.0-beta.17 · Ubuntu version, for testing
+Focuser radius is measured in the images independently of telescope focal length and aperture.
 
 It has run on Ubuntu with a simulated camera built from real OCAL 4.1 images.
 No real OCAL has been connected on Linux yet: you are the first. Do not trust the
@@ -24,10 +25,21 @@ First try, without turning any screws
    Enter 2000 / 1500: the program measures the center itself.
 3. Do not move the telescope. The first time it learns the size of the three edges,
    which takes several minutes. At "Ready", check that the circles follow the edges.
+   If prompted, click the top, bottom, left and right edges, avoiding clips.
+   Add a fifth point if requested. Right-click to undo. Scroll to zoom.
+   Detection resumes automatically. The focuser center stays locked.
+   The center stays locked while the software measures the edge.
 
 If something goes wrong, or if all is well
-Click "i", then "Report a problem": the report is sent directly, you only need to be
-online. It holds no name or address. If the window does not open, type ./exporter-diagnostic.sh and send Diagnostic-OCAL.json to the
+During edge selection, click "i" then "Report a problem".
+If a camera image is available, check reflections in the preview.
+Choose "Send with image", "Measurements only" or "Cancel".
+With your consent the report includes a JPEG preview. The lossless PNG stays
+on your PC in donnees/captures. You can share it separately.
+If no image is available, clicking sends only the technical report.
+The report includes the model, telescope, measurements and errors.
+A local copy stays in Diagnostic-OCAL.json until the next export.
+If the window does not open, type ./exporter-diagnostic.sh and send Diagnostic-OCAL.json to the
 person who shared the program with you.
 If the camera is not found, also send what this prints:
    .venv/bin/python camera_linux.py

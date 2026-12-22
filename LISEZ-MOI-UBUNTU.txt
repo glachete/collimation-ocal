@@ -1,4 +1,5 @@
-Collimation OCAL 0.1.0-beta.12 · version Ubuntu, à l’essai
+Collimation OCAL 0.1.0-beta.17 · version Ubuntu, à l’essai
+Le rayon du porte-oculaire est mesuré sur les images, indépendamment de la focale et du diamètre du télescope.
 
 Elle a tourné sous Ubuntu avec une caméra simulée, faite de vraies images d’OCAL 4.1.
 Aucun vrai OCAL n’a encore été branché sous Linux : tu es le premier. Ne te fie pas
@@ -24,10 +25,21 @@ Premier essai, sans tourner les vis
    Écris 2000 / 1500 : le programme mesure le centre lui-même.
 3. Ne bouge pas le télescope. La première fois, il apprend la taille des trois bords,
    cela prend plusieurs minutes. À « Prêt », vérifie que les cercles suivent les bords.
+   Si un bord manque, clique en haut, en bas, à gauche et à droite du contour.
+   Évite les attaches. Un cinquième point peut être demandé en cas de doute.
+   Clic droit pour annuler un point. La détection reprend automatiquement.
+   La molette zoome. Le centre reste verrouillé pendant la mesure du bord.
 
 En cas de problème, ou si tout va bien
-Clique sur « i », puis « Signaler un problème » : le rapport part directement, il faut
-seulement être connecté à Internet. Il ne contient ni nom ni adresse. Si la fenêtre ne s’ouvre pas, tape ./exporter-diagnostic.sh et envoie Diagnostic-OCAL.json
+Pendant le pointage, clique sur « i » puis « Signaler un problème ».
+Si une image de la caméra est disponible, vérifie les reflets dans l’aperçu.
+Choisis « Envoyer avec l’image », « Mesures seules » ou « Annuler ».
+Avec ton accord, le rapport inclut un aperçu JPEG. Le PNG sans perte reste
+sur ton PC dans donnees/captures. Tu peux le partager séparément.
+Sans image disponible, le clic envoie uniquement le rapport technique.
+Le rapport inclut le modèle, le télescope, les mesures et les erreurs.
+Une copie locale reste dans Diagnostic-OCAL.json jusqu’au prochain export.
+Si la fenêtre ne s’ouvre pas, tape ./exporter-diagnostic.sh et envoie Diagnostic-OCAL.json
 à la personne qui t’a partagé le programme.
 Si la caméra n’est pas trouvée, envoie aussi ce qu’affiche :
    .venv/bin/python camera_linux.py

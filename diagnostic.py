@@ -6,13 +6,16 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.6'
-VERSION = '0.1.0-beta.12'
+ANDROID = '0.9.8'
+VERSION = '0.1.0-beta.17'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Premier lancement : le secondaire est retrouvé même quand il n’est net qu’à une seule mise au point.',
-     'First launch: the secondary is found even when it is sharp at only one focus position.'),
-    ('De faux bords ne cachent plus le secondaire.', 'False edges no longer hide the secondary.'),
+    ('Chaque télescope est mesuré pour lui-même : plus aucune taille venue d’un autre tube.',
+     'Each telescope is measured on its own: no size taken from another tube.'),
+    ('Focale ou diamètre inexact ? La mesure fait foi.',
+     'Wrong focal length or aperture? The measurement prevails.'),
+    ('Primaire reconnu même caché en partie par ses pattes. Center Code gardé dans les pixels de ta caméra.',
+     'Primary found even when partly hidden by its clips. Center Code kept in your camera’s own pixels.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

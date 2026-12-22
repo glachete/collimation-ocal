@@ -43,7 +43,7 @@ class Fenetre:
         self.v = {CP + 'Zoom': 1, CP + 'Auto Focus': False, CP + 'Auto Exposure': False, CP + 'Night Mode': False,
                   'Center Settings/X': 0, 'Center Settings/Y': 0, 'Center Settings/Enable Center Offset': True,
                   'Reticle Settings/Enable': True}
-        for i, r in ((1, 430), (2, 369), (3, 60)):
+        for i, r in ((1, 0), (2, 0), (3, 60)):      # vert et rouge : rien avant la premiere mesure
             self.v['Circle %d Settings/Enable' % i], self.v['Circle %d Settings/Radius' % i] = i < 3, r
         self.pilote = self.cap = self.fil = self.brute = None
         self.ouverte, self.numero, self.rendu_numero = False, 0, 0
@@ -169,7 +169,7 @@ class Fenetre:
         a = np.deg2rad(np.arange(0, 360, .5))
         e = max(1, round(h / 600))
         for i, couleur in ((1, VERT), (2, ROUGE), (3, BLEU)):
-            if self.v['Circle %d Settings/Enable' % i]:
+            if self.v['Circle %d Settings/Enable' % i] and self.v['Circle %d Settings/Radius' % i] > 0:
                 q = self.v['Circle %d Settings/Radius' % i] * s
                 points = np.c_[w / 2 + q * np.cos(a), h / 2 + q * np.sin(a)]        # cv2.circle dessinait un polygone visible
                 cv2.polylines(vue, [np.round(points * 16).astype('i4')], True, couleur, e, cv2.LINE_AA, 4)

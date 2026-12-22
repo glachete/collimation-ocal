@@ -1,4 +1,5 @@
-﻿OCAL Collimation 0.1.0-beta.12 · public beta
+﻿OCAL Collimation 0.1.0-beta.17 · public beta
+Focuser radius is measured in the images independently of telescope focal length and aperture.
 
 For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.
 On Ubuntu, test version: read README-UBUNTU.txt instead of this file.
@@ -25,6 +26,10 @@ First try, without turning any screws
 3. Keep the tube still. The first time, the program learns the size of the three
    outlines before focusing. Allow several minutes. Check the centering on the
    focuser before accepting any X/Y change.
+   If prompted, click the top, bottom, left and right edges, avoiding clips.
+   Add a fifth point if requested. Right-click to undo. Scroll to zoom.
+   Detection resumes automatically. The focuser center stays locked.
+   The center stays locked while the software measures the edge.
 4. For a new telescope, a check of the OCAL centering is offered. Rotate the OCAL a
    quarter turn for each measurement, always in the same direction, until it is back
    where it started. Insert and tighten it the same way each time. "Later" offers it
@@ -38,10 +43,14 @@ First try, without turning any screws
    A B C and then 1 2 3 on your own instrument before trusting the directions shown.
 
 If something goes wrong
-Click "i" at the top of the window, then "Report a problem": the report is sent directly,
-you only need to be online. It holds your OCAL model, your telescope, the measurements and
-where the error happened, without any name or address. Nothing is sent without that click.
-A copy, Diagnostic-OCAL.json, stays in the program folder; its field names are in French.
+During edge selection, click "i" then "Report a problem".
+If a camera image is available, check reflections in the preview.
+Choose "Send with image", "Measurements only" or "Cancel".
+With your consent the report includes a JPEG preview. The lossless PNG stays
+on your PC in donnees/captures. You can share it separately.
+If no image is available, clicking sends only the technical report.
+The report includes the model, telescope, measurements and errors.
+A local copy stays in Diagnostic-OCAL.json until the next export.
 If the window no longer opens, run "Export diagnostics (English)" in that folder and send
 Diagnostic-OCAL.json to the person who shared the program with you.
 The program reads the Center Code from OcalQt and never changes it.

@@ -22,7 +22,7 @@ import systeme as SY
 
 LARGEUR, HAUTEUR = 4000, 3000
 DEMI = 730                  # demi-cote de la zone lue autour du centre (le porte-oculaire fait 675 px de rayon)
-CENTER_CODE = (2012, 1521)  # lu dans OcalQt, jamais ecrit : point du capteur vise par les cercles a X = Y = 0
+CENTER_CODE = None          # lu dans OcalQt, jamais ecrit ni mis a l'echelle : px propres a la camera (utilisateur, 22/12)
 CP = 'Camera Parameters/'
 CURSEURS = {CP + 'Gain': cv2.CAP_PROP_GAIN, CP + 'Exposure': cv2.CAP_PROP_EXPOSURE,
             CP + 'Brightness': cv2.CAP_PROP_BRIGHTNESS, CP + 'Focus': cv2.CAP_PROP_FOCUS}
@@ -31,6 +31,12 @@ BRULE = 235                 # niveau au-dessus duquel le fond clair est consider
 GARDE = 120, 250            # fond clair admis sans toucher a la pose deja validee
 SOMBRE = 110                # en dessous, une pose plus longue serait utile
 NEUTRE = 32                 # luminosite de depart
+
+
+def depart():
+    """Point du capteur vise par le Center Code, dans les px de travail (4000 de large). Sans code : le milieu de l'image."""
+    q = MO.facteur()
+    return tuple(v / q for v in (CENTER_CODE or (t / 2 for t in MO.TAILLES[MO.famille])))
 
 
 def luminosites(plage):
@@ -55,13 +61,35 @@ class Flux:
         self.regler_tailles()
 
     demi, part = DEMI, 1.
+    _verrouille = False
+
+    @property
+    def centre_verrouille(self):
+        return self._verrouille
+
+    @property
+    def centre(self):
+        return self._centre
+
+    @centre.setter
+    def centre(self, valeur):
+        point = None if valeur is None else tuple(valeur)
+        if self.centre_verrouille and point != self._centre:
+            raise ValueError('Référence du centre modifiée')
+        self._centre = point
+
+    def verrouiller_centre(self):
+        if self.centre is None or not np.isfinite(self.centre).all():
+            raise ValueError('Centre du porte-oculaire non validé.')
+        self._verrouille = True
 
     def regler_tailles(self):
         """Zone lue et couronne de lumiere a la taille vue sur ce telescope (tailles.py)."""
         import tailles
-        c = self.centre if self.centre is not None else CENTER_CODE
+        c = self.centre if self.centre is not None else depart()
         bord = int(min(c[0], LARGEUR - c[0], c[1], self.hauteur - c[1])) - 22      # X/Y peut encore bouger de 20 px
-        self.demi = max(DEMI, min(round(DEMI * tailles.facteur('po')), bord))
+        if not self.centre_verrouille:
+            self.demi = max(DEMI, min(round(DEMI * tailles.facteur_seance(self, 'po')), bord))
         self.part = tailles.facteur('primaire')
 
     def ouvrir(self):
@@ -167,7 +195,7 @@ class Flux:
         raise RuntimeError('Image du capteur figée')
 
     def origine(self):
-        c = self.centre if self.centre is not None else CENTER_CODE
+        c = self.centre if self.centre is not None else depart()
         # fenetre gardee dans le capteur, meme avec un Center Code incoherent (20/12)
         return tuple(max(0, min(int(round(v)) - self.demi, t - 2 * self.demi)) for v, t in zip(c, (LARGEUR, self.hauteur)))
 
@@ -181,7 +209,7 @@ class Flux:
 
     def centre_image(self):
         """Centre du porte-oculaire dans l'image rendue par image()."""
-        c = self.centre if self.centre is not None else CENTER_CODE
+        c = self.centre if self.centre is not None else depart()
         x0, y0 = self.origine()
         return float(c[0] - x0), float(c[1] - y0)
 

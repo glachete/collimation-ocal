@@ -23,6 +23,7 @@ if __name__ == '__main__':       # un module manque sur ce PC : proposer de l'in
 import numpy as np
 import donnees
 import langue
+import capture_ocal
 from langue import tr
 import center_code as CC
 import systeme as SY        # avant ocalqt : sous Linux il le remplace
@@ -57,6 +58,7 @@ F, E, Z = CP + 'Focus', CP + 'Exposure', CP + 'Zoom'
 GAIN, LUM, AF, AE = CP + 'Gain', CP + 'Brightness', CP + 'Auto Focus', CP + 'Auto Exposure'
 X, Y, R = 'Center Settings/X', 'Center Settings/Y', 'Circle 1 Settings/Radius'
 OFF = 'Center Settings/Enable Center Offset'
+EO_PO = 672         # marque « le vert designe le porte-oculaire, secondaire pas encore mesure » ; jamais une taille
 R2 = 'Circle 2 Settings/Radius'
 HAUTEUR = donnees.fichier('hauteur_secondaire.json')   # repere de la hauteur apparente du secondaire (hors git)
 TOL_HAUTEUR = 2.0  # ecart admis avec ce repere (px) : bruit et pose 0,7 px, porte-oculaire a 3 mm pres environ 1 px
@@ -597,9 +599,32 @@ class Panneau(threading.Thread):
         except (OSError, ValueError):
             return 'Aucune séance à signaler : lance d’abord la collimation.'
         if envoi.actif() and self is not None:
-            def partir():
+            texte = f.read_text(encoding='utf8')
+            joint = False
+            trame = getattr(self, 'trame_ocal', None)
+            if trame is not None:
                 try:
-                    etat = envoi.envoyer(f.read_text(encoding='utf8'))
+                    choix = capture_ocal.choisir(self.page.f, texte, trame, envoi.MAXI)
+                    if choix is None:
+                        return 'Envoi annulé.'
+                    joint = choix != texte
+                    if joint:
+                        f.write_text(choix, encoding='utf8')
+                    texte = choix
+                except Exception as exc:
+                    log('Aperçu impossible', type(exc).__name__)
+                    return 'Aperçu indisponible. Rien envoyé.'
+            def partir():
+                succes = 'Rapport envoyé. Merci !'
+                if joint:
+                    try:
+                        capture_ocal.conserver_png(f.parent, trame)
+                        succes = 'Rapport et aperçu envoyés. PNG local dans donnees/captures.'
+                    except Exception as exc:
+                        log('PNG indisponible', type(exc).__name__)
+                        succes = 'Rapport et aperçu envoyés. Échec de la copie PNG.'
+                try:
+                    etat = envoi.envoyer(texte)
                 except Exception as exc:
                     log('Envoi du diagnostic', type(exc).__name__)
                     etat = 'refuse'
@@ -608,7 +633,7 @@ class Panneau(threading.Thread):
                     SY.montrer_fichier(f)
                 if self.page:
                     self.page.rapport = {
-                        'envoye': 'Rapport envoyé. Merci !',
+                        'envoye': succes,
                         'hors_ligne': 'Pas d’Internet. Connecte-toi, puis clique de nouveau pour envoyer le rapport.',
                         'refuse': 'L’envoi n’a pas marché. Envoie Diagnostic-OCAL.json à la personne qui t’a partagé le programme.'}[etat]
             threading.Thread(target=partir, daemon=True).start()
@@ -665,7 +690,7 @@ class Panneau(threading.Thread):
         champs = {}
         for i, (nom, k) in enumerate((('Focale F (mm)', 'focale'), ('Diamètre D (mm)', 'diametre'))):
             tk.Label(d, text=tr(nom), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=i, column=0, sticky='w', pady=7)
-            champs[k] = tk.StringVar(value='%g' % t[k])
+            champs[k] = tk.StringVar(value='%g' % t[k] if telescope.renseigne() else '')      # jamais le telescope d'un autre
             tk.Entry(d, textvariable=champs[k], width=7, font=('Segoe UI Semibold', -23), justify='center', bg='#1c2a4e', fg='#eef3ff',
                      insertbackground='#63e6ff', relief='flat', highlightthickness=2, highlightbackground='#3a5082',
                      highlightcolor='#63e6ff').grid(row=i, column=1, padx=(18, 0), ipady=5)
@@ -734,7 +759,8 @@ class Panneau(threading.Thread):
                 texte += '\nCenter Code comparé à OcalQt à la prochaine ouverture.'
             alertes = []
             if not lisibles:
-                alertes.append('Focale ou diamètre illisible : l’ancienne valeur est gardée.')
+                alertes.append('Focale ou diamètre illisible : l’ancienne valeur est gardée.' if telescope.renseigne() else
+                               'Écris la focale et le diamètre de ton télescope, en millimètres.')
             elif not telescope.plausible(v):
                 alertes.append('La focale ou le diamètre paraît incohérent. Vérifie les millimètres.')
             if SY.LINUX and (refus or not champs['code'].get().strip()):
@@ -748,7 +774,9 @@ class Panneau(threading.Thread):
             bilan.config(text=tr('\n'.join([texte] + alertes)), fg='#ffc861' if alertes else '#a9b8dc')
 
         def enregistrer():
-            v, _ = valeurs()
+            v, lisibles = valeurs()
+            if not lisibles and not telescope.renseigne():
+                return                          # premiere saisie vide : rien a garder
             telescope.ecrire(v['focale'], v['diametre'])
             MO.choisir(voulu())
             try:
@@ -834,14 +862,14 @@ class Guide:
         ecrit = getattr(self, 'ecrits', {}).get(k)
         if ecrit and ecrit[0] == v:
             return ecrit[1]
-        if k in (X, Y, R, R2):
+        if k in (R, R2):                # X, Y et Center Code : px propres a cet OCAL, tels qu'OcalQt les affiche
             return v / MO.facteur()
         return MO.de_camera(FX.NOMS[k], v, self.reel_ocalqt(k)) if k in FX.NOMS else v
 
     def ecrire_ocalqt(self, k, v):
-        if MO.famille == '4' or isinstance(v, bool) or not (k in FX.NOMS or k in (X, Y, R, R2)):
+        if MO.famille == '4' or isinstance(v, bool) or not (k in FX.NOMS or k in (R, R2)):
             return o.regler(k, v, self.r, attente=.09) == v
-        brut = round(v * MO.facteur()) if k in (X, Y, R, R2) else MO.vers_camera(FX.NOMS[k], v, self.reel_ocalqt(k))
+        brut = round(v * MO.facteur()) if k in (R, R2) else MO.vers_camera(FX.NOMS[k], v, self.reel_ocalqt(k))
         self.ecrits = {**getattr(self, 'ecrits', {}), k: (brut, v)}
         return o.regler(k, brut, self.r, attente=.09) == brut
 
@@ -861,7 +889,7 @@ class Guide:
         if self.flux:
             return
         if not hasattr(self, 'source'):
-            self.source, self.virtuel = FX.Flux(log), {X: 0, Y: 0, OFF: True, R: 672, R2: 369, Z: 1}
+            self.source, self.virtuel = FX.Flux(log), {X: 0, Y: 0, OFF: True, R: EO_PO, R2: 0, Z: 1}
             self.virtuel.update({k: False for k in OVER + [AF, AE]})
         if self.r['Camera/Close'].IsEnabled:
             o.regler('Camera/Close', None, self.r, attente=2.0)
@@ -1116,6 +1144,11 @@ class Guide:
                 self.niveau_primaire = niveau
             change = not self.mo._comparable(niveau, self.niveau_primaire)
         if not change:
+            if not self.partiel and getattr(self.ctx_ocal, 'pointe', ()) and hasattr(self.mo, 'suivre_bord'):
+                self.ctx_ocal = self.mo.suivre_bord(self.ctx_ocal, mesure)
+                cle = 'secondaire_tissu' if self.cible == 'secondaire' else self.cible
+                if cle in getattr(self, '_contextes_ocal', {}):
+                    self._contextes_ocal[cle] = self.ctx_ocal
             self.ombre_depuis = None
         else:
             now = horloge()
@@ -1634,19 +1667,23 @@ class Guide:
             self.dire(PHRASES['focus_po'], garder=False)
             centres = []
             for essai in range(4):
-                self.virtuel[R] = 672                   # bord du porte-oculaire, pas celui du secondaire
-                depart = FX.CENTER_CODE         # code incoherent : on cherche depuis le milieu de l'image
+                self.virtuel[R] = EO_PO                   # bord du porte-oculaire, pas celui du secondaire
+                depart = FX.depart()            # code incoherent : on cherche depuis le milieu de l'image
                 if not CC.plausible(depart, (FX.LARGEUR, getattr(f, 'hauteur', 3000))):
                     depart = FX.LARGEUR / 2, getattr(f, 'hauteur', 3000) / 2
                 x, y = f.centre if f.centre is not None else depart
                 f.centre = (float(x), float(y))
                 try:
+                    if not essai and isinstance(f, FX.Flux) and not tailles.lire():
+                        # Apprentissage incomplet : ne pas viser par défaut le rayon du Dobson de référence.
+                        raise ValueError('Rayon du porte-oculaire à mesurer sur le champ complet')
                     dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
                 except ValueError as exc:
                     if essai or not isinstance(f, FX.Flux):
                         raise
                     log('Porte-oculaire pas vu au centre attendu', exc)
                     x, y = f.centre = tailles.centre_po(f, log)
+                    f.regler_tailles()
                     dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
                 f.centre = (float(x + dx), float(y + dy))
                 centres.append(f.centre)
@@ -1661,8 +1698,10 @@ class Guide:
                 f.centre = tuple(map(float, np.median(a, axis=0)))
                 decalage = self.decalage_ocalqt()
                 log('Centre bruite, mediane retenue', f.centre, 'ecarts', np.ptp(a, axis=0).round(2))
+            if isinstance(f, FX.Flux):
+                self.mo.confirmer_centre_po(self, sys.modules[__name__], r)
         x, y = decalage
-        if max(map(abs, decalage)) > 20:        # alerte, plus un blocage (utilisateur, 20/12)
+        if max(map(abs, decalage)) > 20 * MO.facteur():        # alerte, plus un blocage (utilisateur, 20/12)
             if not hasattr(self, 'actions'):    # ancien guidage vis par vis : pas de boutons pour repondre
                 raise ValueError("Porte-oculaire trop loin du centre : vérifie que l'OCAL est bien enfoncé.")
             self.ui.msg('Attention : le porte-oculaire est à %.0f px du Center Code, cela paraît incohérent. Vérifie que l’OCAL est bien '
@@ -1676,16 +1715,10 @@ class Guide:
         if not self.centre_tient():
             self.dire(PHRASES['po_decale'])         # X/Y ne changent qu'avec l'accord de utilisateur
             rep = self.attendre(('ok', 'non', 'stop'))
-            v = self.centre_valide()
-            if rep == 'non' and self.par_vis and v is not None:
-                f.centre = tuple(float(a + b) for a, b in zip(FX.CENTER_CODE, v))
-                log('Centre valide garde', v, 'mesure ecartee', decalage)
-                self.ligne_centre = ('Centre', '%d / %d gardé' % v, None)
-            elif rep != 'ok':
+            if rep != 'ok':
                 return False
-            else:
-                self.valider_centre(x, y)
-                self.montrer_centre()
+            self.valider_centre(x, y)
+            self.montrer_centre()
         self.dire(PHRASES['bon_po'], garder=False)
         return True
 
@@ -1699,7 +1732,7 @@ class Guide:
     @staticmethod
     def valider_centre(x, y):
         import auto_po
-        auto_po.remember((int(x), int(y), 672))
+        auto_po.remember((int(x), int(y), auto_po.RAYON))
         log('Centre valide : X %s Y %s' % (x, y))
 
     def montrer_centre(self):
@@ -1732,7 +1765,7 @@ class Guide:
                         f.replace(f.with_suffix('.ancien'))
             CC.confirmer(MO.nom, lu)
             self.annoncer()
-        FX.CENTER_CODE = tuple(v / MO.facteur() for v in lu)        # en px d'OCAL 4
+        FX.CENTER_CODE = tuple(map(float, lu))      # tel qu'inscrit, jamais mis a l'echelle
         v = self.centre_valide()
         if v and (self.get(X), self.get(Y)) != tuple(v):      # jamais d'ancien X/Y affiche (utilisateur, 17/12)
             log('X/Y remis au centre valide', v)
@@ -1740,12 +1773,17 @@ class Guide:
                 self.put(k, n)
 
     def centre_tient(self):
-        v, c = self.centre_valide(), self.source.centre
-        return v is not None and np.hypot(*(a - b - w for a, b, w in zip(c, FX.CENTER_CODE, v))) <= TOL_PO
+        v = self.centre_valide()
+        return v is not None and self.ecart_centre(v) <= TOL_PO
+
+    def ecart_centre(self, v):
+        """Distance entre le porte-oculaire mesure et le centre valide v (X/Y), en px de travail."""
+        q = MO.facteur()
+        return float(np.hypot(*(a - b - w / q for a, b, w in zip(self.source.centre, FX.depart(), v))))
 
     def decalage_ocalqt(self):
-        """X et Y (Center Offset) qui posent les cercles d'OcalQt sur le porte-oculaire mesure."""
-        return tuple(round(a - b) for a, b in zip(self.source.centre, FX.CENTER_CODE))
+        """X et Y (Center Offset), en px de cet OCAL, qui posent les cercles d'OcalQt sur le porte-oculaire mesure."""
+        return tuple(round((a - b) * MO.facteur()) for a, b in zip(self.source.centre, FX.depart()))
 
     def reflet_seance(self, pose):
         """Même séance et même centre. Réévaluer la lumière, vérifier le reflet avant de réutiliser son focus."""
@@ -1856,7 +1894,7 @@ class Guide:
     def montrer_vis(self, lignes):
         getattr(self.ui, 'vis', lambda _: None)(lignes)
 
-    def suite_lecon(self, lecon, xy, reprise):
+    def suite_lecon(self, lecon, xy, reprise, parler=True):
         """Avance l'apprentissage d'une position relevee. Rend la lecon en cours, ou None quand elle est finie."""
         bilan = lecon.mesurer(xy)
         log('Lecon', lecon.vis.miroir, bilan, np.round(xy, 1), {n: np.round(a, 1).tolist() for n, a in lecon.axes.items()})
@@ -1877,6 +1915,8 @@ class Guide:
         if bilan == 'hors_axe':
             self.actions(ok='Mesurer', non='Annuler')
             self.ui.msg('Retour hors axe. Ne tourne rien. Vérifie le montage puis mesure à nouveau.')
+            return lecon
+        if not parler:                  # tester_vis affiche ses propres consignes
             return lecon
         if bilan in ('retour', 'pas_revenue', 'depassee'):
             self.dire(PHRASES[{'retour': 'lecon_retour', 'pas_revenue': 'lecon_reste', 'depassee': 'lecon_trop'}[bilan]])
@@ -2179,7 +2219,7 @@ class Guide:
     def poser_cercles(self):
         """Fin de seance dans OcalQt : vert = secondaire, rouge = primaire, X/Y = centre valide.
         OcalQt l'oublie en redemarrant : il est remis tel quel, sans nouvelle question. Center Code jamais modifie."""
-        x, y = self.centre_valide()
+        x, y = getattr(self, "_xy_seance", None) or self.centre_valide()
         voulu = {OFF: True, X: x, Y: y, R: self.virtuel[R], R2: self.virtuel[R2]}
         pic = getattr(self, '_pics_ocal', {}).get('primaire')      # focus valide du primaire
         curseurs = {F: pic[1] if pic else self.flux.get(F), E: self.mo_base(), GAIN: self.flux.get(GAIN), LUM: 32}
@@ -2209,21 +2249,44 @@ class Guide:
     def telescope_connu(self):
         return True
 
-    def apprendre_tailles(self):
-        """Premiere fois avec ce telescope : tailles des trois bords, gardees ensuite (utilisateur, 18/12)."""
-        if not isinstance(self.flux, FX.Flux) or tailles.lire():
-            return
+    def apprendre_tailles(self, refaire=False):
+        """Premiere fois avec ce telescope : tailles des trois bords, gardees ensuite (utilisateur, 18/12).
+        refaire : le porte-oculaire a change de place, quelle que soit la course (utilisateur, 20/12). Une fois par lancement."""
+        if not isinstance(self.flux, FX.Flux) or getattr(self, 'tailles_neuves', False) or tailles.lire() and not refaire:
+            return False
+        self.tailles_neuves = True
         log('Premiere fois avec ce telescope', tailles.cle(), 'tailles prevues', tailles.prevues())
 
         def stop():
             if ARRET.is_set():
                 raise Arret()
-        texte = 'Première fois avec ce télescope : j’apprends la taille des miroirs. Ne bouge pas le télescope.'
+        texte = ('Le porte-oculaire a changé de place : je relis la taille des miroirs. Ne bouge pas le télescope.' if refaire else
+                 'Première fois avec ce télescope : j’apprends la taille des miroirs. Ne bouge pas le télescope.')
         self.ui.msg(texte)
         v = self.centre_valide() or (0, 0)
-        centre = tuple(a + b for a, b in zip(FX.CENTER_CODE, v))
-        tailles.ecrire(tailles.apprendre(self.flux, centre, stop, log, lambda p: self.ui.msg('%s %d %%' % (texte, 100 * p))))
-        self.flux.regler_tailles()
+        centre = tuple(a + b / MO.facteur() for a, b in zip(FX.depart(), v))
+        try:
+            mesures = tailles.apprendre(self.flux, centre, stop, log, lambda p: self.ui.msg('%s %d %%' % (texte, 100 * p)))
+        except tailles.ApprentissageIncomplet as exc:
+            if refaire or not isinstance(self, GuideOeil):
+                raise
+            # Aucune taille fictive enregistrée. Le PO reste obligatoire avant tout pointage.
+            log('Tailles incomplètes, tentative de centrage indépendant du PO', exc)
+            return False
+        if refaire and self.flux.centre_verrouille:
+            mesures['po'] = self._centre_po[2]
+        tailles.ecrire(mesures)
+        if refaire and self.flux.centre_verrouille:
+            # La taille du PO validée et son cadrage restent ceux du début de séance.
+            self.flux.part = tailles.facteur('primaire')
+        else:
+            self.flux.regler_tailles()
+        if refaire:                             # mises au point cherchees avec les anciennes tailles : oubliees
+            for c in ('secondaire', 'secondaire_tissu', 'primaire'):
+                for nom in ('_contextes_ocal', '_pics_ocal', '_bases_ocal'):
+                    getattr(self, nom, {}).pop(c, None)
+            self.focus_fait -= {'secondaire', 'primaire'}
+        return True
 
     def controle_rotation(self):
         return False
@@ -2284,6 +2347,13 @@ class Guide:
                 return
             if self.controle_rotation() and not self.reference_po():      # OCAL retire puis remis : centre remesure
                 return
+            if isinstance(self.flux, FX.Flux):
+                xy = self.centre_valide()
+                if xy is None:
+                    raise ValueError('Centre du porte-oculaire non validé.')
+                self.flux.verrouiller_centre()
+                self._xy_seance = tuple(xy)
+                log('Centre PO verrouillé pour la séance', self.flux.centre, 'X/Y', self._xy_seance)
             self.strat = strat = EO.Strategie.charger(GESTES_OCAL)
             # 2e et 3e references. Tout est refait a chaque lancement, puis verrouille jusqu'a la fin de la seance.
             with self.scan_sans_micro():
@@ -2357,7 +2427,7 @@ class Guide:
 
 
 class GuideVis(Guide):
-    """Mode XX14g, uniquement les trois vis. Le second bord reste un controle independant."""
+    """Mode simple, uniquement les trois vis. Le second bord reste un controle independant."""
     vis_seules = True
 
     def composante(self, m, g):
@@ -2466,9 +2536,9 @@ class GuideOeil(Guide):
             self.derniere = phrases
         if texte == PHRASES['po_decale']:
             n, v = self.decalage_ocalqt(), self.centre_valide()
-            self.actions(ok='Prendre %d / %d' % n, **({'non': 'Garder %d / %d' % v} if v else {}))
+            self.actions(ok='Prendre %d / %d' % n, non='Arrêter')
             texte = ('Le porte-oculaire est mesuré %s du centre validé. Vérifie que l’OCAL est bien enfoncé. '
-                     'Si la lumière est faible ou vient de côté, garde l’ancien centre.'
+                     'En cas de doute, arrête sans modifier le centre.'
                      % (self.ligne_centre[1].replace('.', ',') if v else 'loin'))
         if texte in [PHRASES['lecon'+s] for s in ('', '_muette', '_retour', '_reste', '_trop')] or any(
                 texte == PHRASES['lecon_'+n] for n in '123'):
@@ -2506,7 +2576,7 @@ class GuideOeil(Guide):
         if v is None:
             self.ligne_centre = ('Centre', 'à valider', False)
         else:
-            e = float(np.hypot(*(a - b - w for a, b, w in zip(self.source.centre, FX.CENTER_CODE, v))))
+            e = self.ecart_centre(v)
             self.ligne_centre = ('Centre', ('%.1f px' % e).replace('.', ','), e <= TOL_PO)
             log('Centre conteste : ecart au centre valide %.2f px' % e)
         self.tableau()
@@ -2656,7 +2726,7 @@ class GuideOeil(Guide):
                     angles.append(a)
                     vues = vues or [vue]
                     k, note = k + 1, ''
-                b = RT.bilan(centres, angles, FX.CENTER_CODE)
+                b = RT.bilan(centres, angles, FX.depart())
                 log('Controle par rotation', b)
                 if b['ok']:
                     RT.garder(b)
@@ -2675,7 +2745,7 @@ class GuideOeil(Guide):
         rayons = {k: self.virtuel[k] for k in (R, R2)}
         try:
             for _ in range(2):
-                self.virtuel[R] = 672
+                self.virtuel[R] = EO_PO
                 x, y = f.centre
                 dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
                 f.centre = (float(x + dx), float(y + dy))
@@ -2743,6 +2813,28 @@ class GuideOeil(Guide):
             self.montrer_vis([('Vis %s   %.0f px   refaire' % (n, vis.pas.get(n, 0)), True) for n in vis.noms])
             self.ui.msg('Clique sur une vis pour ne refaire qu’elle, ou sur Tout refaire. Terminer garde ces axes.')
 
+        def consigne():
+            """Serrer ou desserrer, au plus facile : le bouton clique dit lequel (utilisateur, 20/12)."""
+            if lecon.avant is None:
+                return self.dire(PHRASES['lecon'])
+            n, serree = lecon.nom, lecon.signe > 0
+            if lecon.revenir:
+                self.actions(ok='Mesurer', non='Annuler')
+                if not retours:
+                    t = ('Vis %s : reviens vers le départ, sens antihoraire. Un retour approximatif suffit. Lâche, puis clique sur Mesurer.' % n
+                         if serree else 'Vis %s : reviens vers le départ, sens horaire. Un retour approximatif suffit. Lâche, puis clique sur Mesurer.' % n)
+                elif lecon.etat_retour(retours[-1]) == 'depassee':
+                    t = ('Vis %s : trop loin. Reviens un peu, sens horaire, puis clique sur Mesurer.' % n if serree else
+                         'Vis %s : trop loin. Reviens un peu, sens antihoraire, puis clique sur Mesurer.' % n)
+                else:
+                    t = ('Vis %s : pas encore revenue. Tourne encore un peu, sens antihoraire, puis clique sur Mesurer.' % n if serree else
+                         'Vis %s : pas encore revenue. Tourne encore un peu, sens horaire, puis clique sur Mesurer.' % n)
+            else:
+                self.actions(ok='J’ai serré', mesure='J’ai desserré', non='Annuler')
+                t = ('Vis %s : serre ou desserre, au plus facile, jusqu’à %d px. Lâche, puis clique sur ce que tu as fait.'
+                     % (n, round(vise)))
+            self.ui.msg(t)
+
         def commencer(seules=None):
             nonlocal lecon, fini
             lecon, fini = TV.Lecon(vis, retour=True, seules=seules), False
@@ -2755,8 +2847,9 @@ class GuideOeil(Guide):
             proposer()
         else:
             commencer()
-        placee = False
+        placee, retours = False, []
         pause = None
+        vise, mini = TV.VISE[miroir], TV.MINI[miroir]
         MASQUE = 'Image masquée. Finis ton geste, puis retire ta main.'
         try:
             while True:
@@ -2780,7 +2873,9 @@ class GuideOeil(Guide):
                         commencer()
                     elif ev.startswith('vis:') and fini and ev[4:] in vis.noms:
                         commencer([ev[4:]])
-                    elif ev == 'ok' and not releve:
+                    elif not releve and not fini and (ev == 'ok' or ev == 'mesure' and lecon.avant is not None and not lecon.revenir):
+                        if lecon.avant is not None and not lecon.revenir:
+                            lecon.signe = -1 if ev == 'mesure' else 1
                         releve, perdues, pause = True, 0, None
                         self.actions(non='Annuler')
                         suite.clear()
@@ -2800,7 +2895,7 @@ class GuideOeil(Guide):
                     self.ui.msg(pause)
                 elif tache and pause == MASQUE:             # la main est partie : la consigne de la vis revient
                     pause = None
-                    self.dire(*self.derniere)
+                    consigne()
                 if tache and releve:
                     suite.append((tache[0] - centre[0], centre[1] - tache[1]))
                 elif releve:
@@ -2808,8 +2903,8 @@ class GuideOeil(Guide):
                     perdues += 1
                     if perdues > 15:
                         releve = False
-                        pause = 'Dégage le champ, puis clique sur Mesurer sans tourner.'
-                        self.actions(ok='Mesurer', non='Annuler')
+                        pause = 'Dégage le champ, puis clique à nouveau sans tourner.'
+                        consigne()
                         self.ui.msg(pause)
                 if releve and len(suite) == suite.maxlen:
                     p, releve = np.array(suite), False
@@ -2819,18 +2914,23 @@ class GuideOeil(Guide):
                     ecart = float(np.median(np.hypot(*(p - xy).T)))
                     log('Vis en direct', miroir, lecon.nom, np.round(xy, 1), 'tremblement %.1f derive %.1f px' % (ecart, derive))
                     if derive > max(1.5, 1.5 * ecart) or ecart > 4:
-                        pause = 'Image instable. Ne tourne plus. Attends puis clique sur Mesurer.'
-                    elif lecon.avant is not None and not lecon.revenir and np.hypot(*(xy - lecon.avant)) < max(TV.MINI[miroir], 4 * ecart):
-                        pause = 'Trop peu : serre encore, sans forcer, jusqu’à %d px, puis Mesurer.' % TV.VISE[miroir]
+                        pause = 'Image instable. Ne tourne plus. Attends puis clique à nouveau.'
+                    elif lecon.avant is not None and not lecon.revenir and np.hypot(*(xy - lecon.avant)) < max(mini, 4 * ecart):
+                        pause = 'Trop peu : continue dans le même sens, jusqu’à %d px, puis clique sur ce que tu as fait.' % round(vise)
                     else:
-                        suivante = self.suite_lecon(lecon, xy, 'lecon')
+                        retours = [*retours, xy] if lecon.revenir and lecon.etat_retour(xy) != 'proche' else []
+                        suivante = self.suite_lecon(lecon, xy, 'lecon', parler=False)
                         fini = suivante is None
                         lecon = suivante or lecon
+                        if miroir == 'primaire' and d and tache and not lecon.revenir:
+                            vise, mini = TV.amplitude(d, tache)
                         if fini:
                             log('Angles entre axes', miroir, VV.bilan(vis.axes))
                             proposer()
+                        elif not lecon.revenir or lecon.etat_retour(xy) != 'hors_axe':
+                            consigne()
                     if pause:
-                        self.actions(ok='Mesurer', non='Annuler')
+                        consigne()
                         self.ui.msg(pause)
                     self.montrer_vis(TV.lignes_lecon(lecon))
                 actif = None if fini or lecon.avant is None else lecon.nom
@@ -2847,14 +2947,14 @@ class GuideOeil(Guide):
                     etat = lecon.etat_retour((tache[0]-centre[0], centre[1]-tache[1]))
                     texte = 'Vis %s  ·  %s' % (actif, {
                         'proche': 'Retour suffisant, lâche puis Mesurer',
-                        'pas_revenue': 'Reviens vers le départ, sens antihoraire',
-                        'depassee': 'Trop loin, reviens un peu, sens horaire',
+                        'pas_revenue': 'Reviens vers le départ, sens antihoraire' if lecon.signe > 0 else 'Reviens vers le départ, sens horaire',
+                        'depassee': 'Trop loin, reviens un peu, sens horaire' if lecon.signe > 0 else 'Trop loin, reviens un peu, sens antihoraire',
                         'hors_axe': 'Hors axe, ne tourne rien et vérifie le montage',
                     }[etat])
                 elif actif:
                     bouge = np.hypot(*(np.array((tache[0]-centre[0], centre[1]-tache[1])) - lecon.avant))
-                    texte = ('Vis %s  ·  serre, sens horaire, sans forcer, jusqu’à %d px  ·  %.0f px' % (actif, TV.VISE[miroir], bouge)
-                             if bouge < TV.VISE[miroir] else 'Vis %s  ·  %.0f px, c’est assez : lâche, puis Mesurer' % (actif, bouge))
+                    texte = ('Vis %s  ·  serre ou desserre, jusqu’à %d px  ·  %.0f px' % (actif, round(vise), bouge)
+                             if bouge < vise else 'Vis %s  ·  %.0f px, c’est assez : lâche, puis clique' % (actif, bouge))
                 else:
                     texte = 'Clique sur Mesurer sans toucher aux vis'
                 vue = VV.dessiner(im, centre, miroir, vis.noms, vis.axes if fini else lecon.axes, actif,
@@ -2896,6 +2996,7 @@ class GuideOeil(Guide):
 
     def references(self):
         self.recherche_courte = True            # d'abord 40 s au plus, puis toute la plage apres le coup d'oeil
+        anciennes, relues = tailles.lire(), False
         while True:
             try:
                 if not self.preparer('secondaire'):
@@ -2903,10 +3004,50 @@ class GuideOeil(Guide):
                 self.pose_oeil = self.get(F), self.get(E), self.get(GAIN), self.get(LUM)
                 return self.preparer('primaire')
             except (FX.ContourIllisible, FX.BordAbsent) as exc:       # tube remonte : bords trop loin pour etre mesures
+                try:                            # ou porte-oculaire deplace : les tailles gardees ne valent plus rien
+                    if self.apprendre_tailles(refaire=True):
+                        relues = True
+                        continue
+                except ValueError as autre:
+                    log('Tailles non relues', autre)
+                if relues and anciennes:        # la relecture n'a rien arrange : on rend ce qui marchait
+                    log('Anciennes tailles remises', anciennes)
+                    tailles.ecrire(anciennes)
+                    self.flux.regler_tailles()
+                    relues = False
                 log('Reference impossible, degrossir a l\'oeil :', exc)
+                self.recherche_courte = False
+                pointage = self.pointage_miroir()
+                if pointage == 'stop':
+                    return False
+                if pointage:
+                    continue
                 if self.regler_a_l_oeil('oeil_loin') == 'stop':
                     return False
-                self.recherche_courte = False
+
+    def pointage_miroir(self):
+        """Amorce du détecteur uniquement. La mesure indépendante reste obligatoire."""
+        import pointage
+        cible = getattr(self, 'cible', None)
+        if cible not in ('primaire', 'secondaire') or not isinstance(self.flux, FX.Flux):
+            return False
+        cle = 'secondaire_tissu' if cible == 'secondaire' else cible
+        if cle in getattr(self, '_contextes_ocal', {}):
+            return False
+        po = self._centre_po[2]
+        rayons = getattr(self, '_rayons_pointes', {})
+        r = pointage.choisir(self, sys.modules[__name__], cible, po,
+                             rayons.get(cible, tailles.REFERENCE[cible] * tailles.facteur(cible)))
+        if r is None:
+            return 'stop'
+        if r:
+            rayons[cible] = r
+        else:
+            rayons.pop(cible, None)
+        self._rayons_pointes = rayons
+        self.focus_fait.discard(cible)
+        log('Pointage du rayon', cible, r, 'centre PO inchangé', self.flux.centre)
+        return True
 
     def etapes_1_a_3(self, strat):
         phrase = 'oeil'
@@ -2960,10 +3101,11 @@ class GuideOeil(Guide):
 
     def montrer_ocalqt(self):
         """Rend la camera a OcalQt et y pose le centre valide, les cercles et la mise au point de la seance."""
-        x, y = self.centre_valide()
+        x, y = getattr(self, "_xy_seance", None) or self.centre_valide()
         virtuel = self.virtuel
-        q = tailles.facteur('secondaire')
-        vert = virtuel[R] if virtuel[R] != 672 and 380 < virtuel[R] / q < 460 else round(421 * q)        # avant la 1re mesure : rayon du porte-oculaire
+        q = tailles.facteur_seance(self, 'secondaire')
+        attendu = tailles.REFERENCE['secondaire'] * q
+        vert = virtuel[R] if virtuel[R] != EO_PO and abs(virtuel[R] / attendu - 1) < .1 else round(attendu)     # avant la 1re mesure
         f, e, gain, lum = getattr(self, 'pose_oeil', None) or (self.mo.amorce_journal(sys.modules[__name__], 'secondaire', 364)[0], -2, 0, 32)
         self.rendre_flux()
         self.afficher_reperes()
@@ -2984,8 +3126,8 @@ class GuideOeil(Guide):
                 return {}
             if SY.LINUX:                # image sans cercles, centre et echelle connus
                 im, repere = o.image_nue(self.w)
-                return affichage_ocal.mesure(im, vert, repere)
-            return affichage_ocal.mesure(o.image(self.w, plein_ecran=False), vert)
+                return affichage_ocal.mesure(im, vert, repere, guide=self)
+            return affichage_ocal.mesure(o.image(self.w, plein_ecran=False), vert, guide=self)
         except (ValueError, np.linalg.LinAlgError) as exc:
             log('Affichage illisible', exc)
             return {}

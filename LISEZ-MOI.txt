@@ -1,4 +1,5 @@
-﻿Collimation OCAL 0.1.0-beta.12 · bêta publique
+﻿Collimation OCAL 0.1.0-beta.17 · bêta publique
+Le rayon du porte-oculaire est mesuré sur les images, indépendamment de la focale et du diamètre du télescope.
 
 Pour Newton sous Windows 10/11, Python 64 bits 3.11 ou plus récent.
 Sous Ubuntu, version à l’essai : lis LISEZ-MOI-UBUNTU.txt à la place de ce fichier.
@@ -24,6 +25,10 @@ Premier essai sans tourner les vis
 3. Laisse le tube immobile. La première fois, le programme apprend la taille des
    trois contours avant les mises au point. Compte plusieurs minutes. Vérifie le centrage
    sur le porte-oculaire avant d’accepter un changement X/Y.
+   Si un bord manque, clique en haut, en bas, à gauche et à droite du contour.
+   Évite les attaches. Un cinquième point peut être demandé en cas de doute.
+   Clic droit pour annuler un point. La détection reprend automatiquement.
+   La molette zoome. Le centre reste verrouillé pendant la mesure du bord.
 4. Pour un nouveau télescope, un contrôle du centrage de l’OCAL est proposé. Tourne
    l’OCAL d’un quart de tour à chaque mesure, toujours dans le même sens, jusqu’au
    retour au départ. Enfonce-le et serre-le pareil. « Plus tard » le repropose au
@@ -37,10 +42,14 @@ Premier essai sans tourner les vis
    sur ton propre instrument avant de te fier aux directions indiquées.
 
 En cas de problème
-Clique sur « i » en haut de la fenêtre, puis « Signaler un problème » : le rapport part
-directement, il faut seulement être connecté à Internet. Il contient ton modèle d’OCAL,
-ton télescope, les mesures et l’endroit de l’erreur, sans nom ni adresse. Rien ne part
-sans ce clic. Une copie, Diagnostic-OCAL.json, reste dans le dossier du programme.
+Pendant le pointage, clique sur « i » puis « Signaler un problème ».
+Si une image de la caméra est disponible, vérifie les reflets dans l’aperçu.
+Choisis « Envoyer avec l’image », « Mesures seules » ou « Annuler ».
+Avec ton accord, le rapport inclut un aperçu JPEG. Le PNG sans perte reste
+sur ton PC dans donnees/captures. Tu peux le partager séparément.
+Sans image disponible, le clic envoie uniquement le rapport technique.
+Le rapport inclut le modèle, le télescope, les mesures et les erreurs.
+Une copie locale reste dans Diagnostic-OCAL.json jusqu’au prochain export.
 Si la fenêtre ne s’ouvre plus, lance « Exporter le diagnostic » dans ce dossier et
 envoie Diagnostic-OCAL.json à la personne qui t’a partagé le programme.
 Le programme lit le Center Code dans OcalQt sans le modifier.

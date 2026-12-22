@@ -111,7 +111,7 @@ def marges_fines(disque, bord, fin):
 def gestes(disque, bord, marges, sens=None):
     """Vis a tourner maintenant : {vis: (px, +1 horaire / -1 antihoraire)} ; 'support' = rotation. Vide si tout est bon.
     Ordre du manuel : B et C pour le bord du secondaire, puis A, puis la rotation ; B et C jamais pour le disque.
-    sens : {vis: -1} si le test a montre une vis qui agit a l'envers du XX14g, 0 si son sens est incertain."""
+    sens : {vis: -1} si le test a montre une vis qui agit a l'envers de la convention, 0 si son sens est incertain."""
     s = {'A': 1, 'B': 1, 'C': 1, **(sens or {})}
     if abs(bord[0]) > marges['position']:
         v = 1 if bord[0] > 0 else -1

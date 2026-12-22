@@ -22,7 +22,8 @@ def _profils(im, centre, s, degres, r):
         raise ValueError('Bord hors champ')
     a = np.deg2rad(np.asarray(degres)[:, None]+np.arange(-2.5, 2.5, .25)).reshape(-1, 1)
     p = cv2.remap(im, (x+np.cos(a)*r*s).astype('f'), (y+np.sin(a)*r*s).astype('f'), cv2.INTER_LINEAR)
-    p = np.median(p.astype('f').mean(axis=2).reshape(len(degres), 20, -1), axis=1)
+    p = p.astype('f') if p.ndim == 2 else p.astype('f').mean(axis=2)
+    p = np.median(p.reshape(len(degres), 20, -1), axis=1)
     return cv2.GaussianBlur(p, (13, 1), 2)
 
 
@@ -35,8 +36,9 @@ def _sommets(g, seuil):
     return i, j, np.clip(.5*(c-a)/np.maximum(2*b-a-c, 1e-6), -.5, .5)
 
 
-def points_secondaire(im, centre, s, rayon):
-    """Tous les bords exterieurs possibles du biseau (montee puis descente), sur le demi-cercle bas."""
+def points_secondaire(im, centre, s, rayon, ovale=0.):
+    """Tous les bords exterieurs possibles du biseau (montee puis descente), sur le demi-cercle bas.
+    ovale : deformation en sin(2t) mesuree sur ce telescope (secondaire.py)."""
     t = np.deg2rad(np.arange(37)*5.)
     r = rayon+np.arange(-42., 42.5, .5)
     p = _profils(im, centre, s, np.arange(37)*5., r)
@@ -45,8 +47,7 @@ def points_secondaire(im, centre, s, rayon):
     avant = np.array([d[a, max(0, b-24):max(1, b-2)].max() for a, b in zip(i, j)]) if len(i) else np.zeros(0)
     ok = (avant > .125) & (j > 8) & (j < len(r)-3)
     i, j, f = i[ok], j[ok], f[ok]
-    # meme harmonie que contour_tissu : 2 px mesures sur le XX14g
-    return t[i], r[j]+.5*f+2.*np.sin(2*t[i]), i, p.max(axis=1), avant[ok]
+    return t[i], r[j]+.5*f-ovale*np.sin(2*t[i]), i, p.max(axis=1), avant[ok]
 
 
 def points_primaire(im, centre, s, rayon):
@@ -109,23 +110,23 @@ def consensus(t, pos, secteur, rayon, proche=None, libre=False):
     return np.array([q[0], q[1], r]), m, erreur
 
 
-def _points(im, centre, s, cible, rayon):
-    return (points_secondaire if cible == 'secondaire' else points_primaire)(im, centre, s, rayon)
+def _points(im, centre, s, cible, rayon, ovale=0.):
+    return points_secondaire(im, centre, s, rayon, ovale) if cible == 'secondaire' else points_primaire(im, centre, s, rayon)
 
 
-def partiel(im, centre, s, cible, rayon, proche=None):
+def partiel(im, centre, s, cible, rayon, proche=None, ovale=0.):
     """(dx, dy, r) si assez de bord est visible (VISIBLE), sinon ValueError. Le rayon reste celui d'avant."""
-    t, pos, secteur, _, _ = _points(im, centre, s, cible, rayon)
+    t, pos, secteur, _, _ = _points(im, centre, s, cible, rayon, ovale)
     c, m, erreur = consensus(t, pos, secteur, rayon, proche)
     if len(np.unique(secteur[m])) < VISIBLE[cible] or max(erreur[:2]) > ERREUR_MAX:
         raise ValueError('Trop peu de bord visible')
     return c
 
 
-def rigide(im, centre, s, cible, rayon):
+def rigide(im, centre, s, cible, rayon, ovale=0.):
     """Comme entier(), mais au rayon deja mesure dans la seance. Lampe de cote refletee sur la tranche (17/12) : a rayon
     libre le centre variait de 3 a 7 px d'une image a l'autre, a rayon connu de 0,5 px."""
-    t, pos, secteur, haut, force = _points(im, centre, s, cible, rayon)
+    t, pos, secteur, haut, force = _points(im, centre, s, cible, rayon, ovale)
     c, m, erreur = consensus(t, pos, secteur, rayon)
     vus = np.unique(secteur[m])
     if len(vus) < VISIBLE[cible] or max(erreur[:2]) > ERREUR_MAX:
@@ -161,9 +162,38 @@ def bord_net(t, pos, secteur, force):
     return c, sec[m], np.sqrt(np.diag(np.linalg.inv(A[m].T@A[m])))*rms, float(np.median(force[m]))
 
 
-def entier(im, centre, s, cible, rayon):
-    """Bord presque complet, rayon libre. Rend (dx, dy, r), secteurs retenus, niveau median, erreur, force."""
-    t, pos, secteur, haut, force = _points(im, centre, s, cible, rayon)
+def deformation(t, pos, secteur, rayon):
+    """Ovale du secondaire (px, en sin 2t) qui aligne le plus de points sur un meme cercle : propre a chaque telescope."""
+    essais = []
+    for v in (0., -2., 2., -4., 4., -6., 6.):
+        try:
+            c, m, _ = consensus(t, pos-v*np.sin(2*t), secteur, rayon)
+        except (ValueError, np.linalg.LinAlgError):
+            continue
+        essais.append((len(np.unique(secteur[m])), -abs(v), v, c, m))
+    if not essais:
+        raise ValueError('Trop peu de bord visible')
+    _, _, v, c, m = max(essais, key=lambda e: e[:2])
+    for _ in range(3):                          # affiner avec le centre et le rayon
+        A = np.column_stack((np.cos(t), np.sin(t), np.ones(len(t)), np.sin(2*t)))[m]
+        if np.linalg.cond(A) > 60:
+            break
+        q = np.linalg.lstsq(A, pos[m], rcond=None)[0]
+        if abs(q[3]) > 8:
+            break
+        v = float(q[3])
+        c, m, _ = consensus(t, pos-v*np.sin(2*t), secteur, rayon)
+    return v
+
+
+def entier(im, centre, s, cible, rayon, ovale=None):
+    """Bord presque complet, rayon libre. Rend (dx, dy, r), secteurs retenus, niveau median, erreur, force.
+    ovale None : deformation du secondaire mesuree sur cette image."""
+    t, pos, secteur, haut, force = _points(im, centre, s, cible, rayon, ovale or 0.)
+    if cible == 'secondaire' and ovale is None:
+        if len(np.unique(secteur)) < 27:
+            raise ValueError('Arc du secondaire incomplet')
+        pos = pos-deformation(t, pos, secteur, rayon)*np.sin(2*t)
     if cible == 'secondaire':
         net = bord_net(t, pos, secteur, force)
         if net is not None and abs(net[0][2]-rayon) <= 16:
@@ -185,30 +215,47 @@ def entier(im, centre, s, cible, rayon):
     return c, vus, float(np.median(haut[vus])), erreur, float(np.median(force[m]))
 
 
-def premier(im, centre, s, rayon_secondaire):
-    """Premiere recherche du primaire quand un meuble, sous une lumiere de cote, cache un bout du bord
-    (guirlandes du 16/12 : 30 degres caches, quatre images d'accord a 0,2 px). Rayon inconnu : le cercle net partage
-    par le plus de secteurs. Canal le plus clair, car une lumiere jaune laisse le bleu vide.
-    Rend (dx, dy, r), secteurs, niveau, erreur, nettete (pente / contraste, comme le detecteur habituel)."""
+def couverture(vus):
+    """Au moins trois quarts du tour, avec appui dans chaque direction."""
+    secteurs = np.zeros(72, bool)
+    secteurs[vus] = True
+    if secteurs.sum() < 54:
+        return False
+    # Toutes les fenêtres glissantes de 90°, y compris celle traversant zéro.
+    quarts = np.convolve(np.r_[secteurs, secteurs[:17]], np.ones(18), 'valid')
+    return bool(quarts.min() >= 9)
+
+
+def premier(im, centre, s, rayon_secondaire, *, attendu=None, confirme=False):
+    """Rayon libre. En direct, la taille du primaire est estimée indépendamment du secondaire."""
     m = im.max(axis=2)
-    im = cv2.merge([m, m, m])
-    milieu = .855*rayon_secondaire
-    t, pos, secteur, haut, contraste = points_primaire(im, centre, s, milieu)
-    meilleur = None
-    for rayon in np.arange(.79*rayon_secondaire, .92*rayon_secondaire, 3.):
+    milieu = attendu if attendu is not None else .855*rayon_secondaire
+    if not np.isfinite(milieu) or milieu <= 64:
+        raise ValueError('Rayon du primaire invalide')
+    # Fenêtre du profil centrée sur la propre échelle du primaire.
+    marge = 4.5 if confirme else 36.
+    bas, haut_r = (milieu-marge, milieu+marge) if attendu is not None else (.79*rayon_secondaire, .92*rayon_secondaire)
+    t, pos, secteur, haut, contraste = points_primaire(cv2.merge([m, m, m]), centre, s, milieu)
+    if not couverture(np.unique(secteur)):
+        raise ValueError('Bord du primaire incomplet')
+    candidats = []
+    for rayon in (milieu+np.array([-3.,0.,3.]) if confirme else np.arange(bas, haut_r, 3.)):
         try:
             c, k, _ = consensus(t, pos, secteur, rayon)
             c, k, erreur = consensus(t, pos, secteur, rayon, c[:2], libre=True)
         except (ValueError, np.linalg.LinAlgError):
             continue
         vus = np.unique(secteur[k])
-        if meilleur is None or len(vus) > len(meilleur[1]):
-            meilleur = c, vus, k, erreur
-    if meilleur is None or len(meilleur[1]) < 60 or max(meilleur[3][:2]) > .5:
+        if not (bas < c[2] < haut_r and np.hypot(*c[:2]) <= 40):
+            continue
+        if not couverture(vus) or max(erreur[:2]) > .5:
+            continue
+        if any(np.linalg.norm(c-autre[0]) > 2*TOL for autre in candidats):
+            raise ValueError('Plusieurs bords du primaire possibles')
+        candidats.append((c, vus, k, erreur))
+    if not candidats:
         raise ValueError('Bord du primaire incomplet')
-    c, vus, k, erreur = meilleur
-    if not .79*rayon_secondaire < c[2] < .92*rayon_secondaire or np.hypot(*c[:2]) > 40:
-        raise ValueError('Bord du primaire hors plage')
+    c, vus, k, erreur = max(candidats, key=lambda a: (len(a[1]), -max(a[3][:2])))
     a = t[k][:, None]
     r = pos[k][:, None]+np.array([-1., 1.])
     p = cv2.remap(m.astype('f'), (centre[0]+np.cos(a)*r*s).astype('f'), (centre[1]+np.sin(a)*r*s).astype('f'), cv2.INTER_LINEAR)

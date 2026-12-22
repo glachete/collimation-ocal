@@ -1,4 +1,4 @@
-"""Inclinaison du XX14g. Mesures du primaire en pixels, droite et haut positifs."""
+"""Inclinaison du primaire. Mesures du primaire en pixels, droite et haut positifs."""
 import numpy as np
 
 

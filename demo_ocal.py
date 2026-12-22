@@ -8,7 +8,9 @@ import numpy as np
 from disposition import bureau
 from guidage import Panneau
 from parcours_ocal import etapes
-from telescope import DEFAUT, marges
+from telescope import marges
+
+EXEMPLE = {'focale': 1200., 'diametre': 200.}
 import reflet_ocal as RO
 import langue
 from langue import tr
@@ -56,7 +58,7 @@ def jouer(ui, delai=3.):
     try:
         while True:
             disque, bord, reflet, message = SCENES[i]
-            ui.etapes([('Centre', '0,9 px', True)] + etapes(disque,bord,marges(DEFAUT),reflet,i == 5))
+            ui.etapes([('Centre', '0,9 px', True)] + etapes(disque,bord,marges(EXEMPLE),reflet,i == 5))
             ui.msg('DÉMO  ·  ' + message)
             ui.vis([('Vis %s   %.0f px   vue' % (n,np.hypot(*a)),True) for n,a in AXES.items()] if i == 2 else [])
             ui.actions(**{4:dict(ok='Réticule aligné'),5:dict(ok='Rejouer')}.get(i,{}))

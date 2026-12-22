@@ -17,13 +17,21 @@ import telescope
 
 FICHIER = donnees.fichier('vis_collimation.json')      # directions apprises
 NOMS = {'secondaire': 'ABC', 'primaire': '123'}
-# Secondaire : directions observees le 13/12 (vis_secondaire.json, dont l'axe y pointe vers le bas).
-# Valables pour le XX14g seulement : un autre telescope passe par le test vis par vis.
-DEFAUT = {'secondaire': {'A': (-.381, .925), 'B': (.793, -.609), 'C': (-.584, -.812)}}
+# Aucune direction par defaut : chaque telescope passe par le test vis par vis, meme un tube du meme modele (22/12).
+# Convention des consignes de parcours_ocal : (axe lu, signe) pour lesquels « horaire » se dit sans inversion.
+CONVENTION = {'A': (1, 1), 'B': (0, 1), 'C': (0, -1)}
 BOUGE = 3.0         # deplacement minimal (px) pour apprendre une direction
 # Mouvement demande pendant le test : 5 px au primaire donnaient des axes faux de 50 degres (essai reel, 17/12).
-VISE = {'secondaire': 8, 'primaire': 15}
+VISE = {'secondaire': 6, 'primaire': 15}
 MINI = {'secondaire': 5, 'primaire': 10}
+
+
+def amplitude(disque, tache):
+    """Mouvement a demander au primaire (vise, mini) : le reflet doit rester entier dans le disque sombre, plus ou moins grand
+    selon le telescope et deja plus ou moins decale (22/12). Jamais moins de 6 px, sinon les axes sont faux."""
+    place = .86 * disque[2] - tache[2] - np.hypot(tache[0] - disque[0], tache[1] - disque[1])
+    v = float(min(VISE['primaire'], max(6., place)))
+    return v, v * MINI['primaire'] / VISE['primaire']
 
 
 class TroisVis:
@@ -38,8 +46,7 @@ class TroisVis:
             self.pas = lu.get('pas', {})
             self.appris = True
         except (OSError, ValueError, KeyError, TypeError):
-            d = DEFAUT.get(miroir) if self.scope == telescope.cle(telescope.DEFAUT) else None
-            self.axes = {n: self._unite(d[n]) for n in self.noms} if d else None
+            self.axes = None
 
     @staticmethod
     def _unite(v):
@@ -101,6 +108,7 @@ class Lecon:
         if seules:
             self.axes = {n: vis.axes[n] * vis.pas.get(n, 1.) for n in vis.noms if n not in seules}
         self.retour, self.revenir, self.reste_px = retour, None, 0.
+        self.signe = 1              # +1 : vis serree a l'aller, -1 : desserree (plus facile en vrai, utilisateur, 20/12)
 
     @property
     def nom(self):
@@ -108,7 +116,7 @@ class Lecon:
 
     def etat_retour(self, xy):
         """Même critère sur la vue en direct et sur la médiane après le geste."""
-        axe = self.axes[self.revenir]
+        axe = self.signe * self.axes[self.revenir]
         distance = np.linalg.norm(axe)
         d = np.asarray(xy, float) - self.avant
         limite = .60 * distance
@@ -137,7 +145,7 @@ class Lecon:
         if np.linalg.norm(d) < BOUGE:
             return 'muette'
         n = self.reste.pop(0)
-        self.axes[n] = d
+        self.axes[n] = self.signe * d                   # toujours garde dans le sens horaire
         if self.retour:
             self.revenir = n                            # avant ne bouge pas : c'est la position a retrouver
             return 'retour'
@@ -192,14 +200,14 @@ NET = .25           # part minimale de la direction dans l'axe utile pour en tir
 
 
 def sens_abc(vis):
-    """{vis: -1} si le test l'a montree inverse du XX14g, {vis: 0} si son sens est incertain. A se juge en hauteur,
+    """{vis: -1} si le test l'a montree inverse de CONVENTION, {vis: 0} si son sens est incertain. A se juge en hauteur,
     B et C en largeur. B et C doivent tirer le disque en sens opposes ; sinon aucun des deux n'est conseille (Codex)."""
     if vis.axes is None:
         return {n: 0 for n in 'ABC'}
     out = {}
-    for n, k in (('A', 1), ('B', 0), ('C', 0)):
+    for n, (k, signe) in CONVENTION.items():
         v = vis.axes[n][k]
-        out[n] = 0 if abs(v) < NET else int(np.sign(v * DEFAUT['secondaire'][n][k]))
+        out[n] = 0 if abs(v) < NET else int(np.sign(v * signe))
     if out['B'] != out['C']:
         out['B'] = out['C'] = 0
     return {n: s for n, s in out.items() if s != 1}

@@ -23,7 +23,12 @@ def cercle(P, tol=3.):
     return cx, cy, r, float(k.mean())
 
 
-def mesure(im, r_vert, repere=None):
+def ovale(guide):
+    c = getattr(guide, '_contextes_ocal', {}).get('secondaire_tissu')
+    return (getattr(c, 'ovale', None) or 0.) * tailles.facteur_seance(guide, 'secondaire')
+
+
+def mesure(im, r_vert, repere=None, guide=None):
     """{'disque': (x, y, rayon, part de bord lue), 'noir': idem}, cle absente si illisible.
     repere : (x, y, px ecran par px capteur) d'une image sans aucun trait (vue_linux), sinon lus sur le cercle vert."""
     h, l = im.shape[:2]
@@ -48,7 +53,7 @@ def mesure(im, r_vert, repere=None):
         net = cv2.inpaint(im, cv2.dilate(traits.astype('u1'), np.ones((5, 5), 'u1')), 3, cv2.INPAINT_TELEA)
     gris = cv2.GaussianBlur(net.astype('f').mean(2), (0, 0), 1.5)
     D, N, rayons = [], [], 0
-    r0, r1 = 300 * tailles.facteur('primaire'), 470 * tailles.facteur('secondaire')
+    r0, r1 = 300 * tailles.facteur_seance(guide, 'primaire'), 470 * tailles.facteur_seance(guide, 'secondaire')
     for a in np.deg2rad(np.arange(0, 360, 3)):
         rs = np.arange(r0 * s, r1 * s, .5)
         X, Y = cx + rs * np.cos(a), cy + rs * np.sin(a)
@@ -79,12 +84,12 @@ def mesure(im, r_vert, repere=None):
                 e = abs(np.hypot(*(np.array(P, float) - (px, py)).T) - ray) / s
                 if (e < 2.5).mean() < .8 or abs(ray / s - r_vert) > 8:
                     # À demi-échelle, le trait vert rebouché peut déplacer un
-                    # arc partiel de plus de 6 px (capture XX14g du 16/12).
+                    # arc partiel de plus de 6 px (capture du 16/12).
                     # Conserver le disque et laisser le capteur vérifier le bord.
                     if s < .85:
                         continue
                     try:
-                        (dx, dy, rr), vus, _, _, force = BP.rigide(net, (cx, cy), s, 'secondaire', r_vert)
+                        (dx, dy, rr), vus, _, _, force = BP.rigide(net, (cx, cy), s, 'secondaire', r_vert, ovale(guide))
                     except ValueError:
                         continue
                     if len(vus) < 26 or force < 3:      # image sombre : cercle a peine marque, 12 px faux (17/12)
