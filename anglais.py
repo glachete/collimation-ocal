@@ -25,6 +25,11 @@ TEXTES = [
     ('Clique en haut, en bas, à gauche et à droite du bord. Clic droit pour annuler un point. Molette pour zoomer.', 'Click the top, bottom, left and right edges. Right-click to undo. Scroll to zoom.'),
     ('Pointage incertain. Ajoute un cinquième point sur un autre endroit du bord.', 'Uncertain fit. Add a fifth point elsewhere on the rim.'),
     ('Points incompatibles. Clique pour recommencer ou fais un clic droit pour corriger.', 'Inconsistent points. Click to restart or right-click to undo.'),
+    ('Le secondaire est vu, à {n} px du centre. Le primaire est caché {} : règle l’inclinaison du secondaire par petits quarts de tour, sans la vis centrale, jusqu’à voir un liseré sombre tout autour.',
+     'The secondary is found, {n} px from center. The primary is hidden {}: adjust the secondary tilt in small quarter turns, not the central screw, until a dark rim shows all around.'),
+    ('Bord du miroir primaire caché en partie : règle l’inclinaison du secondaire.', 'Primary mirror edge partly hidden: adjust the secondary tilt.'),
+    ('à droite', 'on the right'), ('à gauche', 'on the left'), ('en haut', 'at the top'), ('en bas', 'at the bottom'),
+    ('Passer', 'Skip'),
     # --- Fenetre
     ('Centre', 'Center'), ('Secondaire', 'Secondary'), ('Disque', 'Disc'), ('Hauteur', 'Height'), ('Primaire', 'Primary'),
     ('secondaire', 'secondary'), ('primaire', 'primary'), ('porte-oculaire', 'focuser'), ('po', 'focuser'),
@@ -127,10 +132,10 @@ TEXTES = [
      'You had entered {} / {}. Which one is right? “This is correct” keeps the OcalQt one.'),
     ('Saisis le bon Center Code dans OcalQt, puis relance Collimation.',
      'Enter the correct Center Code in OcalQt, then restart Collimation.'),
-    ('Le porte-oculaire est mesuré loin du centre validé. Vérifie que l’OCAL est bien enfoncé. '
-     'En cas de doute, arrête sans modifier le centre.',
-     'The focuser measures far from the confirmed center. Check that the OCAL is fully inserted. '
-     'If unsure, stop without changing the center.'),
+    ('Aucun centre n’est encore validé. Vérifie que l’OCAL est bien enfoncé avant de prendre le centre mesuré. '
+     'En cas de doute, arrête.',
+     'No center has been confirmed yet. Check that the OCAL is fully inserted before using the measured center. '
+     'If unsure, stop.'),
     ('Le porte-oculaire est mesuré {} du centre validé. Vérifie que l’OCAL est bien enfoncé. '
      'En cas de doute, arrête sans modifier le centre.',
      'The focuser measures {} away from the confirmed center. Check that the OCAL is fully inserted. '
@@ -431,6 +436,7 @@ TEXTES = [
     ('Bord hors champ', 'Edge out of view'), ('Trop peu de bord visible', 'Not enough of the edge visible'),
     ('Aucun cercle plausible', 'No plausible circle'), ('Partie visible trop courte', 'Visible part too short'),
     ('Arc du secondaire incomplet', 'Secondary arc incomplete'), ('Bord du primaire incomplet', 'Primary edge incomplete'),
+    ('Primaire non repere', 'Primary not located'), ('Secondaire non trouve', 'Secondary not found'),
     ('Bord trop incertain', 'Edge too uncertain'), ('Bord du primaire hors plage', 'Primary edge out of range'),
     ('Direction de vis invalide', 'Invalid screw direction'),
     ('Axes des vis insuffisamment independants', 'Screw axes not independent enough'),

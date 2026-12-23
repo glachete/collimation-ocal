@@ -1,4 +1,4 @@
-﻿OCAL Collimation 0.1.0-beta.17 · public beta
+﻿OCAL Collimation 0.1.0-beta.18 · public beta
 Focuser radius is measured in the images independently of telescope focal length and aperture.
 
 For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.

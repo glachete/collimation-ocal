@@ -1712,6 +1712,7 @@ class Guide:
             if rep != 'ok':
                 return False
         self.montrer_centre()
+        log('Centre mesure', decalage, 'centre valide', self.centre_valide())
         if not self.centre_tient():
             self.dire(PHRASES['po_decale'])         # X/Y ne changent qu'avec l'accord de utilisateur
             rep = self.attendre(('ok', 'non', 'stop'))
@@ -2265,14 +2266,21 @@ class Guide:
         self.ui.msg(texte)
         v = self.centre_valide() or (0, 0)
         centre = tuple(a + b / MO.facteur() for a, b in zip(FX.depart(), v))
-        try:
-            mesures = tailles.apprendre(self.flux, centre, stop, log, lambda p: self.ui.msg('%s %d %%' % (texte, 100 * p)))
-        except tailles.ApprentissageIncomplet as exc:
-            if refaire or not isinstance(self, GuideOeil):
-                raise
-            # Aucune taille fictive enregistrée. Le PO reste obligatoire avant tout pointage.
-            log('Tailles incomplètes, tentative de centrage indépendant du PO', exc)
-            return False
+        while True:
+            try:
+                mesures = tailles.apprendre(self.flux, centre, stop, log, lambda p: self.ui.msg('%s %d %%' % (texte, 100 * p)))
+                break
+            except tailles.PrimaireCache as exc:
+                if isinstance(self, GuideOeil) and self.decouvrir_primaire(exc):
+                    continue
+                log('Primaire reste cache, centrage sans lui')
+                return False
+            except tailles.ApprentissageIncomplet as exc:
+                if refaire or not isinstance(self, GuideOeil):
+                    raise
+                # Aucune taille fictive enregistrée. Le PO reste obligatoire avant tout pointage.
+                log('Tailles incomplètes, tentative de centrage indépendant du PO', exc)
+                return False
         if refaire and self.flux.centre_verrouille:
             mesures['po'] = self._centre_po[2]
         tailles.ecrire(mesures)
@@ -2287,6 +2295,57 @@ class Guide:
                     getattr(self, nom, {}).pop(c, None)
             self.focus_fait -= {'secondaire', 'primaire'}
         return True
+
+    def decouvrir_primaire(self, cache):
+        """Primaire en partie cache par la tranche du secondaire (254/1200, 23/12) : image en direct jusqu'a le voir en entier.
+        Rend True pour reprendre la mesure, False pour passer."""
+        import cv2
+        fx, (sx, sy, sr) = self.flux, cache.secondaire
+        texte = ('Le secondaire est vu, à %d px du centre. Le primaire est caché %s : règle l’inclinaison du secondaire par '
+                 'petits quarts de tour, sans la vis centrale, jusqu’à voir un liseré sombre tout autour.'
+                 % (round(cache.ecart), cache.cote))
+        self.ui.msg(texte)
+        self.actions(ok='Mesurer', non='Passer')
+        fx.put(F, cache.focus)
+        fx.put(E, min(fx.base() + 1, fx.plages[E]['max']))
+        nom, vues, placee = tr('OCAL en direct'), 0, False
+        try:
+            while True:
+                if ARRET.is_set():
+                    raise Arret()
+                try:
+                    ev = self.events.get_nowait()
+                except queue.Empty:
+                    ev = None
+                if ev == 'stop':
+                    raise Arret()
+                if ev in ('ok', 'non'):
+                    log('Primaire cache', 'mesurer' if ev == 'ok' else 'passer')
+                    return ev == 'ok'
+                im = fx.brute()
+                vu = tailles.primaire_entier(im, cache.rayon, cache.po)
+                vues = vues + 1 if vu else 0
+                if vues >= 2:
+                    log('Primaire vu en entier', [round(v) for v in vu])
+                    return True
+                demi = int(1.5 * sr)
+                vue = cv2.copyMakeBorder(im, demi, demi, demi, demi, cv2.BORDER_CONSTANT)
+                vue = vue[int(sy):int(sy) + 2 * demi, int(sx):int(sx) + 2 * demi]
+                vx, vy, cote = bureau().vue()
+                k = cote / (2 * demi)
+                vue = cv2.resize(vue, (cote, cote), interpolation=cv2.INTER_AREA)
+                cv2.circle(vue, (cote // 2, cote // 2), round(sr * k), (80, 220, 80), 1, cv2.LINE_AA)
+                cv2.imshow(nom, vue)
+                if not placee:
+                    cv2.moveWindow(nom, vx, vy)
+                    placee = True
+                cv2.waitKey(1)
+        finally:
+            self.actions()
+            try:
+                cv2.destroyWindow(nom)
+            except cv2.error:
+                pass
 
     def controle_rotation(self):
         return False
@@ -2537,9 +2596,10 @@ class GuideOeil(Guide):
         if texte == PHRASES['po_decale']:
             n, v = self.decalage_ocalqt(), self.centre_valide()
             self.actions(ok='Prendre %d / %d' % n, non='Arrêter')
-            texte = ('Le porte-oculaire est mesuré %s du centre validé. Vérifie que l’OCAL est bien enfoncé. '
-                     'En cas de doute, arrête sans modifier le centre.'
-                     % (self.ligne_centre[1].replace('.', ',') if v else 'loin'))
+            texte = (('Le porte-oculaire est mesuré %s du centre validé. Vérifie que l’OCAL est bien enfoncé. '
+                      'En cas de doute, arrête sans modifier le centre.' % self.ligne_centre[1].replace('.', ',')) if v else
+                     'Aucun centre n’est encore validé. Vérifie que l’OCAL est bien enfoncé avant de prendre le centre mesuré. '
+                     'En cas de doute, arrête.')
         if texte in [PHRASES['lecon'+s] for s in ('', '_muette', '_retour', '_reste', '_trop')] or any(
                 texte == PHRASES['lecon_'+n] for n in '123'):
             self.actions(ok='Mesurer', non='Annuler')

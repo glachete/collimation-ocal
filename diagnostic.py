@@ -7,15 +7,15 @@ from pathlib import Path
 import langue
 
 ANDROID = '0.9.8'
-VERSION = '0.1.0-beta.17'
+VERSION = '0.1.0-beta.18'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Chaque télescope est mesuré pour lui-même : plus aucune taille venue d’un autre tube.',
-     'Each telescope is measured on its own: no size taken from another tube.'),
-    ('Focale ou diamètre inexact ? La mesure fait foi.',
-     'Wrong focal length or aperture? The measurement prevails.'),
-    ('Primaire reconnu même caché en partie par ses pattes. Center Code gardé dans les pixels de ta caméra.',
-     'Primary found even when partly hidden by its clips. Center Code kept in your camera’s own pixels.'),
+    ('Un miroir n’est plus confondu avec le porte-oculaire.',
+     'A mirror is no longer mistaken for the focuser.'),
+    ('Primaire caché en partie ? L’image en direct t’aide à le découvrir avec les vis du secondaire.',
+     'Primary partly hidden? The live view helps you uncover it with the secondary screws.'),
+    ('Premier réglage du centre : message plus clair quand aucun centre n’est encore validé.',
+     'First center setting: clearer message when no center has been confirmed yet.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

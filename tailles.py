@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 import bord_partiel as BP
+import deroule as DR
 import donnees
 import ocal_modele as MO
 import telescope
@@ -27,6 +28,7 @@ REFERENCE = {'po': 673., 'secondaire': 421., 'primaire': 367.}
 ANCIEN = '356-1650'          # premier profil : ses fichiers existent deja, sans suffixe. Un nom, pas une mesure.
 REFLET = 115500.            # px x mm : demi-loupe sur le reflet de l'OCAL, qui grossit en 1/F
 ECART_FD = .18              # ecart admis entre la taille vue du primaire et celle calculee avec F et D
+MIROIR_MAXI = .9            # du porte-oculaire : plus grand, c'est son propre bord revu (254/1200, 23/12)
 PRIMAIRE_MINI = 140.       # px : limite de resolution du detecteur, pas une taille attendue
 
 
@@ -117,8 +119,9 @@ def _cercles(im, maxi, n=3):
     return out
 
 
-def _primaire(im, x, y, r, clair=None):
-    """(x, y, r, nettete) du bord du primaire pres d'un cercle vu. Le bord entier d'abord, sinon sa partie visible."""
+def _primaire(im, x, y, r, clair=None, secteurs=44):
+    """(x, y, r, nettete) du bord du primaire pres d'un cercle vu. Le bord entier d'abord, sinon sa partie visible.
+    secteurs : moins de 44 sert seulement a reperer un primaire en partie cache, jamais a le mesurer."""
     for k in np.array([1., .98, 1.02]) * r / REFERENCE['primaire']:
         try:
             b = bord(im, x, y, k, 429.)
@@ -136,7 +139,7 @@ def _primaire(im, x, y, r, clair=None):
             c, v, erreur = BP.consensus(t, pos, secteur, r0, c[:2], libre=True)
         except (ValueError, np.linalg.LinAlgError):
             continue
-        if len(np.unique(secteur[v])) >= 44 and max(erreur[:2]) <= BP.ERREUR_MAX:
+        if len(np.unique(secteur[v])) >= secteurs and max(erreur[:2]) <= (BP.ERREUR_MAX if secteurs >= 44 else .35):
             break
     else:
         raise ValueError('Bord du primaire incomplet')
@@ -237,6 +240,19 @@ def centre_po(flux, log):
     raise ValueError('Bord du porte-oculaire introuvable. Vérifie que l’OCAL est bien enfoncé.')
 
 
+def primaire_entier(im, rayon, po):
+    """(x, y, r) si le primaire repere cache est maintenant vu en entier, sinon None."""
+    for x, y, r in _cercles(im, po * .97):
+        if abs(r / rayon - 1) < .05:
+            try:
+                x, y, r, _ = _primaire(im, x, y, r)
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+            if abs(r / rayon - 1) < .03:
+                return x, y, r
+    return None
+
+
 class Recherche:
     """Accumule les cercles vus, image apres image, puis choisit les trois bords."""
 
@@ -245,6 +261,7 @@ class Recherche:
         self.po = po
         self.centre, self.vus = tuple(centre), {c: [] for c in REFERENCE}
         self.images = 0
+        self.caches = []                 # primaire vu en partie seulement : (r, nettete, focus, x, y, image)
         self.ovale = 0., None           # nettete, deformation du secondaire vue sur ce telescope
         self.p = prevues()['primaire']
 
@@ -252,7 +269,7 @@ class Recherche:
         """Du primaire vu (sinon la limite du detecteur) au porte-oculaire vu (sinon le bord de l'image)."""
         p, po = self.meilleur('primaire'), self.po or max((a[0] for a in self.vus['po']), default=self.champ)
         petits = [a[0] for a in self.vus['primaire'] if p and a[1] > .5 * p[1]]
-        a, b = max(.4, .97 * min(petits, default=0.) / REFERENCE[cible]), po * .985 / REFERENCE[cible]
+        a, b = max(.4, .97 * min(petits, default=0.) / REFERENCE[cible]), po * MIROIR_MAXI / REFERENCE[cible]
         if b <= a:
             return np.array([])
         return np.geomspace(a, b, max(2, int(np.ceil(np.log(b / a) / .025)) + 1))
@@ -265,6 +282,9 @@ class Recherche:
             try:
                 x, y, r, q = _primaire(im, x, y, r, clair)
             except (ValueError, np.linalg.LinAlgError):
+                self._cache(im, x, y, r, clair, focus)
+                continue
+            if self.po and r >= MIROIR_MAXI * self.po:
                 continue
             self.vus['primaire'].append((float(r), float(q), focus, float(x), float(y), self.images))
             autre = autre or (x, y)
@@ -272,6 +292,38 @@ class Recherche:
         autre = autre or (p and p[3:5])         # centre du primaire, voisin de celui du secondaire
         for x, y, r, q in candidats_po(im):
             self.vus['po'].append((r, q, focus, x, y, self.images))
+        self._secondaire(im, focus, autre)
+        po = self.porte_oculaire()
+        if po:
+            self.centre = po[3:5]
+
+    def _cache(self, im, x, y, r, clair, focus):
+        try:
+            x, y, r, q = _primaire(im, x, y, r, clair, secteurs=32)
+        except (ValueError, np.linalg.LinAlgError):
+            return
+        if not self.po or r < MIROIR_MAXI * self.po:
+            self.caches.append((float(r), float(q), focus, float(x), float(y), self.images))
+
+    def primaire_cache(self):
+        """PrimaireCache si le secondaire est vu et le primaire seulement en partie (254/1200, 23/12), sinon None."""
+        if self.primaire() or not self.po:
+            return None
+        for c in sorted(self.caches, key=lambda a: -a[1]):
+            if len({b[5] for b in self.caches if abs(b[0] - c[0]) < .012 * c[0]}) < 2:
+                continue
+            s = self.meilleur('secondaire', c[0] * 1.01, self.po * MIROIR_MAXI)
+            if s:
+                return PrimaireCache(c, s, self.po, self.centre)
+        return None
+
+    def ajouter_secondaire(self, im, focus, autre):
+        """Une image de plus pour le secondaire seul, les deux autres bords etant deja connus."""
+        self.images += 1
+        self.champ = min(im.shape[:2]) / 2 * .96
+        self._secondaire(im, focus, autre)
+
+    def _secondaire(self, im, focus, autre):
         for k in self.echelles('secondaire'):
             for c in (self.centre, autre) if autre else (self.centre,):
                 try:
@@ -286,9 +338,6 @@ class Recherche:
                     break
                 except (ValueError, np.linalg.LinAlgError):
                     continue
-        po = self.porte_oculaire()
-        if po:
-            self.centre = po[3:5]
 
     def meilleur(self, cible, bas=0., haut=1e9):
         """Le bord le plus franc, confirme sur au moins deux images differentes. (r, qualite, focus, x, y, image)"""
@@ -300,7 +349,7 @@ class Recherche:
 
     def primaire(self):
         """Le bord clair le plus franc. F et D ne departagent que deux bords presque aussi nets : la mesure fait foi."""
-        haut = self.po * .97 if self.po else 1e9
+        haut = self.po * MIROIR_MAXI if self.po else 1e9
         a = self.meilleur('primaire', 0., haut)
         b = self.meilleur('primaire', self.p * (1 - ECART_FD), min(haut, self.p * (1 + ECART_FD)))
         return b if b and b[1] >= .75 * a[1] else a
@@ -310,7 +359,7 @@ class Recherche:
         p = self.primaire()
         if not p:
             return None
-        haut = self.po * .985 if self.po else 1e9
+        haut = self.po * MIROIR_MAXI if self.po else 1e9
         s = self.meilleur('secondaire', p[0] * 1.01, haut)
         z = max((a for a in self.vus['secondaire'] if p[0] * 1.01 < a[0] < haut and a[2] >= p[2]), key=lambda a: a[1], default=None)
         return z if z and (not s or z[1] > 1.5 * s[1]) else None
@@ -318,7 +367,7 @@ class Recherche:
     def porte_oculaire(self):
         """Premier bord franc au-dela du secondaire : un reflet fixe, bien plus grand, est parfois plus net que lui."""
         p = self.primaire()
-        s = p and self.meilleur('secondaire', p[0] * 1.01, self.po * .985 if self.po else 1e9)
+        s = p and self.meilleur('secondaire', p[0] * 1.01, self.po * MIROIR_MAXI if self.po else 1e9)
         if not p:
             return None
         if self.po:                 # deja mesure et confirme : rien a deviner
@@ -344,7 +393,7 @@ class Recherche:
         p = self.primaire()
         for s in sorted(self.vus['secondaire'], key=lambda a: -a[1]) if p else ():
             vues = {b[5] for b in self.vus['secondaire'] if abs(b[0] - s[0]) < .012 * s[0]}
-            if not p[0] * 1.01 < s[0] < (self.po or 1e9) * .985 or not p[2] <= s[2] or confirme and len(vues) < 2:
+            if not p[0] * 1.01 < s[0] < (self.po or 1e9) * MIROIR_MAXI or not p[2] <= s[2] or confirme and len(vues) < 2:
                 continue
             po = self.porte_oculaire() if self.po else self.meilleur('po', s[0] * 1.02)
             if po and s[2] <= po[2]:
@@ -365,7 +414,7 @@ class Recherche:
         p = self.primaire()
         if p is None:
             raise ValueError('Bord du miroir primaire introuvable dans l’image. Vérifie qu’il est visible en entier dans OcalQt, sur un fond clair.')
-        s = self.meilleur('secondaire', p[0] * 1.01, self.po * .985 if self.po else 1e9)
+        s = self.meilleur('secondaire', p[0] * 1.01, self.po * MIROIR_MAXI if self.po else 1e9)
         if s is None:
             raise ValueError('Bord du secondaire introuvable. Éclaire mieux le fond clair, bien uniforme.')
         po = self.porte_oculaire()
@@ -378,6 +427,110 @@ class Recherche:
 
 class ApprentissageIncomplet(ValueError):
     """Le balayage a fini sans obtenir les trois bords."""
+
+
+class PrimaireCache(ApprentissageIncomplet):
+    """Secondaire vu, primaire en partie cache : la tranche du secondaire le masque d'un cote."""
+
+    def __init__(self, c, s, po, centre):
+        super().__init__('Bord du miroir primaire caché en partie : règle l’inclinaison du secondaire.')
+        self.rayon, self.focus, self.po = c[0], c[2], po
+        self.secondaire = s[3], s[4], s[0]
+        self.ecart = float(np.hypot(s[3] - centre[0], s[4] - centre[1]))
+        dx, dy = c[3] - s[3], c[4] - s[4]              # il est cache du cote vers lequel il est decale
+        self.cote = ('à droite' if dx > 0 else 'à gauche') if abs(dx) >= abs(dy) else ('en bas' if dy > 0 else 'en haut')
+
+
+def poses(flux):
+    """Les quatre reglages (pose, gain) d'un balayage, tires de la lumiere du moment."""
+    from flux_ocal import CP
+    E, G = CP + 'Exposure', CP + 'Gain'
+    base = flux.base()
+    gain, maxi = flux.get(G), flux.plages[E]['max']
+    return list(dict.fromkeys([(base, gain), (min(base + 1, maxi), gain), (min(base + 3, maxi), gain if base + 3 <= maxi else max(9, gain)),
+                               (maxi, flux.plages[G]['max'])]))
+
+
+def _confirmer_po(flux, centre, stop):
+    """Le porte-oculaire deja mesure, affine au cercle deroule autour de sa mise au point. Il ne change que de 3 % au plus."""
+    from flux_ocal import CP
+    F, E = CP + 'Focus', CP + 'Exposure'
+    f0, r0, best = flux.focus_po, flux.rayon_po, None
+    maxi = flux.plages[E]['max']
+    base = flux.base()
+    for f in (f0 - 40, f0, f0 + 40):
+        stop()
+        flux.put(F, f)
+        flux.put(E, min(base + 1, maxi))
+        for a in DR.cercles(flux.brute(), centre, .9 * r0, 1.1 * r0, portee=24, n=3):
+            if abs(a[1] / r0 - 1) < .03 and (best is None or a[0] > best[0]):
+                best = a
+    return (best[2:4], best[1]) if best else (centre, r0)
+
+
+# Coupee le 23/12 : sur le XX14g reel, secondaire appris 458 px au lieu de 422. Les images du banc ne l'avaient pas montre.
+RAPIDE = False
+
+
+def rapide(flux, centre, stop, log, progression=lambda fait: None):
+    """Porte-oculaire deja mesure. Le primaire est repere au cercle deroule, puis le secondaire cherche entre les deux.
+    Rend {'po', 'secondaire', 'primaire'} en px, ou ValueError : le balayage complet prend alors le relais."""
+    from flux_ocal import CP
+    F, E, G = CP + 'Focus', CP + 'Exposure', CP + 'Gain'
+    fpo = flux.focus_po
+    if getattr(flux, 'centre_verrouille', False):
+        c, po = tuple(flux.centre), flux.rayon_po
+    else:
+        c, po = _confirmer_po(flux, centre, stop)
+    flux.put(F, 300)
+    reglages = poses(flux)
+    base, gain = reglages[0]
+    focus = range(min(fpo, 500) // 40 * 40, 99, -80)
+    vus = {}
+    for i, f in enumerate(focus):
+        progression(.5 * i / len(focus))
+        stop()
+        flux.put(F, f)
+        flux.put(G, gain)
+        flux.put(E, base)
+        vus[f] = [a for a in DR.cercles(flux.brute(), c, PRIMAIRE_MINI, 1.05 * po) if a[1] < .95 * po]
+    sommets = [max(p, key=lambda a: a[1]) for p in DR.pistes(vus)]
+    if not sommets:
+        raise ValueError('Primaire non repere')
+    f, _, r0, x, y = max(sommets, key=lambda a: a[1])
+    flux.put(F, f)
+    px, py, pr, q = _primaire(flux.brute(), x, y, r0)
+    r = Recherche(c, po)
+    r.images = 2
+    r.vus['primaire'] = [(float(pr), float(q), f, float(px), float(py), n) for n in (1, 2)]
+    r.primaire = lambda: r.vus['primaire'][0]           # deja choisi : les images du secondaire n'y touchent pas
+    haut = range(min(fpo, f + 240), f - 1, -40)          # plus loin que le porte-oculaire, plus pres que le primaire
+    for i, g in enumerate(haut):
+        progression(.5 + .5 * i / len(haut))
+        flux.put(F, g)
+        for e, gg in reglages[2::-1]:                    # le plus clair d’abord : le secondaire est dans la partie sombre
+            stop()
+            flux.put(G, gg)
+            flux.put(E, e)
+            r.ajouter_secondaire(flux.brute(), g, (px, py))
+    for _ in range(2):
+        z = r.a_confirmer()
+        if not z:
+            break
+        for g in (z[2] - 15, z[2] + 15):
+            stop()
+            flux.put(F, max(100, min(900, g)))
+            flux.put(G, gain)
+            flux.put(E, min(base + 1, flux.plages[E]['max']))
+            r.ajouter_secondaire(flux.brute(), g, (px, py))
+    s = r.meilleur('secondaire', pr * 1.01, po * MIROIR_MAXI)
+    if s is None or not f <= s[2] <= fpo:
+        raise ValueError('Secondaire non trouve')
+    if not getattr(flux, 'centre_verrouille', False):
+        flux.centre, flux.rayon_po = c, po
+    # Une seule image tres nette peut se tromper de quelques px : le milieu des bonnes mesures voisines (22/12).
+    proches = [a[0] for a in r.vus['secondaire'] if a[1] >= .6 * s[1] and abs(a[0] - s[0]) < .02 * s[0]]
+    return {'po': float(po), 'secondaire': float(np.median(proches)), 'primaire': float(pr)}
 
 
 def apprendre(flux, centre, stop, log, progression=lambda fait: None, douter=False):
@@ -393,19 +546,23 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, douter=Fal
             rayon = flux.rayon_po
         except ValueError as exc:
             log('Porte-oculaire pas encore vu, il sera cherche pendant le balayage', exc)
+    if RAPIDE and rayon and not douter and getattr(flux, 'focus_po', None):
+        try:
+            t = rapide(flux, centre, stop, log, progression)
+            log('Tailles apprises', telescope.cle(), {c: round(v, 1) for c, v in t.items()}, 'recherche rapide')
+            return t
+        except (ValueError, np.linalg.LinAlgError) as exc:
+            log('Recherche rapide sans resultat, balayage complet', exc)
     r = Recherche(centre, rayon)
     libre = rayon and not getattr(flux, 'centre_verrouille', False)
     flux.put(F, 300)
-    base = flux.base()
-    gain, maxi = flux.get(G), flux.plages[E]['max']
-    poses = list(dict.fromkeys([(base, gain), (min(base + 1, maxi), gain), (min(base + 3, maxi), gain if base + 3 <= maxi else max(9, gain)),
-                                (maxi, flux.plages[G]['max'])]))
+    reglages = poses(flux)
     focus = list(range(900, 99, -40))
     vu = 0.
     for i, f in enumerate(focus):
         progression(i / len(focus))
         flux.put(F, f)
-        for e, g in poses:
+        for e, g in reglages:
             stop()
             flux.put(G, g)
             flux.put(E, e)
@@ -425,7 +582,7 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, douter=Fal
         log('Secondaire a confirmer', round(z[0]), 'focus', z[2])
         for f in (z[2], max(100, z[2] - 15), min(900, z[2] + 15)):
             flux.put(F, f)
-            for e, g in poses:
+            for e, g in reglages:
                 stop()
                 flux.put(G, g)
                 flux.put(E, e)
@@ -436,6 +593,10 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, douter=Fal
     try:
         t = r.resultat()
     except ValueError as exc:
+        cache = r.primaire_cache()
+        if cache:
+            log('Primaire cache en partie', cache.cote, 'secondaire', round(cache.secondaire[2]), 'po', round(cache.po))
+            raise cache from exc
         if libre:                           # un miroir pris pour le porte-oculaire bloquerait tout : recommencer sans rien supposer
             log('Porte-oculaire remis en doute', round(rayon), exc)
             return apprendre(flux, centre, stop, log, progression, douter=True)
