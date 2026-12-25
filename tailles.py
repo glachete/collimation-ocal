@@ -23,7 +23,7 @@ from focus_ocal import bord_po
 from secondaire import contour_tissu
 
 FICHIER = donnees.fichier('tailles.json')
-REGLE = 2       # avant la beta 17, les tailles pouvaient etre faussees par un autre telescope : reapprises une fois (22/12)
+REGLE = 3       # tailles d'avant les trois methodes (25/12), parfois fausses : reapprises une fois
 REFERENCE = {'po': 673., 'secondaire': 421., 'primaire': 367.}
 ANCIEN = '356-1650'          # premier profil : ses fichiers existent deja, sans suffixe. Un nom, pas une mesure.
 REFLET = 115500.            # px x mm : demi-loupe sur le reflet de l'OCAL, qui grossit en 1/F
@@ -41,6 +41,11 @@ def suffixe():
     return '' if cle() == ANCIEN else '_' + cle()
 
 
+def distincts(primaire, secondaire, po):
+    """Aucun miroir de la taille du porte-oculaire : sinon c'est un seul bord compte plusieurs fois."""
+    return max(primaire, secondaire) < MIROIR_MAXI * po
+
+
 def lire():
     """{'po', 'secondaire', 'primaire'} en px, ou None si ce telescope n'a pas encore ete appris."""
     t = donnees.lire(FICHIER, {})
@@ -49,7 +54,7 @@ def lire():
         if t['regle'] != REGLE:
             return None
         t = {c: float(t[c]) for c in REFERENCE}
-        return t if all(100 < v < 1500 for v in t.values()) else None
+        return t if all(100 < v < 1500 for v in t.values()) and distincts(t['primaire'], t['secondaire'], t['po']) else None
     except (TypeError, KeyError, ValueError):
         return None
 
@@ -372,7 +377,7 @@ class Recherche:
             return None
         if self.po:                 # deja mesure et confirme : rien a deviner
             return self.po, 1., 1000, *self.centre, 0
-        bas = s[0] * 1.02 if s else p[0] * 1.1
+        bas = (s or p)[0] / MIROIR_MAXI
         net = self.meilleur('po', bas)
         while net:
             plus_petit = self.meilleur('po', bas, net[0] * .95)
@@ -395,7 +400,7 @@ class Recherche:
             vues = {b[5] for b in self.vus['secondaire'] if abs(b[0] - s[0]) < .012 * s[0]}
             if not p[0] * 1.01 < s[0] < (self.po or 1e9) * MIROIR_MAXI or not p[2] <= s[2] or confirme and len(vues) < 2:
                 continue
-            po = self.porte_oculaire() if self.po else self.meilleur('po', s[0] * 1.02)
+            po = self.porte_oculaire() if self.po else self.meilleur('po', s[0] / MIROIR_MAXI)
             if po and s[2] <= po[2]:
                 return p, s, po
         return None
@@ -420,13 +425,18 @@ class Recherche:
         po = self.porte_oculaire()
         if po is None:
             raise ValueError('Bord du porte-oculaire introuvable. Vérifie que l’OCAL est bien enfoncé.')
-        if not p[2] <= s[2] <= po[2]:
+        if not p[2] <= s[2] <= po[2] or not distincts(p[0], s[0], po[0]):
             raise ValueError('Les trois bords se confondent : recommence avec une lumière plus uniforme.')
         return {'po': po[0], 'secondaire': s[0], 'primaire': p[0]}
 
 
 class ApprentissageIncomplet(ValueError):
     """Le balayage a fini sans obtenir les trois bords."""
+
+    def __init__(self, texte, bords=None):
+        super().__init__(texte)
+        self.bords = bords or {}
+        self.manquent = [c for c in REFERENCE if not self.bords.get(c)]
 
 
 class PrimaireCache(ApprentissageIncomplet):
@@ -451,157 +461,56 @@ def poses(flux):
                                (maxi, flux.plages[G]['max'])]))
 
 
-def _confirmer_po(flux, centre, stop):
-    """Le porte-oculaire deja mesure, affine au cercle deroule autour de sa mise au point. Il ne change que de 3 % au plus."""
+def balayer(flux, stop, progression=lambda fait: None):
+    """Images de toutes les mises au point, du plus pres au plus loin, fusionnees pour la recherche des bords."""
     from flux_ocal import CP
-    F, E = CP + 'Focus', CP + 'Exposure'
-    f0, r0, best = flux.focus_po, flux.rayon_po, None
-    maxi = flux.plages[E]['max']
-    base = flux.base()
-    for f in (f0 - 40, f0, f0 + 40):
-        stop()
-        flux.put(F, f)
-        flux.put(E, min(base + 1, maxi))
-        for a in DR.cercles(flux.brute(), centre, .9 * r0, 1.1 * r0, portee=24, n=3):
-            if abs(a[1] / r0 - 1) < .03 and (best is None or a[0] > best[0]):
-                best = a
-    return (best[2:4], best[1]) if best else (centre, r0)
-
-
-# Coupee le 23/12 : sur le XX14g reel, secondaire appris 458 px au lieu de 422. Les images du banc ne l'avaient pas montre.
-RAPIDE = False
-
-
-def rapide(flux, centre, stop, log, progression=lambda fait: None):
-    """Porte-oculaire deja mesure. Le primaire est repere au cercle deroule, puis le secondaire cherche entre les deux.
-    Rend {'po', 'secondaire', 'primaire'} en px, ou ValueError : le balayage complet prend alors le relais."""
-    from flux_ocal import CP
+    import methodes
     F, E, G = CP + 'Focus', CP + 'Exposure', CP + 'Gain'
-    fpo = flux.focus_po
-    if getattr(flux, 'centre_verrouille', False):
-        c, po = tuple(flux.centre), flux.rayon_po
-    else:
-        c, po = _confirmer_po(flux, centre, stop)
+    pile = methodes.Pile()
     flux.put(F, 300)
     reglages = poses(flux)
-    base, gain = reglages[0]
-    focus = range(min(fpo, 500) // 40 * 40, 99, -80)
-    vus = {}
-    for i, f in enumerate(focus):
-        progression(.5 * i / len(focus))
-        stop()
-        flux.put(F, f)
-        flux.put(G, gain)
-        flux.put(E, base)
-        vus[f] = [a for a in DR.cercles(flux.brute(), c, PRIMAIRE_MINI, 1.05 * po) if a[1] < .95 * po]
-    sommets = [max(p, key=lambda a: a[1]) for p in DR.pistes(vus)]
-    if not sommets:
-        raise ValueError('Primaire non repere')
-    f, _, r0, x, y = max(sommets, key=lambda a: a[1])
-    flux.put(F, f)
-    px, py, pr, q = _primaire(flux.brute(), x, y, r0)
-    r = Recherche(c, po)
-    r.images = 2
-    r.vus['primaire'] = [(float(pr), float(q), f, float(px), float(py), n) for n in (1, 2)]
-    r.primaire = lambda: r.vus['primaire'][0]           # deja choisi : les images du secondaire n'y touchent pas
-    haut = range(min(fpo, f + 240), f - 1, -40)          # plus loin que le porte-oculaire, plus pres que le primaire
-    for i, g in enumerate(haut):
-        progression(.5 + .5 * i / len(haut))
-        flux.put(F, g)
-        for e, gg in reglages[2::-1]:                    # le plus clair d’abord : le secondaire est dans la partie sombre
-            stop()
-            flux.put(G, gg)
-            flux.put(E, e)
-            r.ajouter_secondaire(flux.brute(), g, (px, py))
-    for _ in range(2):
-        z = r.a_confirmer()
-        if not z:
-            break
-        for g in (z[2] - 15, z[2] + 15):
-            stop()
-            flux.put(F, max(100, min(900, g)))
-            flux.put(G, gain)
-            flux.put(E, min(base + 1, flux.plages[E]['max']))
-            r.ajouter_secondaire(flux.brute(), g, (px, py))
-    s = r.meilleur('secondaire', pr * 1.01, po * MIROIR_MAXI)
-    if s is None or not f <= s[2] <= fpo:
-        raise ValueError('Secondaire non trouve')
-    if not getattr(flux, 'centre_verrouille', False):
-        flux.centre, flux.rayon_po = c, po
-    # Une seule image tres nette peut se tromper de quelques px : le milieu des bonnes mesures voisines (22/12).
-    proches = [a[0] for a in r.vus['secondaire'] if a[1] >= .6 * s[1] and abs(a[0] - s[0]) < .02 * s[0]]
-    return {'po': float(po), 'secondaire': float(np.median(proches)), 'primaire': float(pr)}
-
-
-def apprendre(flux, centre, stop, log, progression=lambda fait: None, douter=False):
-    """Balayage reel, du plus pres au plus loin. flux : camera ouverte ; stop() leve une exception si on arrete."""
-    from flux_ocal import CP
-    F, E, G = CP + 'Focus', CP + 'Exposure', CP + 'Gain'
-    if douter:
-        flux.rayon_po = None
-    rayon = getattr(flux, 'rayon_po', None)
-    if not douter and not rayon and not getattr(flux, 'centre_verrouille', False):
-        try:                                # le porte-oculaire d'abord : il donne le centre et borne les deux miroirs
-            centre = centre_po(flux, log)
-            rayon = flux.rayon_po
-        except ValueError as exc:
-            log('Porte-oculaire pas encore vu, il sera cherche pendant le balayage', exc)
-    if RAPIDE and rayon and not douter and getattr(flux, 'focus_po', None):
-        try:
-            t = rapide(flux, centre, stop, log, progression)
-            log('Tailles apprises', telescope.cle(), {c: round(v, 1) for c, v in t.items()}, 'recherche rapide')
-            return t
-        except (ValueError, np.linalg.LinAlgError) as exc:
-            log('Recherche rapide sans resultat, balayage complet', exc)
-    r = Recherche(centre, rayon)
-    libre = rayon and not getattr(flux, 'centre_verrouille', False)
-    flux.put(F, 300)
-    reglages = poses(flux)
-    focus = list(range(900, 99, -40))
-    vu = 0.
+    focus = [f for f in range(900, 99, -40) if flux.plages[F]['min'] <= f <= flux.plages[F]['max']]
     for i, f in enumerate(focus):
         progression(i / len(focus))
         flux.put(F, f)
+        images = []
         for e, g in reglages:
             stop()
             flux.put(G, g)
             flux.put(E, e)
-            r.ajouter(flux.brute(), f)
-        p = r.primaire()
-        # Le primaire est plus loin que le porte-oculaire, donc net plus bas : un cercle tres flou vu au-dessus n'arrete rien (22/12).
-        if p and p[1] <= vu and f <= p[2] - 160 and p[2] < getattr(flux, 'focus_po', 900) and r.coherent():
-            break                           # nettement passe le maximum (a 80, un premier bord flou arretait tout)
-        vu = p[1] if p else 0.
-    p = r.primaire()
-    if p and abs(p[0] / r.p - 1) > ECART_FD:
-        log('Primaire vu a %.0f px, F et D saisis en donnaient %.0f : la mesure fait foi' % (p[0], r.p))
-    for _ in range(3):                      # secondaire net a une seule mise au point : le revoir la, sans rien demander
-        z = r.a_confirmer()
-        if not z:
-            break
-        log('Secondaire a confirmer', round(z[0]), 'focus', z[2])
-        for f in (z[2], max(100, z[2] - 15), min(900, z[2] + 15)):
-            flux.put(F, f)
-            for e, g in reglages:
-                stop()
-                flux.put(G, g)
-                flux.put(E, e)
-                r.ajouter(flux.brute(), f)
-            if not r.a_confirmer():
-                break
-    log('Tailles vues', {c: [(round(a[0]), round(a[1], 2), a[2]) for a in sorted(v, key=lambda a: -a[1])[:6]] for c, v in r.vus.items()})
-    try:
-        t = r.resultat()
-    except ValueError as exc:
-        cache = r.primaire_cache()
-        if cache:
-            log('Primaire cache en partie', cache.cote, 'secondaire', round(cache.secondaire[2]), 'po', round(cache.po))
-            raise cache from exc
-        if libre:                           # un miroir pris pour le porte-oculaire bloquerait tout : recommencer sans rien supposer
-            log('Porte-oculaire remis en doute', round(rayon), exc)
-            return apprendre(flux, centre, stop, log, progression, douter=True)
-        raise ApprentissageIncomplet(str(exc)) from exc
-    if not getattr(flux, 'centre_verrouille', False):
-        flux.centre = r.centre              # amorce seulement, avant validation du PO
-    log('Tailles apprises', telescope.cle(), {c: round(v, 1) for c, v in t.items()})
-    return t
+            im = flux.brute()
+            h, w = im.shape[:2]
+            c = min(h, w)
+            pile.origine = (w - c) // 2, (h - c) // 2
+            images.append(im[pile.origine[1]:pile.origine[1] + c, pile.origine[0]:pile.origine[0] + c].copy())
+        pile.ajouter(f, images)
+    return pile
+
+
+def apprendre(flux, centre, stop, log, progression=lambda fait: None):
+    """Un balayage, puis trois methodes par bord, chacune dans son ordre (trois_methodes.py, utilisateur, 25/12).
+    Un bord que deux methodes ne confirment pas n'est pas devine : ApprentissageIncomplet dit lesquels montrer a la main."""
+    import trois_methodes as TM
+    pile = getattr(flux, 'pile_bords', None)            # porte-oculaire montre entre-temps : memes images
+    if pile is None:
+        pile = flux.pile_bords = balayer(flux, stop, lambda fait: progression(.75 * fait))
+    ox, oy = pile.origine
+    montre = getattr(flux, 'po_pointe', False) or getattr(flux, 'centre_verrouille', False)
+    po = [flux.centre[0] - ox, flux.centre[1] - oy, flux.rayon_po, 0] if montre and getattr(flux, 'rayon_po', None) else None
+    r = TM.Recherche(pile, stop, log, lambda fait: progression(.75 + .25 * fait))
+    t = r.trois(po)
+    flux.focus_nets = r.nets()
+    flux.proposes = {c: [b[0] + ox, b[1] + oy, *b[2:]] for c, b in r.proposes.items()}      # a montrer, jamais retenus seuls
+    flux.focus_nets.update({c: int(b[3]) for c, b in flux.proposes.items()})
+    log('Bords proposes sans confirmation', flux.proposes)
+    t = {c: b and [b[0] + ox, b[1] + oy, *b[2:]] for c, b in t.items()}
+    log('Bords par trois methodes', t)
+    if t['po'] and not montre:
+        flux.centre, flux.rayon_po, flux.focus_po = tuple(map(float, t['po'][:2])), float(t['po'][2]), int(t['po'][3])
+    manquent = [c for c in t if not t[c]]
+    if manquent:
+        raise ApprentissageIncomplet('Bords non confirmes : ' + ', '.join(manquent), t)
+    flux.pile_bords = None
+    r = {c: float(b[2]) for c, b in t.items()}
+    log('Tailles apprises', telescope.cle(), {c: round(v, 1) for c, v in r.items()})
+    return r

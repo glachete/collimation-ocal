@@ -1,4 +1,4 @@
-﻿Collimation OCAL 0.1.0-beta.18 · bêta publique
+﻿Collimation OCAL 0.1.0-beta.19 · bêta publique
 Le rayon du porte-oculaire est mesuré sur les images, indépendamment de la focale et du diamètre du télescope.
 
 Pour Newton sous Windows 10/11, Python 64 bits 3.11 ou plus récent.

@@ -1,4 +1,4 @@
-OCAL Collimation 0.1.0-beta.18 · Ubuntu version, for testing
+OCAL Collimation 0.1.0-beta.19 · Ubuntu version, for testing
 Focuser radius is measured in the images independently of telescope focal length and aperture.
 
 It has run on Ubuntu with a simulated camera built from real OCAL 4.1 images.

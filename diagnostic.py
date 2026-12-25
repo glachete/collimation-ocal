@@ -7,15 +7,15 @@ from pathlib import Path
 import langue
 
 ANDROID = '0.9.8'
-VERSION = '0.1.0-beta.18'
+VERSION = '0.1.0-beta.19'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Un miroir n’est plus confondu avec le porte-oculaire.',
-     'A mirror is no longer mistaken for the focuser.'),
-    ('Primaire caché en partie ? L’image en direct t’aide à le découvrir avec les vis du secondaire.',
-     'Primary partly hidden? The live view helps you uncover it with the secondary screws.'),
-    ('Premier réglage du centre : message plus clair quand aucun centre n’est encore validé.',
-     'First center setting: clearer message when no center has been confirmed yet.'),
+    ('Trois méthodes se suivent pour trouver chaque bord. Sans accord entre elles, tu valides ou tu cliques le bord.',
+     'Three methods in turn find each edge. If they do not agree, you confirm or click the edge.'),
+    ('Pointage à la main : maintiens le clic pour poser le point finement, reprends-le, puis valide.',
+     'Manual pointing: hold the button to place the point finely, pick it up again, then confirm.'),
+    ('À l’essai dans le même ZIP : une version directe sans OcalQt, pour Windows, Linux et Mac.',
+     'For testing in the same ZIP: a direct version without OcalQt, for Windows, Linux and Mac.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

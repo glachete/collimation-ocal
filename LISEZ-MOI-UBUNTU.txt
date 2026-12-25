@@ -1,4 +1,4 @@
-Collimation OCAL 0.1.0-beta.18 · version Ubuntu, à l’essai
+Collimation OCAL 0.1.0-beta.19 · version Ubuntu, à l’essai
 Le rayon du porte-oculaire est mesuré sur les images, indépendamment de la focale et du diamètre du télescope.
 
 Elle a tourné sous Ubuntu avec une caméra simulée, faite de vraies images d’OCAL 4.1.

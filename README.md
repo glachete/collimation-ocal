@@ -5,7 +5,7 @@
 A free assistant for collimating a Newtonian telescope with the OCAL electronic collimator, on Windows. An Ubuntu version is being tested.
 You turn the screws. The program sets focus and exposure, measures the live OCAL image, and shows the error for each screw.
 
-**Version 0.1.0-beta.18 · public beta**
+**Version 0.1.0-beta.19 · public beta**
 
 | View through the OCAL | The program |
 |---|---|
@@ -27,6 +27,8 @@ You turn the screws. The program sets focus and exposure, measures the live OCAL
 3. Double-click **Install Collimation (English).bat**. Internet is needed to download the modules.
 
 You need Windows 10 or 11, 64-bit Python 3.11 or later (the installer offers to install it), and OcalQt, the OCAL software, installed separately.
+
+**Without OcalQt, on Windows, Linux or Mac:** a direct version is being tested in the [direct](direct) folder. It has never run with a real OCAL yet. Read [direct/README.txt](direct/README.txt).
 
 **On Ubuntu:** same download. In the folder, run `bash installer-linux.sh`, then `./lancer-collimation.sh`. OcalQt is not needed. Read [README-UBUNTU.txt](README-UBUNTU.txt): it has only run with a simulated camera, never with a real OCAL.
 

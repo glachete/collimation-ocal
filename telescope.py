@@ -14,6 +14,8 @@ FICHIER = donnees.fichier('telescope.json')
 NEUTRE = {'focale': 1200., 'diametre': 200.}     # affichage avant la saisie ; aucune mesure ne part de la (renseigne())
 RAD_PX = 178. / 367. / 1650.
 AFFINER = .4
+VU = {'2': .9, '4': 1.05}       # primaire vu / calcule avec F et D, par modele d'OCAL (envois recus le 25/12) ; OCAL 3 jamais mesure
+ECART_DIMENSIONS = .1
 DISQUE = 23.2           # px x F/D : 5 px a f/4,6 (choix de utilisateur)
 FIN = {'disque': 1., 'position': 1., 'primaire': .5}   # px : en dessous, la lecture ne dit plus rien de sur
 MIN_PX, MAX_PX = 1., 10.        # bruit de mesure ; au-dela, rien a gagner a etre plus large
@@ -48,6 +50,17 @@ def ecrire(focale, diametre):
     t = verifier(focale, diametre)
     FICHIER.write_text(json.dumps(t), encoding='utf8')
     return t
+
+
+def ecart_dimensions(primaire, famille, t=None):
+    """Phrase si la taille mesuree du primaire (px) ne va pas avec F et D saisis, '' sinon. Sert a prevenir, jamais a bloquer."""
+    if t is None and not renseigne() or not primaire or famille not in VU:
+        return ''
+    t = t or lire()
+    prevu = t['diametre'] / 2 / (t['focale'] * RAD_PX) * VU[famille]
+    if abs(primaire / prevu - 1) <= ECART_DIMENSIONS:
+        return ''
+    return 'La taille du primaire mesurée diffère de celle attendue avec D %g et F %g mm : vérifie ces dimensions. ' % (t['diametre'], t['focale'])
 
 
 def cle(t=None):

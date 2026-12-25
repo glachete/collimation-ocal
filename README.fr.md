@@ -5,7 +5,7 @@
 Un assistant gratuit pour collimater un télescope de Newton avec le collimateur électronique OCAL, sous Windows. Une version Ubuntu est à l'essai.
 C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposition, mesure l'image de l'OCAL en direct et affiche l'écart pour chaque vis.
 
-**Version 0.1.0-beta.18 · bêta publique**
+**Version 0.1.0-beta.19 · bêta publique**
 
 | Vue dans l'OCAL | Le programme |
 |---|---|
@@ -27,6 +27,8 @@ C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposit
 3. Double-clique sur **Installer Collimation.bat**. Internet est nécessaire pour télécharger les modules.
 
 Il faut Windows 10 ou 11, Python 64 bits 3.11 ou plus récent (l'installateur propose de l'ajouter) et OcalQt, le logiciel de l'OCAL, installé séparément.
+
+**Sans OcalQt, sous Windows, Linux ou Mac :** une version directe est à l'essai dans le dossier [direct](direct). Elle n'a encore jamais tourné avec un vrai OCAL. Lis [direct/LISEZ-MOI.txt](direct/LISEZ-MOI.txt).
 
 **Sous Ubuntu :** même téléchargement. Dans le dossier, lance `bash installer-linux.sh`, puis `./lancer-collimation.sh`. OcalQt n'est pas nécessaire. Lis [LISEZ-MOI-UBUNTU.txt](LISEZ-MOI-UBUNTU.txt) : elle a seulement tourné avec une caméra simulée, jamais avec un vrai OCAL.
 
