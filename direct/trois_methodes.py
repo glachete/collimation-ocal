@@ -15,6 +15,9 @@ ORDRE = {'po': ('vote_partiel', 'chemin', 'vote'),
          'primaire': ('vote', 'arcs', 'chemin')}
 
 
+DECALAGE = 4, -3        # px, depart du second essai ; assez pour changer les lectures, essaye sur les 15 balayages
+
+
 def accord(a, b):
     """Même cercle, au flou près."""
     return bool(a and b and abs(a[2] - b[2]) < .025 * max(a[2], b[2]) + 2 and np.hypot(a[0] - b[0], a[1] - b[1]) < 26)
@@ -23,9 +26,11 @@ def accord(a, b):
 class Recherche:
     """pile : images d'un balayage. Une méthode n'est calculée que si on en a besoin, et une seule fois."""
 
-    def __init__(self, pile, stop=lambda: None, log=lambda *a: None, progression=lambda fait: None):
+    def __init__(self, pile, stop=lambda: None, log=lambda *a: None, progression=lambda fait: None, decale=False):
         self.pile, self.stop, self.log, self.progression = pile, stop, log, progression
-        self.centre, self.avis, self.proposes = pile.depart(), {}, {}
+        self.centre, self.avis, self.proposes, self.doute = pile.depart(), {}, {}, False
+        if decale:                              # second essai : les memes calculs, vus d'un autre depart
+            self.centre = self.centre[0] + DECALAGE[0], self.centre[1] + DECALAGE[1]
 
     def methode(self, nom):
         if nom not in self.avis:
@@ -60,7 +65,16 @@ class Recherche:
 
     def trois(self, po=None):
         """{cible: bord ou None}. po : porte-oculaire montré à la main, gardé tel quel."""
-        t = {c: po if c == 'po' and po else self.bord(c) for c in ORDRE}
+        return self.garder({c: po if c == 'po' and po else self.bord(c) for c in ORDRE}, po)
+
+    def completer(self, t, avant, po=None):
+        """Second essai (utilisateur, 25/12) : seuls les bords manquants de t sont recherches. avant : la premiere Recherche."""
+        t = {c: t[c] or self.bord(c) for c in ORDRE}
+        self.proposes = {c: self.proposes.get(c) or avant.proposes.get(c) for c in ORDRE if not t[c]}
+        return self.garder(t, po)
+
+    def garder(self, t, po=None):
+        """Garde-fous entre les trois bords : un bord incoherent est ecarte, jamais corrige."""
         p, s, o = t['primaire'], t['secondaire'], t['po']
         if p and o and p[2] > .9 * o[2]:
             self.log('Primaire aussi grand que le porte-oculaire : écarté', p, o)
@@ -71,7 +85,7 @@ class Recherche:
         petit, s = p or self.proposes.get('primaire'), t['secondaire']
         if not po and s and o and petit and s[2] > M.SEPARATION * petit[2]:     # OCAL 2 sur un 150/600 : anneau exterieur pris pour le bord
             self.log('Secondaire trop grand pour ce primaire : c’est peut-être le porte-oculaire, à montrer', petit, s, o)
-            self.proposes['po'], t['po'], t['secondaire'] = s, None, None
+            self.proposes['po'], t['po'], t['secondaire'], self.doute = s, None, None, True
             o = None
         for c in [c for c, b in self.proposes.items() if not b or t[c] or c != 'po' and o and b[2] > .93 * o[2]]:
             del self.proposes[c]

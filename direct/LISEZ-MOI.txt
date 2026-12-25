@@ -30,6 +30,7 @@ PREMIER ESSAI
 3. Ne bouge pas le télescope : le programme cherche les trois bords.
    Porte-oculaire et secondaire en vert, primaire en rouge, reflet de l’OCAL en bleu.
 4. Pour chaque bord, trois méthodes se suivent. Deux d’accord : le bord est retenu.
+   Sinon, un second essai se lance seul, avec de nouvelles images. Compte environ une minute de plus.
    Une seule : son cercle t’est montré, tu valides ou tu cliques le bord.
    Aucune : tu cliques quatre points sur le bord.
    Maintiens le clic pour déplacer un point finement. Clique dessus pour le reprendre.

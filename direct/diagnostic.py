@@ -6,7 +6,7 @@ from pathlib import Path
 
 import langue
 
-VERSION = '0.1.0-beta.19'
+VERSION = '0.1.0-beta.20'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (

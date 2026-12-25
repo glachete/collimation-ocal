@@ -30,6 +30,7 @@ FIRST TRY
 3. Do not move the telescope: the program looks for the three edges.
    Focuser and secondary in green, primary in red, OCAL reflection in blue.
 4. Three methods run in turn for each edge. Two agree: the edge is kept.
+   If not, a second try runs on its own, with new images. Allow about one more minute.
    Only one: its circle is shown, you confirm it or click the edge.
    None: you click four points on the edge.
    Hold the button to move a point finely. Click a point to pick it up again.
