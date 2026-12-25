@@ -68,6 +68,11 @@ class Recherche:
         if s and (o and s[2] > .93 * o[2] or p and s[2] < 1.01 * p[2]):
             self.log('Secondaire pas entre les deux autres bords : écarté', s, p, o)
             t['secondaire'] = None
+        petit, s = p or self.proposes.get('primaire'), t['secondaire']
+        if not po and s and o and petit and s[2] > M.SEPARATION * petit[2]:     # OCAL 2 sur un 150/600 : anneau exterieur pris pour le bord
+            self.log('Secondaire trop grand pour ce primaire : c’est peut-être le porte-oculaire, à montrer', petit, s, o)
+            self.proposes['po'], t['po'], t['secondaire'] = s, None, None
+            o = None
         for c in [c for c, b in self.proposes.items() if not b or t[c] or c != 'po' and o and b[2] > .93 * o[2]]:
             del self.proposes[c]
         return t
