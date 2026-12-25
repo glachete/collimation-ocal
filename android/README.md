@@ -1,0 +1,47 @@
+# Collimation OCAL · Android 0.9.10 · bêta
+
+[English below](#english)
+
+## Français
+
+Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
+
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.10 reste à valider sur téléphone.
+
+Nouveau, comme sur PC :
+
+- Chaque bord est cherché par trois méthodes. Deux d’accord : il est retenu. Une seule le voit : son cercle s’affiche, tu touches **C’est bon** ou tu le refais. Aucune : tu montres le bord.
+- Pointage plus fin : garde le doigt posé et glisse, le point avance lentement. Un point déjà posé se reprend en le touchant. Rien n’est retenu avant **C’est bon**. **Autre netteté** change la mise au point.
+- Le porte-oculaire peut être montré à la main, et l’anneau de l’OCAL n’est plus pris pour lui.
+- Une alerte, sans blocage, si le primaire mesuré ne va pas avec D et F (OCAL 4).
+- La première fois, le programme mesure de nouveau ton télescope.
+
+1. Extrais le ZIP. Sur le téléphone, ouvre l’APK du dossier Android et autorise l’installation pour cette source seulement si tu lui fais confiance. Ferme l’application OCAL officielle.
+2. Branche l’OCAL, autorise l’accès USB. Attends la fin des contrôles et des trois mises au point (porte-oculaire, secondaire, primaire).
+3. Pour le premier essai, laisse les vis immobiles. Oriente la branche du porte-oculaire en haut de l’image, primaire découvert, face à un fond clair uniforme.
+4. Suis les étapes PO, 1, 2, 3 et 4. À chaque étape, vérifie à l’œil : bord du porte-oculaire, secondaire (vert), primaire (rouge), hauteur du secondaire, puis reflet de l’OCAL (bleu) et réticule sur l’araignée.
+5. Si le bord n’est pas trouvé, touche le haut, le bas, la gauche et la droite du bord, en évitant les attaches, puis **C’est bon**. La recherche reprend seule.
+6. **Test A B C** et **Test 1 2 3** apprennent le sens des vis une fois pour ce télescope. Tu peux utiliser **Contrôler les bords sans réglage** pour vérifier un tube déjà collimaté, sans aucun geste.
+7. Pour signaler un problème, touche **Signaler un problème** et attends la confirmation. Le diagnostic n’est envoyé qu’à ce moment-là, et tu choisis d’y joindre ou non les images de l’OCAL. Touche **Stop** avant de débrancher.
+
+## English
+
+At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
+
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.10 still needs testing on a phone.
+
+New, same as on PC:
+
+- Each edge is searched by three methods. Two agree: it is kept. Only one sees it: its circle is shown, tap **Looks right** or redo it. None: you show the edge.
+- Finer pointing: keep your finger down and slide, the point moves slowly. Touch a point to pick it up again. Nothing is kept before **Looks right**. **Other focus** changes the focus.
+- The focuser can be shown by hand, and the OCAL’s own ring is no longer mistaken for it.
+- A warning, never a block, if the measured primary does not match D and F (OCAL 4).
+- The first time, the app measures your telescope again.
+
+1. Extract the ZIP and open the APK in the Android folder on your phone. Allow installation from this source only if you trust it. Close the official OCAL app.
+2. Connect the OCAL and grant USB access. Wait for the checks and the three focus measurements (focuser, secondary, primary).
+3. For the first try, leave the screws alone. Orient the focuser vane at the top of the image, primary uncovered, facing an even bright background.
+4. Follow steps PO, 1, 2, 3 and 4. At each step check by eye: focuser rim, secondary (green), primary (red), secondary height, then the OCAL reflection (blue) and the crosshair on the spider.
+5. If the edge is not found, touch the top, bottom, left and right of the edge, avoiding clips, then **Looks right**. Detection resumes on its own.
+6. **Test A B C** and **Test 1 2 3** learn the screw directions once for this telescope. **Check edges only** measures an already collimated tube without any movement.
+7. To report a problem, tap **Report a problem** and wait for confirmation. The diagnostic is sent only at that moment, and you choose whether to attach the OCAL pictures. Tap **Stop** before unplugging.
