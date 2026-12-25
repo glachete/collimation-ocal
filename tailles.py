@@ -461,15 +461,29 @@ def poses(flux):
                                (maxi, flux.plages[G]['max'])]))
 
 
-def balayer(flux, stop, progression=lambda fait: None):
-    """Images de toutes les mises au point, du plus pres au plus loin, fusionnees pour la recherche des bords."""
+def plage_utile(t):
+    """(mini, maxi) des mises au point utiles aux bords manquants : le primaire est net avant le secondaire, lui-meme avant
+    le porte-oculaire. Marge de deux pas ; None du cote ou aucun bord sur ne borne."""
+    ordre = 'primaire', 'secondaire', 'po'
+    m = [i for i, c in enumerate(ordre) if not t[c]]
+    bas, haut = [t[c][3] for c in ordre[:m[0]] if t[c][3]], [t[c][3] for c in ordre[m[-1] + 1:] if t[c][3]]
+    return max(bas) - 80 if bas else None, min(haut) + 80 if haut else None
+
+
+def balayer(flux, stop, progression=lambda fait: None, pile=None, plage=(None, None)):
+    """Images de toutes les mises au point, du plus pres au plus loin, fusionnees pour la recherche des bords.
+    pile, plage : second essai, seules les mises au point utiles sont reprises, avec la lumiere du moment."""
     from flux_ocal import CP
     import methodes
     F, E, G = CP + 'Focus', CP + 'Exposure', CP + 'Gain'
-    pile = methodes.Pile()
+    if pile:
+        pile._p.clear()                         # lectures des anciennes images
+    else:
+        pile = methodes.Pile()
     flux.put(F, 300)
     reglages = poses(flux)
     focus = [f for f in range(900, 99, -40) if flux.plages[F]['min'] <= f <= flux.plages[F]['max']]
+    focus = [f for f in focus if (plage[0] is None or f >= plage[0]) and (plage[1] is None or f <= plage[1])]
     for i, f in enumerate(focus):
         progression(i / len(focus))
         flux.put(F, f)
@@ -499,6 +513,13 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None):
     po = [flux.centre[0] - ox, flux.centre[1] - oy, flux.rayon_po, 0] if montre and getattr(flux, 'rayon_po', None) else None
     r = TM.Recherche(pile, stop, log, lambda fait: progression(.75 + .25 * fait))
     t = r.trois(po)
+    if not all(t.values()) and not r.doute:             # un seul nouvel essai avant de demander a l'utilisateur (25/12)
+        log('Second essai pour', [c for c in t if not t[c]])
+        if not getattr(pile, 'refaite', False):         # images reprises une fois ; porte-oculaire montre ensuite : memes images
+            balayer(flux, stop, lambda fait: progression(.6 * fait), pile, plage_utile(t))
+            pile.refaite = True
+        avant, r = r, TM.Recherche(pile, stop, log, lambda fait: progression(.6 + .4 * fait), True)
+        t = r.completer(t, avant, po)
     flux.focus_nets = r.nets()
     flux.proposes = {c: [b[0] + ox, b[1] + oy, *b[2:]] for c, b in r.proposes.items()}      # a montrer, jamais retenus seuls
     flux.focus_nets.update({c: int(b[3]) for c, b in flux.proposes.items()})

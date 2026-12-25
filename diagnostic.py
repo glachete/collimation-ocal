@@ -6,8 +6,8 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.10'
-VERSION = '0.1.0-beta.19'
+ANDROID = '0.9.11'
+VERSION = '0.1.0-beta.20'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
     ('Trois méthodes se suivent pour trouver chaque bord. Sans accord entre elles, tu valides ou tu cliques le bord.',

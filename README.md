@@ -5,7 +5,7 @@
 A free assistant for collimating a Newtonian telescope with the OCAL electronic collimator, on Windows. An Ubuntu version is being tested.
 You turn the screws. The program sets focus and exposure, measures the live OCAL image, and shows the error for each screw.
 
-**Version 0.1.0-beta.19 · public beta**
+**Version 0.1.0-beta.20 · public beta**
 
 | View through the OCAL | The program |
 |---|---|
@@ -32,7 +32,7 @@ You need Windows 10 or 11, 64-bit Python 3.11 or later (the installer offers to 
 
 **On Ubuntu:** same download. In the folder, run `bash installer-linux.sh`, then `./lancer-collimation.sh`. OcalQt is not needed. Read [README-UBUNTU.txt](README-UBUNTU.txt): it has only run with a simulated camera, never with a real OCAL.
 
-**On an Android phone:** install [the 0.9.10 app](android/Collimation-OCAL-Android-0.9.10.apk) (download button on the right of the page). You need Android 10 or later and a USB cable that carries data. This version is for testing: it has run in simulation, not on a phone yet. Read [android/README.md](android/README.md#english).
+**On an Android phone:** install [the 0.9.11 app](android/Collimation-OCAL-Android-0.9.11.apk) (download button on the right of the page). You need Android 10 or later and a USB cable that carries data. This version is for testing: it has run in simulation, not on a phone yet. Read [android/README.md](android/README.md#english).
 
 Read [README.txt](README.txt) before the first try.
 
