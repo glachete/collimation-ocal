@@ -1,0 +1,43 @@
+﻿OCAL Collimation, direct version EXP4: Windows, Linux and Mac
+==============================================================
+Test version. It reads the OCAL without OcalQt.
+It has not run with a real OCAL yet: always check that the circles follow the edges
+before you touch a screw.
+The usual version, with OcalQt, is still available. Keep it.
+Close OcalQt and any software using the camera. Never point at the Sun.
+
+WINDOWS 10 or 11
+You need Python 3.11 or later, 64-bit (python.org).
+Extract the whole ZIP, then double-click Lancer-Autonome.cmd.
+Installer-Autonome.cmd creates a desktop shortcut.
+
+LINUX (Ubuntu, Debian)
+Extract the whole ZIP, open a terminal in the folder and type:
+    bash installer-linux.sh
+    bash lancer-collimation.sh
+
+MAC
+You need Python 3.11 or later (python.org, macOS installer).
+Extract the whole ZIP. Open Terminal, type bash followed by a space, drag the file
+"Collimation OCAL Mac.command" into the window, then press Enter.
+On first launch, answer y to install the missing components, then allow Terminal to
+use the camera when the Mac asks.
+If focus does not move, please send what the Terminal shows.
+
+FIRST TRY
+1. OCAL at the focal plane, no corrector, tube toward an even bright background.
+2. Enter the focal length, the diameter and the Center Code of your OCAL.
+3. Do not move the telescope: the program looks for the three edges.
+   Focuser and secondary in green, primary in red, OCAL reflection in blue.
+4. Three methods run in turn for each edge. Two agree: the edge is kept.
+   Only one: its circle is shown, you confirm it or click the edge.
+   None: you click four points on the edge.
+   Hold the button to move a point finely. Click a point to pick it up again.
+   Right-click removes one.
+5. At "Ready", check the circles, then follow the steps.
+
+Buttons under the image: zoom, "Overlays" (crosshair, circles and screw letters),
+"Two views" (enlarged edge on the right), full screen.
+FR | EN at the top of the panel. "Report a problem", on the "i" page, sends a report
+only when you click.
+Your settings stay in the donnees folder.

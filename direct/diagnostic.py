@@ -1,0 +1,155 @@
+"""Rapport volontaire, local, par liste blanche. Ne recopie aucune ligne libre."""
+import json
+import re
+import sys
+from pathlib import Path
+
+import langue
+
+VERSION = '0.1.0-beta.19'
+EDITION = 'OCAL Autonome EXP4'
+# (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
+NOUVEAUTES = (
+    ('Trois méthodes se suivent pour trouver chaque bord. Sans accord entre elles, tu valides ou tu cliques le bord.',
+     'Three methods in turn find each edge. If they do not agree, you confirm or click the edge.'),
+    ('Pointage à la main : maintiens le clic pour poser le point finement, reprends-le, puis valide.',
+     'Manual pointing: hold the button to place the point finely, pick it up again, then confirm.'),
+    ('Un seul programme pour Windows, Linux et Mac, sans OcalQt.',
+     'One program for Windows, Linux and Mac, without OcalQt.'),
+)
+ICI = Path(__file__).resolve().parent
+NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
+BORD = re.compile(r'Étapes OCAL (po|secondaire|primaire) focus (\d{1,4}) expo (-?\d{1,2}) GD HB R \[\s*' +
+                  r'\s+'.join([NUM]*3) + r'\s*\]')
+VIS = re.compile(r'Vis en direct (secondaire|primaire) ([ABC123]) \[[^]]{1,90}\] tremblement (\d{1,3}\.\d) derive (\d{1,3}\.\d) px')
+ERREURS = {'ValueError','RuntimeError','ImportError','ModuleNotFoundError','OSError','PermissionError','TimeoutError','TypeError','KeyError'}
+
+MATERIEL = re.compile(r'Materiel version (\d+\.\d+\.\d+(?:-beta\.\d+)?) ocal ([234]|auto) reconnu ([234]|non) focale (\d{2,5}) '
+                      r'diametre (\d{2,4}) ecran (\d{3,5})x(\d{3,5}) cameras \[([A-Za-z0-9 .,-]{0,200})\]')
+CAMERA = re.compile(r'(?i)(oca|usb camera|usb2|4k|hd |mg-)[a-z0-9 .-]{0,30}')   # noms generiques ; un nom personnel n'est jamais repris
+IMAGE = re.compile(r'OCAL .{1,40} image \((\d{3,5}), (\d{3,5})\) curseurs ')
+CURSEUR = re.compile(r"'Camera Parameters/(Gain|Exposure|Brightness|Focus)': (?:(None)|\{'min': (-?\d{1,6}), 'max': (-?\d{1,6}))")
+LIEU = re.compile(r'\s*File ".*?([a-z_]{2,30}\.py)", line (\d{1,5}), in ([a-z_]{1,40}|<module>)\s*$')
+DERNIERS = 6
+SYSTEME = re.compile(r'Systeme ((?:windows|linux|mac)(?: [A-Za-z0-9._?-]{1,20}){1,3})')
+CAPTURE = re.compile(r'Capture (\d{3,5}) x (\d{3,5}), (\d{1,3}\.\d\d) s par image')
+PO_VU = re.compile(r'Porte-oculaire : centre capteur (\d{1,4}\.\d\d) (\d{1,4}\.\d\d), rayon (\d{1,4}\.\d), X/Y OcalQt \((-?\d{1,4}), (-?\d{1,4})\)')
+CENTRE = re.compile(r"Center Code lu dans OcalQt \((\d{1,4})(?:\.\d+)?, (\d{1,4})(?:\.\d+)?\) X/Y (-?\d{1,4})(?:\.\d+)? (-?\d{1,4})(?:\.\d+)?")
+LUMIERE = re.compile(r'Lumiere : pose de base (-?\d{1,2}) gain (\d{1,4}) luminosite (\d{1,4}) fond clair (\d{1,3})/255')
+
+
+def bords_vus(texte):
+    """« Tailles vues {...} » -> {bord: [[rayon px, nettete, focus], ...]}, nombres seulement."""
+    texte = re.sub(r'np\.\w+\(([^()]*)\)', r'\1', texte)
+    return {nom: [[int(r), float(q), int(f)] for r, q, f in re.findall(r'\((\d{1,4}), (-?\d{1,6}\.\d{1,2}), (\d{1,4})\)', liste)]
+            for nom, liste in re.findall(r"'(po|secondaire|primaire)': \[([^]]{0,400})\]", texte)}
+
+
+def materiel(version, choix, reconnu, focale, diametre, ecran, cameras):
+    """Ligne du journal relue par resume(). Aucun nom de camera personnel."""
+    noms = [c for c in cameras if CAMERA.fullmatch(c)]
+    return 'Materiel version %s ocal %s reconnu %s focale %.0f diametre %.0f ecran %dx%d cameras [%s]' % (
+        version, choix, reconnu or 'non', focale, diametre, *ecran, ', '.join(noms + ['autre'] * (len(cameras) - len(noms))))
+
+
+def resume(lignes):
+    bilan = {'version': VERSION, 'edition': EDITION, 'python_export': '%d.%d' % sys.version_info[:2], 'seance': None}
+    trace = False
+    for ligne in lignes:
+        if not re.match(r'^\d\d:\d\d:\d\d ', ligne):
+            genre, _, suite = ligne.partition(':')
+            lieu = LIEU.match(ligne)
+            if trace and lieu and (ICI / lieu[1]).exists():     # fichiers du programme seulement
+                bilan['seance']['lieu_erreur'] = '%s ligne %s, %s' % lieu.groups()
+            elif trace and genre in ERREURS:
+                bilan['seance']['erreurs'][-1] = genre
+                if langue.connu(suite):
+                    bilan['seance']['message_erreur'] = suite.strip()
+                trace = False
+            continue
+        trace = False
+        texte = ligne[9:].strip()
+        if texte.startswith(('Depart : affichage ', '=' * 20)):
+            avant = bilan['seance'] if texte.startswith('Depart') else None
+            bilan['seance'] = {'bords': {}, 'vis': {}, 'erreurs': [], 'trois_references': False}
+            bilan['seance'].update({k: avant[k] for k in ('systeme', 'materiel') if avant and k in avant})
+        s = bilan['seance']
+        if s is None:
+            continue
+        b = BORD.fullmatch(texte)
+        v = VIS.fullmatch(texte)
+        m, i = MATERIEL.fullmatch(texte), IMAGE.match(texte)
+        if b:
+            nom, f, e, x, y, r = b.groups()
+            s['bords'][nom] = dict(focus=int(f), exposition=int(e), x_px=round(float(x),2),
+                                    y_px=round(float(y),2), rayon_px=round(float(r),2))
+        elif v:
+            miroir, vis, bruit, derive = v.groups()
+            s['vis'][miroir + ' ' + vis] = dict(bruit_px=float(bruit), derive_px=float(derive))
+        elif m:
+            s['materiel'] = dict(version=m[1], ocal_choisi=m[2], ocal_reconnu=m[3], focale=int(m[4]), diametre=int(m[5]),
+                                 ecran=[int(m[6]), int(m[7])], cameras=m[8])
+        elif i:
+            s['image'] = [int(i[1]), int(i[2])]
+            s['curseurs'] = {n: 'absent' if rien else [int(a), int(b)] for n, rien, a, b in CURSEUR.findall(texte)}
+        elif SYSTEME.fullmatch(texte):
+            s['systeme'] = SYSTEME.fullmatch(texte)[1]
+        elif CAPTURE.fullmatch(texte):
+            c = CAPTURE.fullmatch(texte)
+            s['capture'] = dict(largeur=int(c[1]), hauteur=int(c[2]), secondes_par_image=float(c[3]))
+        elif texte.startswith('Tailles vues '):
+            s['bords_vus'] = bords_vus(texte)
+        elif PO_VU.fullmatch(texte):
+            c = PO_VU.fullmatch(texte)
+            s['porte_oculaire'] = dict(centre=[float(c[1]), float(c[2])], rayon_px=float(c[3]), decalage=[int(c[4]), int(c[5])])
+        elif texte.startswith('Porte-oculaire pas vu au centre attendu'):
+            s['porte_oculaire_cherche_partout'] = True
+        elif CENTRE.fullmatch(texte):
+            s['center_code'], s['xy'] = [int(v) for v in CENTRE.fullmatch(texte).groups()[:2]], [int(v) for v in CENTRE.fullmatch(texte).groups()[2:]]
+        elif LUMIERE.match(texte):
+            s['lumiere'] = dict(zip(('pose', 'gain', 'luminosite', 'fond_clair'), map(int, LUMIERE.match(texte).groups())))
+        elif texte.startswith('Panneau '):
+            if langue.connu(texte[8:]):
+                s['derniers_messages'] = (s.get('derniers_messages', []) + [ligne[9:].strip()[8:]])[-DERNIERS:]
+        elif texte.startswith('Reference impossible, '):
+            s['erreurs'].append('reference_indisponible')
+        elif texte.startswith('Refus '):
+            cible = texte.split()[1:2]
+            if cible and cible[0] in ('po', 'secondaire', 'primaire'):
+                s['erreurs'].append('refus_' + cible[0])
+        elif texte.startswith('Etape 4 reflet stable '):
+            s['reflet_stable'] = True
+        elif texte.startswith(('Arret demande', 'Accueil stop', 'Evenement stop')):
+            s['arret_demande'] = True
+        elif texte.startswith('Tailles apprises '):
+            s['tailles_apprises'] = True
+        elif texte.startswith('Premiere fois avec ce telescope '):
+            s['tailles_apprises'] = False
+        elif texte.startswith('Trois références du cycle '):
+            s['trois_references'] = True
+        elif texte.startswith('Traceback (most recent call last)'):
+            s['erreurs'].append('exception')
+            trace = True
+        elif texte.split(':',1)[0] in ERREURS:
+            s['erreurs'].append(texte.split(':',1)[0])
+    return bilan
+
+
+def exporter(dossier=ICI):
+    journal = dossier / 'donnees' / 'guidage.log'
+    with journal.open(encoding='utf8', errors='replace') as f:
+        rapport = resume(f)
+    if rapport['seance'] is None:
+        raise ValueError('Aucune séance identifiable dans le journal.')
+    sortie = dossier / 'Diagnostic-OCAL.json'
+    sortie.write_text(json.dumps(rapport, indent=2, ensure_ascii=False), encoding='utf8')
+    return sortie
+
+
+if __name__ == '__main__':
+    if '--en' in sys.argv:
+        langue.choisir('en', garder=False)
+    try:
+        print(exporter().name, langue.tr('créé dans le dossier du programme. Rien n’a été envoyé.'))
+    except (OSError, ValueError):
+        sys.exit(langue.tr('Export impossible. Vérifie le dossier et lance une séance avant de réessayer.'))

@@ -1,0 +1,43 @@
+﻿Collimation OCAL, version directe EXP4 : Windows, Linux et Mac
+===============================================================
+Version à l’essai. Elle lit l’OCAL sans passer par OcalQt.
+Elle n’a pas encore tourné avec un vrai OCAL : vérifie toujours que les cercles
+suivent les bords avant de toucher une vis.
+La version habituelle, avec OcalQt, reste disponible. Garde-la.
+Ferme OcalQt et tout logiciel qui utilise la caméra. Jamais vers le Soleil.
+
+WINDOWS 10 ou 11
+Il faut Python 3.11 ou plus récent, 64 bits (python.org).
+Décompresse tout le ZIP, puis double-clique Lancer-Autonome.cmd.
+Installer-Autonome.cmd crée un raccourci sur le bureau.
+
+LINUX (Ubuntu, Debian)
+Décompresse tout le ZIP, ouvre un terminal dans le dossier et tape :
+    bash installer-linux.sh
+    bash lancer-collimation.sh
+
+MAC
+Il faut Python 3.11 ou plus récent (python.org, installeur macOS).
+Décompresse tout le ZIP. Ouvre le Terminal, tape bash suivi d’un espace, fais glisser
+le fichier « Collimation OCAL Mac.command » dans la fenêtre, puis appuie sur Entrée.
+Au premier lancement, réponds o pour installer les éléments qui manquent, puis
+autorise le Terminal à utiliser la caméra quand le Mac le demande.
+Si la mise au point ne bouge pas, envoie ce que montre le Terminal.
+
+PREMIER ESSAI
+1. OCAL au foyer, sans correcteur, tube vers un fond clair uniforme.
+2. Écris la focale, le diamètre et le Center Code de ton OCAL.
+3. Ne bouge pas le télescope : le programme cherche les trois bords.
+   Porte-oculaire et secondaire en vert, primaire en rouge, reflet de l’OCAL en bleu.
+4. Pour chaque bord, trois méthodes se suivent. Deux d’accord : le bord est retenu.
+   Une seule : son cercle t’est montré, tu valides ou tu cliques le bord.
+   Aucune : tu cliques quatre points sur le bord.
+   Maintiens le clic pour déplacer un point finement. Clique dessus pour le reprendre.
+   Clic droit pour en enlever un.
+5. À « Prêt », vérifie les cercles, puis suis les étapes.
+
+Boutons sous l’image : zoom, « Repères » (réticule, cercles et lettres des vis),
+« Deux vues » (le bord agrandi à droite), plein écran.
+FR | EN en haut du panneau. « Signaler un problème », dans la page « i », n’envoie
+un rapport que si tu cliques.
+Tes réglages restent dans le dossier donnees.

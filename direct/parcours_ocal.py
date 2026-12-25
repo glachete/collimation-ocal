@@ -1,0 +1,146 @@
+"""Indicateurs OCAL 4.0, §3.21 à 3.24. Données en px, droite et haut positifs."""
+from collections import deque
+import numpy as np
+
+
+class Stabilite:
+    """Une perte ou un mouvement invalide immédiatement la série."""
+    def __init__(self, nombre, duree, dispersion=1.):
+        self.nombre, self.duree, self.dispersion = nombre, duree, dispersion
+        self.vues = deque()
+        self.debut = None
+
+    def ajouter(self, instant, valeurs):
+        if valeurs is None or not np.isfinite(valeurs).all():
+            self.vues.clear()
+            self.debut = None
+            return False
+        if self.vues and instant - self.vues[-1][0] > 1.5:
+            self.vues.clear()
+            self.debut = None
+        # Garder toute la durée, même si les images arrivent très vite.
+        while len(self.vues) >= max(2, self.nombre) and self.vues[1][0] <= instant - self.duree:
+            self.vues.popleft()
+        self.vues.append((instant, valeurs))
+        if np.max(np.ptp([v for _, v in self.vues], axis=0)) > self.dispersion:
+            self.vues.clear()
+            self.vues.append((instant, valeurs))
+            self.debut = None
+        if self.debut is None:
+            self.debut = instant
+        return len(self.vues) >= self.nombre and instant - self.debut >= self.duree
+
+
+def tremblement(points):
+    """Saut typique d'une image a l'autre (px), sans compter un deplacement regulier : la vis qui tourne n'y change rien.
+    0 tant qu'il n'y a pas assez d'images. Guirlandes du 16/12 : 4 a 8 px ; reglage possible sous 2,5."""
+    p = np.asarray(points, float)
+    if len(p) < 8:
+        return 0.
+    return float(np.median(np.hypot(*(p[2:]-2*p[1:-1]+p[:-2]).T)))
+
+
+BRUIT_REFLET = 2.5
+
+
+def px(v):
+    """1.25 -> « 1,2 », 5.0 -> « 5 »."""
+    return ('%.1f' % abs(v)).replace('.0', '').replace('.', ',')
+
+
+def par_vis(disque, bord):
+    """Ecart (px) que chaque vis du secondaire corrige : jamais par axe (utilisateur, 19/12)."""
+    return {'A': abs(disque[1]), 'support': abs(disque[0]), 'B': abs(bord[0]), 'C': abs(bord[0])}
+
+
+def cote_hauteur(hb):
+    """Haut de l'image = ouverture du tube (manuel OCAL fig. 10, effet de la vis A, optique). Hauteur dite, jamais reglee."""
+    return 'vers l’ouverture du tube' if hb > 0 else 'vers le primaire'
+
+
+def bilan_hauteur(hb, limite, fin=1.):
+    """Phrase de fin : de combien et de quel cote le secondaire reste decale (utilisateur, 19/12). Vide sous la precision."""
+    if hb is None or not np.isfinite(hb) or abs(hb) <= fin:
+        return ''
+    return ' Hauteur du secondaire : %s px %s, %s.' % (px(hb), cote_hauteur(hb),
+                                                      'dans la tolérance' if abs(hb) <= limite else 'hors tolérance (max %s px)' % px(limite))
+
+
+def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=None):
+    """Ecarts et tolerances donnes par vis. vis : {'1': px, ...} du primaire si ses directions sont connues."""
+    s1, s2, s3 = stable if isinstance(stable, tuple) else (stable,)*3
+
+    def ligne(titre, valeurs, limite, pret=True, texte='%s px'):
+        if valeurs is None or not np.isfinite(valeurs).all():
+            return (titre, '—', None)
+        texte = texte % tuple(map(px, valeurs)) + '  max %s px' % px(limite)
+        ok = max(map(abs, valeurs)) <= limite
+        return titre, texte, (True if pret else None) if ok else False
+
+    position = ligne('1  Secondaire · vert', None if bord is None else bord[:1], marges['position'], s1,
+                     'B et C · %s px')
+    centre = ligne('2  Disque · rouge', None if disque is None else (disque[1], disque[0]), marges['disque'],
+                   s2 and position[2] is True, 'A %s · support %s px')
+    hauteur = ligne('3  Hauteur · vert', None if bord is None else bord[1:2], marges['position'],
+                    s3 and centre[2] is True)
+    if hauteur[2] is False:             # alerte seule, jamais bloquante, pas de consigne sur la vis centrale
+        hauteur = (hauteur[0], hauteur[1].partition('  ')[0] + '  ' + cote_hauteur(bord[1]), None)
+    rayon = None if reflet is None else (float(np.hypot(*reflet)),)
+    primaire = ligne('4  Primaire · bleu', rayon, marges['primaire'], confirme and centre[2] is True)
+    if vis and rayon and primaire[1] != '—':         # la vis la plus loin du but
+        n = max(vis, key=vis.get)
+        primaire = (primaire[0], 'Vis %s · %s px  max %s px' % (n, px(vis[n]), px(marges['primaire'])), primaire[2])
+    return [position, centre, hauteur, primaire]
+
+
+def bords_ok(disque, bord, marges, bruit=0.):
+    """Etapes 1 et 2. La hauteur n'en fait pas partie : simple alerte (utilisateur ne touche pas a la vis centrale)."""
+    if disque is None or bord is None or not np.isfinite([*disque[:2], *bord[:2]]).all():
+        return False
+    return abs(bord[0]) <= marges['position'] + bruit and max(map(abs, disque[:2])) <= marges['disque'] + bruit
+
+
+def marges_fines(disque, bord, fin):
+    """Marges qui ne laissent ressortir que la vis la plus loin du but : pour affiner, on commence par elle."""
+    if disque is None or bord is None:
+        return fin
+    pire = max(par_vis(disque, bord).values()) - 1e-6
+    return {**fin, 'position': max(fin['position'], pire), 'disque': max(fin['disque'], pire)}
+
+
+def gestes(disque, bord, marges, sens=None):
+    """Vis a tourner maintenant : {vis: (px, +1 horaire / -1 antihoraire)} ; 'support' = rotation. Vide si tout est bon.
+    Ordre du manuel : B et C pour le bord du secondaire, puis A, puis la rotation ; B et C jamais pour le disque.
+    sens : {vis: -1} si le test a montre une vis qui agit a l'envers de la convention, 0 si son sens est incertain."""
+    s = {'A': 1, 'B': 1, 'C': 1, **(sens or {})}
+    if abs(bord[0]) > marges['position']:
+        v = 1 if bord[0] > 0 else -1
+        return {'B': (abs(bord[0]), v * s['B']), 'C': (abs(bord[0]), -v * s['C'])}
+    if abs(disque[1]) > marges['disque']:
+        return {'A': (abs(disque[1]), (1 if disque[1] < 0 else -1) * s['A'])}
+    if abs(disque[0]) > marges['disque']:
+        return {'support': (abs(disque[0]), 1 if disque[0] < 0 else -1)}
+    return {}
+
+
+def conseil(disque, bord, marges, sens=None):
+    """Le prochain geste : quelle vis, quel sens. None si les etapes 1 et 2 sont bonnes."""
+    if disque is not None and bord is None:
+        return 'Bord noir incertain à l’écran. Clique sur Contrôler pour une mesure au capteur.'
+    if disque is None:
+        return 'Bord masqué : dégage le champ, ou clique sur Contrôler.'
+    g = gestes(disque, bord, marges, sens)
+    if not g:
+        return None
+    if any(v == 0 for _, v in g.values()):
+        return 'Sens %s incertain. Ne tourne rien : refais le test des vis A B C.' % ('de A' if 'A' in g else 'de B et C')
+    mot = {1: 'horaire', -1: 'antihoraire'}
+    if 'support' in g:
+        return ('Tourne le support du secondaire, sens %s vu de l’ouverture du tube. '
+                'S’il est bloqué, desserre à peine A B C, puis resserre.' % mot[g['support'][1]])
+    if 'A' in g:
+        return 'Vis A, sens %s.' % mot[g['A'][1]]
+    # desserrer avant de serrer
+    texte = ', '.join('%s %s (%s)' % ('serre' if v > 0 else 'desserre', n, mot[v])
+                      for n, (_, v) in sorted(g.items(), key=lambda i: i[1][1]))
+    return texte[0].upper() + texte[1:] + '.'

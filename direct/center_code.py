@@ -1,0 +1,75 @@
+"""Center Code de l'OCAL : propre a chaque exemplaire. OcalQt fait foi, le programme ne l'ecrit jamais.
+
+Il est lu a chaque ouverture et confirme une seule fois (utilisateur, 18/12). Il peut aussi etre saisi dans la page materiel
+quand on change d'OCAL : la saisie ne remplace pas OcalQt, elle sert de controle. Aucun conflit possible : on mesure
+toujours avec le code lu dans OcalQt, et seulement s'il est confirme ou identique a la saisie.
+Fichier : {nom de la camera: {'confirme': [x, y], 'saisi': [x, y]}}."""
+import re
+
+import donnees
+
+FICHIER = donnees.fichier('center_code.json')
+
+
+def _tout():
+    d = donnees.lire(FICHIER, {})
+    return d if isinstance(d, dict) else {}
+
+
+def _paire(v):
+    try:
+        x, y = (float(a) for a in v)
+        return (x, y) if 0 < x < 10000 and 0 < y < 10000 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def lire(texte):
+    """Les deux nombres ecrits par l'utilisateur, avec ou sans decimales : « 2012 / 1521 », « 2012,0 1521,0 », « 2012,1521 »."""
+    m = re.fullmatch(r"\s*(?:0\s+0\s+)?(\d{3,4}(?:[.,]\d{1,8})?)(?:\s*[/;,]\s*|\s+)(\d{3,4}(?:[.,]\d{1,8})?)\s*", texte)
+    if not m:
+        raise ValueError("Center Code incomplet")
+    return verifier(*(v.replace(",",".") for v in m.groups()))
+
+def plausible(code, taille=(4000, 3000)):
+    """Pres du milieu de l'image. Sert a prevenir, jamais a bloquer (utilisateur, 20/12)."""
+    return all(abs(v - t / 2) <= t / 10 for v, t in zip(code, taille))
+
+
+def verifier(x, y):
+    p = _paire((x, y))
+    if p is None:
+        raise ValueError('Center Code illisible dans Matériel.')
+    return p
+
+
+def confirme(camera):
+    return _paire(_tout().get(camera, {}).get('confirme'))
+
+
+def attendu(camera):
+    """Code affiche dans la page materiel : la saisie en attente, sinon le code confirme."""
+    return _paire(_tout().get(camera, {}).get('saisi')) or confirme(camera)
+
+
+def saisir(camera, x, y):
+    p, d = verifier(x, y), _tout()
+    c = d.setdefault(camera, {})
+    c.pop('saisi', None)
+    if p != _paire(c.get('confirme')):
+        c['saisi'] = list(p)
+    donnees.ecrire(FICHIER, d)
+
+
+def confirmer(camera, code):
+    d = _tout()
+    d[camera] = {'confirme': list(_paire(code))}
+    donnees.ecrire(FICHIER, d)
+
+
+def etat(camera, lu):
+    """'connu' : rien a demander ; 'saisi' : nouveau code, egal a la saisie ; 'premier' ou 'change' : a confirmer."""
+    lu, a, c = _paire(lu), attendu(camera), confirme(camera)
+    if lu == a:
+        return 'connu' if lu == c else 'saisi'
+    return 'premier' if a is None else 'change'

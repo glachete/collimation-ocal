@@ -1,0 +1,8 @@
+numpy>=1.26,<3
+opencv-python>=4.9,<6
+pillow>=10
+pywin32; sys_platform=="win32"
+comtypes; sys_platform=="win32"
+certifi; sys_platform=="darwin"
+pyobjc-framework-AVFoundation; sys_platform=="darwin"
+pyobjc-framework-CoreMedia; sys_platform=="darwin"
