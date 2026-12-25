@@ -47,4 +47,4 @@ Dans le programme, clique sur **i**, puis **Signaler un problème** : le rapport
 
 Projet indépendant, sans lien avec le fabricant de l'OCAL.
 
-Publié sous [licence MIT](LICENSE).
+Gratuit pour tout usage non commercial, sous [licence PolyForm Noncommercial 1.0.0](LICENSE). La vente et tout usage commercial demandent l'accord de l'auteur : ouvre une [« issue »](../../issues). Les versions publiées jusqu'au 25 décembre 2026 (commit f8f2173) restent sous licence MIT.

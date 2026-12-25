@@ -47,4 +47,4 @@ In the program, click **i**, then **Report a problem**: the report is sent direc
 
 This is an independent project, not affiliated with the maker of the OCAL.
 
-Released under the [MIT license](LICENSE).
+Free for noncommercial use, under the [PolyForm Noncommercial 1.0.0 license](LICENSE). Selling it or using it commercially requires the author's permission: open an [issue](../../issues). Versions published up to December 25, 2026 (commit f8f2173) remain under the MIT license.
