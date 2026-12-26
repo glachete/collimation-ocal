@@ -82,9 +82,9 @@ def fond(im, centre, miroir, d=None):
     return cv2.resize(z, (TAILLE, TAILLE), interpolation=cv2.INTER_CUBIC)
 
 
-def dessiner(im, centre, miroir, noms, axes, actif=None, avant=None, tache=None, d=None, pas=None, message=''):
+def dessiner(im, centre, miroir, noms, axes, actif=None, avant=None, tache=None, d=None, pas=None, message='', roles=None):
     """Image BGR. axes : {vis: deplacement mesure ou direction} ; actif : vis a tourner ; avant : position de depart ;
-    tache : (x, y, rayon) suivi en direct, dans l'image."""
+    tache : (x, y, rayon) suivi en direct, dans l'image ; roles : {vis: +1 serrer / -1 desserrer}, vis tournees ensemble."""
     e = TAILLE / (2 * champ(miroir))
     pil = Image.fromarray(cv2.cvtColor(fond(im, centre, miroir, d), cv2.COLOR_BGR2RGB)).convert('RGBA')
     couche = Image.new('RGBA', pil.size)
@@ -119,7 +119,7 @@ def dessiner(im, centre, miroir, noms, axes, actif=None, avant=None, tache=None,
     for k, nom in enumerate(noms):
         couleur = COULEURS[k]
         if retour:
-            if nom == actif:
+            if nom == actif and not roles:
                 pastille(70, 70, nom, couleur, True, 46)
         elif nom in axes:
             u = np.asarray(axes[nom], float)
@@ -136,7 +136,13 @@ def dessiner(im, centre, miroir, noms, axes, actif=None, avant=None, tache=None,
                     axe(dep / np.hypot(*dep), couleur)
                     g.text((m, TAILLE - 96), tr('Vis %s : %.0f px' % (nom, np.hypot(*dep))), font=police(15, True), fill=couleur,
                            anchor='mm', stroke_width=4, stroke_fill=HAUT)
-            pastille(m + .42 * m * np.cos(t), m - .42 * m * np.sin(t), nom, couleur, True, 46)
+            if not roles:
+                pastille(m + .42 * m * np.cos(t), m - .42 * m * np.sin(t), nom, couleur, True, 46)
+    for i, (nom, r) in enumerate((roles or {}).items()):         # a lire de haut en bas : desserrer d'abord
+        couleur = COULEURS[noms.index(nom)]
+        pastille(62, 130 + 88 * i, nom, couleur, True, 36)
+        g.text((112, 130 + 88 * i), tr('serre' if r > 0 else 'desserre'), font=police(16, True), fill=couleur, anchor='lm',
+               stroke_width=4, stroke_fill=HAUT)
     if retour:
         x, y = ecran(avant)
         r = tache[2] * e if tache is not None else 60

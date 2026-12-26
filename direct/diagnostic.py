@@ -6,12 +6,12 @@ from pathlib import Path
 
 import langue
 
-VERSION = '0.1.0-beta.21'
+VERSION = '0.1.0-beta.22'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Trois méthodes se suivent pour trouver chaque bord. Sans accord entre elles, tu valides ou tu cliques le bord.',
-     'Three methods in turn find each edge. If they do not agree, you confirm or click the edge.'),
+    ('Test A B C plus doux : on desserre d’un côté ce qu’on serre de l’autre, le secondaire reste tenu.',
+     'Gentler Test A B C: you loosen on one side what you tighten on the other, so the secondary stays held.'),
     ('Un bord que tu valides ou que tu pointes est gardé : le programme ne le refuse plus.',
      'An edge you confirm or point is kept: the program no longer rejects it.'),
     ('Bord difficile à voir : une note te propose une feuille blanche. Le secondaire est aussi mieux reconnu.',
