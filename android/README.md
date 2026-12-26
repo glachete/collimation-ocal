@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.12 · bêta
+# Collimation OCAL · Android 0.9.13 · bêta
 
 [English below](#english)
 
@@ -6,7 +6,7 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.12 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.13 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
@@ -24,14 +24,14 @@ Nouveau, comme sur PC :
 3. Pour le premier essai, laisse les vis immobiles. Oriente la branche du porte-oculaire en haut de l’image, primaire découvert, face à un fond clair uniforme.
 4. Suis les étapes PO, 1, 2, 3 et 4. À chaque étape, vérifie à l’œil : bord du porte-oculaire, secondaire (vert), primaire (rouge), hauteur du secondaire, puis reflet de l’OCAL (bleu) et réticule sur l’araignée.
 5. Si le bord n’est pas trouvé, touche le haut, le bas, la gauche et la droite du bord, en évitant les attaches, puis **C’est bon**. La recherche reprend seule.
-6. **Test A B C** et **Test 1 2 3** apprennent le sens des vis une fois pour ce télescope. Tu peux utiliser **Contrôler les bords sans réglage** pour vérifier un tube déjà collimaté, sans aucun geste.
+6. **Test A B C** et **Test 1 2 3** apprennent le sens des vis une fois pour ce télescope. Au secondaire, deux petits gestes suffisent : desserre un peu B et serre C d’autant, puis desserre un peu B et C et serre A d’autant. Le miroir reste tenu, sans contrainte. Tu peux utiliser **Contrôler les bords sans réglage** pour vérifier un tube déjà collimaté, sans aucun geste.
 7. Pour signaler un problème, touche **Signaler un problème** et attends la confirmation. Le diagnostic n’est envoyé qu’à ce moment-là, et tu choisis d’y joindre ou non les images de l’OCAL. Touche **Stop** avant de débrancher.
 
 ## English
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.12 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.13 still needs testing on a phone.
 
 New, same as on PC:
 
@@ -49,5 +49,5 @@ New, same as on PC:
 3. For the first try, leave the screws alone. Orient the focuser vane at the top of the image, primary uncovered, facing an even bright background.
 4. Follow steps PO, 1, 2, 3 and 4. At each step check by eye: focuser rim, secondary (green), primary (red), secondary height, then the OCAL reflection (blue) and the crosshair on the spider.
 5. If the edge is not found, touch the top, bottom, left and right of the edge, avoiding clips, then **Looks right**. Detection resumes on its own.
-6. **Test A B C** and **Test 1 2 3** learn the screw directions once for this telescope. **Check edges only** measures an already collimated tube without any movement.
+6. **Test A B C** and **Test 1 2 3** learn the screw directions once for this telescope. For the secondary, two small movements are enough: loosen B slightly and tighten C by the same amount, then loosen B and C slightly and tighten A by the same amount. The mirror stays held, without strain. **Check edges only** measures an already collimated tube without any movement.
 7. To report a problem, tap **Report a problem** and wait for confirmation. The diagnostic is sent only at that moment, and you choose whether to attach the OCAL pictures. Tap **Stop** before unplugging.
