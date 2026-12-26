@@ -10,6 +10,7 @@ from flux_ocal import BordAbsent, ContourIllisible
 from focus_ocal import bord_po, pic_encadre
 from cercle_bleu import bord, affiner_pic
 from secondaire import contour, contour_tissu, dernier_pic
+import bord_connu as BC
 import bord_partiel as BP
 import donnees
 import tailles
@@ -58,6 +59,8 @@ class Contexte:
     pointe: tuple = ()  # départ de recherche relatif au PO, en pixels de l’image
     vert_reference: float = 0.  # rayon virtuel à contrôler à la reprise
     plafond: float = 0.  # rayon du contour englobant confirmé, en pixels capteur
+    connu: bool = False  # cercle confirmé par deux méthodes ou montré : lu tout près, bord_connu.py (26/12)
+    signe: int = 0  # sens du contraste de ce bord, retenu à sa mise au point
     ovale: float | None = None  # déformation du secondaire de ce télescope, mesurée puis gardée pour la séance
 
 
@@ -182,6 +185,8 @@ def _mesurer(im, ctx):
     if ctx.direct and ctx.pointe:
         # Un déplacement de la fenêtre n'est jamais un déplacement de la référence.
         u,v = ctx.pointe
+        if ctx.connu:
+            return _mesurer_connu(im, ctx)
         local = replace(ctx, x=x+u, y=y+v, pointe=(), rigide=ctx.cible=='primaire' or ctx.rigide)
         mesure, score = _mesurer(im, local)
         dx,dy,r = mesure[ctx.cible]
@@ -274,6 +279,41 @@ def _mesurer(im, ctx):
         mesure['qualite'] = n/37
         mesure['incertitude_px'] = float(max(erreur[:2]))*ctx.facteur
     return mesure, float(score)
+
+
+def _mesurer_connu(im, ctx):
+    """Bord déjà confirmé ou montré : suivi autour de ce cercle, sans les exigences de l'ancien détecteur."""
+    s, q, secondaire = ctx.echelle, ctx.facteur, ctx.cible == 'secondaire'
+    centre = ctx.x+ctx.pointe[0], ctx.y+ctx.pointe[1]
+    valide = ctx.rayon_mesure is not None
+    rayon = (ctx.rayon_mesure or tailles.REFERENCE[ctx.cible])*q
+    (x,y,r), appui, nettete, signe, ovale = BC.lire(im, centre, rayon*s, secondaire, ctx.signe,
+        BC.LOIN if valide else BC.PRES, BC.RAYON*(.6 if valide else 1))
+    r /= s
+    if ctx.plafond and r >= ctx.plafond:
+        raise ValueError('Contour hors de la référence')
+    dx, dy, a = (x-ctx.x)/s, (y-ctx.y)/s, math.radians(ctx.angle_deg)
+    mesure = dict(secondaire=None, primaire=None, qualite=appui, signe=signe)
+    mesure[ctx.cible] = dx*math.cos(a)+dy*math.sin(a), -dx*math.sin(a)+dy*math.cos(a), r
+    if secondaire:
+        niveau = niveau_bord(im, (x,y), s, 'secondaire', r)
+        mesure.update(niveau_bord=niveau, ovale=ovale/q/s, incertitude_px=0.)
+        if ctx.niveau_bord is not None and not _comparable(niveau, ctx.niveau_bord):
+            mesure['lumiere_changee'] = True
+    return mesure, nettete
+
+
+def cercle_connu(guide, cible, centre):
+    """(u, v, rayon, réglages (focus en premier), montré) du bord confirmé par deux méthodes ou montré, relatif au centre ; sinon None."""
+    aide = getattr(guide, '_amorces_points', {}).get(cible)
+    if aide and aide[0] == centre and cible in getattr(guide, '_rayons_pointes', {}):
+        return (*aide[1], *(aide[2:] or ((None,),)), True)
+    vus = getattr(guide.flux, 'bords_connus', None)
+    b = vus.get(cible) if isinstance(vus, dict) else None
+    if not b:
+        return None
+    ox, oy = guide.flux.centre
+    return float(b[0]-ox), float(b[1]-oy), float(b[2]), (int(b[3]),), False
 
 
 def amorce_journal(G, cible, defaut):
@@ -588,9 +628,9 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
         rejets = {}
         ctx = Contexte(x,y,rv/avant[R],angle_deg,cible,rs,vue.shape,sans_frontale=tissu,direct=bool(flux),facteur=q)
         if flux and not po:
-            aide = getattr(guide,'_amorces_points',{}).get(cible)
-            if aide and aide[0] == (x,y) and cible in getattr(guide,'_rayons_pointes',{}):
-                ctx = replace(ctx,pointe=aide[1][:2],rigide=cible=='primaire')
+            aide = cercle_connu(guide, cible, (x,y))
+            if aide and aide[4]:
+                ctx = replace(ctx,pointe=aide[:2],rigide=cible=='primaire')
             if cible=='primaire' and 'secondaire_tissu' in contextes:
                 ctx = replace(ctx,plafond=avant[R]+.5)
             elif cible=='secondaire' and hasattr(guide,'_centre_po'):
@@ -600,6 +640,7 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             time.sleep(.4)
         if not flux and green_visible(lire(), x, y, rv):
             raise ValueError('Le cercle vert masque le contour')
+        aide = aide if flux and not po else None
         connu = False
         rapide = _focus_po() if po and flux and precedent is None else None
         if precedent is None:
@@ -618,6 +659,8 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             _, pic_initial, expo_initiale = precedent
             G.log('Reprise du focus de séance',cible,pic_initial,expo_initiale)
         haute = 900 if cible=='secondaire' else 700
+        if aide and precedent is None and aide[3][0] is not None:
+            seed = int(np.clip(aide[3][0],100,haute))
         scores = {}
         meilleur_score = -1.
         if flux and not po:
@@ -658,8 +701,30 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             essais = (sombre,sombre-1,sombre+1,sombre-2)
         elif po:
             essais = (sombre,sombre+1,sombre-1,sombre-2)
+        def pic_connu():
+            """Autour de la mise au point où ce bord a été vu ; ailleurs, le reflet flou d'un autre bord lui ressemble."""
+            nonlocal ctx
+            ctx = replace(ctx, signe=0)
+            for f in (seed,seed-20,seed+20,seed-40,seed+40):
+                if not 100 <= f <= haute:
+                    continue
+                changer(F,f)
+                m = mesure_etapes(lire(),ctx)
+                if m:
+                    ctx = replace(ctx, signe=m['signe'])
+                    break
+            else:
+                return None
+            scores.clear()
+            for f in range(seed-80,seed+81,20):
+                sonde(f)
+            G.log('Bord connu',cible,'signe',ctx.signe,'focus',{f:round(v,3) for f,v in scores.items()})
+            return max(scores,key=scores.get) if scores and max(scores.values()) else None
+
         def chercher_pic():
             nonlocal ctx
+            if ctx.connu:
+                return pic_connu()
             scores.clear()
             partiels.clear()  # une seule pose, un seul balayage
             if po or tissu or eclairage == 'tissu':
@@ -741,6 +806,17 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
         if rapide:
             premier = next(tours,None)
             tours = itertools.chain([premier]*2,tours) if premier else ()
+        if aide and precedent is None:
+            ancien_ctx, apres = ctx, tours
+
+            def dabord_connu():
+                nonlocal ctx
+                ctx = replace(ancien_ctx, pointe=aide[:2], connu=True)
+                yield from ((p,None) for p in itertools.islice(plus_claires(au_besoin()) if cible=='primaire' else au_besoin(),4))
+                ctx = ancien_ctx
+                if not aide[4]:         # montré à la main : jamais redemandé, voir plus bas
+                    yield from apres
+            tours = dabord_connu()
         for index, ((expo,g_essai,l_essai),autour) in enumerate(tours):
             for k,v in ((E,expo),(gain,g_essai),(lum,l_essai)):
                 if v is not None:
@@ -850,6 +926,27 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             ok=True
             return ctx
         G.log('Refus',cible,'rayon recherché',plage,'motifs',rejets)
+        if aide and aide[4] and precedent is None:
+            # L'utilisateur a validé ce cercle : il fait foi (utilisateur, 26/12). Le suivi en direct le relira dès qu'il pourra.
+            for k,v in zip((F,E,gain,lum),aide[3]):
+                if v is not None:
+                    changer(k,v)
+            a = math.radians(angle_deg)
+            u,v,r = aide[:3]
+            ctx = replace(ancien_ctx,pointe=(u,v),connu=True,focus=int(get(F)),exposition=int(get(E)),gain=get(gain),
+                          luminosite=get(lum),rayon_mesure=r/q)
+            if cible == 'secondaire':
+                ctx = replace(ctx,rayon_secondaire=r/q)
+            changer(R if cible=='secondaire' else R2,round(r))
+            if cible == 'primaire':
+                ctx = replace(ctx,vert_reference=get(R))
+            G.log('Cercle montré gardé tel quel',cible,'focus',get(F),'GD HB R',
+                  round(u*math.cos(a)+v*math.sin(a),1),round(-u*math.sin(a)+v*math.cos(a),1),round(r,1))
+            guide._pics_ocal={**memoire,cle:(ref,ctx.focus,ctx.exposition)}
+            guide._contextes_ocal={**contextes,cle:ctx}
+            guide._bases_ocal={**getattr(guide,'_bases_ocal',{}),cle:base}
+            guide.ctx,guide.derniere_image,ok = ctx,None,True
+            return ctx
         if precedent is not None:
             raise ContourIllisible(f'Contour du {cible} instable au focus de séance {pic_initial}. '
                              'Vérifie la lumière et le porte-oculaire avant de reprendre.')

@@ -216,7 +216,7 @@ def choisir(g, G, cible, po, initial):
             valide = c.pointe and 100 < c.rayon < min(po, limite)
             if boutons != (len(c.points), valide):
                 boutons = len(c.points), valide
-                g.actions(**({'ok': 'C’est bon'} if valide else {}), mesure='Réessayer', non='Annuler')
+                g.actions(**({'ok': 'C’est bon'} if valide else {'note': cible} if secondaire else {}), mesure='Réessayer', non='Annuler')
                 if valide:
                     g.ui.msg(PROPOSE if c.propose else 'Le cercle suit-il le bord ? Tu peux reprendre un point, puis valide.')
                 elif len(c.points)<4:
@@ -239,7 +239,7 @@ def choisir(g, G, cible, po, initial):
                 raise ValueError('Centre du porte-oculaire non validé.')
             if ev == 'ok' and valide and not c.glisse:      # jamais avant son accord (utilisateur, 25/12)
                 g.ui.msg('Points reçus. Je vérifie le bord sur plusieurs images.')
-                g._amorces_points[cible] = (centre, c.fit)
+                g._amorces_points[cible] = (centre, c.fit, reglages)
                 capture_ocal.retenir(g, G, cible, brute, 'validation', c.rayon, reglages)
                 return c.rayon
     finally:
@@ -360,7 +360,7 @@ def porte_oculaire(g, G):
                     g.actions(ok='C’est bon', mesure='Autre netteté', non='Annuler')
                 else:
                     g.ui.msg(aide)
-                    g.actions(mesure='Autre netteté', non='Annuler')
+                    g.actions(mesure='Autre netteté', non='Annuler', note='po')
             try:
                 ev = g.events.get_nowait()
             except queue.Empty:
