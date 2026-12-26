@@ -17,6 +17,7 @@ P = 2
 ANGLES = 240
 T = np.arange(ANGLES) * 2 * np.pi / ANGLES
 FILETAGE = 1100., 640.                   # px, focus : bague de l'OCAL lui-même, la même sur tous les télescopes reçus (OCAL 2 et 4)
+EMPRUNT = 1.75                          # un voisin de même sens autant de fois plus franc prête sa netteté
 SEPARATION = 1.47                       # vu de l'OCAL, le secondaire dépasse peu le primaire, le porte-oculaire beaucoup
 VU = {'2': .9, '4': 1.05}                # taille vue du primaire / taille calculée avec F et D, par modèle (envois reçus ; OCAL 3 : jamais mesuré)
 ECART_DIMENSIONS = .1                    # au-delà, les dimensions saisies sont à vérifier : prévenir, jamais bloquer
@@ -387,7 +388,16 @@ def avant_lui(G, p, po):
                and b['raideur'] > (.15 if b['r'] < .85 * po['r'] else 1.) * po['raideur'] for b in G)
 
 
-def choisir(pile, candidats, prevu=None):
+def emprunte(g, G):
+    """Netteté prêtée par un voisin : là où ce cercle paraît net, la même méthode voit juste à côté un bord bien plus franc.
+    Vu le 26/12 sur un 254/1200 : reflet flou dans le secondaire (rayon 458) pris pour son bord (492)."""
+    force = lambda b: max((v['force'] for v in b['vus'] if abs(v['focus'] - g['net']) <= 45), default=0.)
+    ici = force(g) or max(v['force'] for v in g['vus'])      # jamais vu à cette mise au point : ce qu'il vaut au mieux ailleurs
+    return any(b is not g and b['signe'] * g['signe'] > 0 and abs(b['r'] - g['r']) < 14 * P + .022 * g['r']
+               and np.hypot(b['x'] - g['x'], b['y'] - g['y']) < 20 * P and force(b) > EMPRUNT * ici for b in G)
+
+
+def choisir(pile, candidats, prevu=None, seule=False):
     """Les trois bords les plus crédibles ensemble. prevu : rayon du primaire donné par F et D, simple indice.
     Rend {'po', 'secondaire', 'primaire'} -> dict ou None, plus la liste des groupes notés."""
     G = [g for g in groupes(candidats) if len(g['methodes']) >= 2 or g['n'] >= 3]
@@ -405,6 +415,9 @@ def choisir(pile, candidats, prevu=None):
     for g in G:                                     # halo : le même bord plus petit et plus franc, vu flou d'ici
         g['halo'] = any(b['signe'] * g['signe'] > 0 and g['r'] / 1.45 < b['r'] < g['r'] * .985 and b['raideur'] > 1.25 * g['raideur']
                         and b['net'] < g['net'] - 40 for b in G)
+    if seule:                                       # forces comparables entre elles : une seule méthode
+        faux = [g for g in G if emprunte(g, G)]
+        G = [g for g in G if not any(g is b for b in faux)]
     meilleur, total = {}, -1e9
     ecart = lambda a, b: float(np.hypot(a['x'] - b['x'], a['y'] - b['y']))
     vide = [None]
@@ -472,5 +485,5 @@ def analyser(pile, dire=lambda nom, part: None, stop=lambda: None, prevu=None, m
 
 def choisir_seule(pile, candidats):
     """Avis d'une seule méthode : mêmes garde-fous, sans accord avec les autres."""
-    t, _ = choisir(pile, [dict(a, methode=a['methode'] + str(a['focus'])) for a in candidats])
+    t, _ = choisir(pile, [dict(a, methode=a['methode'] + str(a['focus'])) for a in candidats], seule=True)
     return {k: v and [round(v['x'], 1), round(v['y'], 1), round(v['r'], 1), v['net']] for k, v in t.items()}

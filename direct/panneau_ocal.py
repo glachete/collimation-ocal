@@ -119,13 +119,19 @@ def bouton_langue(c, x1, zone):
         c.texte(x, 38, l.upper(), 16, HAUT if ici else TEXTE, ici, 'mm')
 
 
+NOTES = {           # pointage difficile : manuel p. 9 (2.32), textes valides par utilisateur le 26/12 ; jamais pour le primaire
+    'secondaire': 'Place une feuille blanche derrière le secondaire, sans toucher au miroir ni aux vis.',
+    'po': 'Place une grande feuille blanche contre la paroi du tube, en face du porte-oculaire. Elle doit dépasser tout autour du bord.'}
+
+
 def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre='', mini=0):
     """Image complete et zones cliquables [(x0, y0, x1, y1, evenement)]."""
     m, trou, hl = 22, 9, 62
     refaire = boutons.get('refaire')            # cartes des vis cliquables : refaire une seule vis
+    note = NOTES.get(boutons.get('note'))
     gris, pret = boutons.get('gris'), boutons.get('pret')       # preparation en cours : boutons grises et moulinet ; puis coche
     choisi = boutons.get('choisi')              # vue montree : son bouton est en surbrillance, a sa place
-    boutons = {k: v for k, v in boutons.items() if k not in ('refaire', 'gris', 'pret', 'choisi')}
+    boutons = {k: v for k, v in boutons.items() if k not in ('refaire', 'gris', 'pret', 'choisi', 'note')}
     tour = re.findall(r'sens (anti)?horaire', message or '')     # une seule rotation demandee : sa fleche devant la consigne
     tour = tour[0] == '' if len(tour) == 1 and not (gris or pret) else None
     icone = 30 if gris or pret or tour is not None else 0
@@ -133,9 +139,11 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     rang = min(3, len(vis)) or 1
     nv = (len(vis) + rang - 1) // rang if vis else 0
     hm, hv = (len(lignes) * 30 + 30 if lignes else 0), 116
+    ln = couper(note, 19, L - 2 * m - 54) if note else []
+    hn = 58 + len(ln) * 27 if ln else 0
     tailles = {ev: max(104, large(t, 20, True) + 44) for ev, t in boutons.items()}
     seul = 'ok' in boutons and sum(tailles.values()) + trou * (len(boutons) - 1) > L - 2 * m      # trop large : sa propre ligne
-    h = 74 + 61 * seul + len(etapes) * (hl + trou) + nv * (hv + trou) + (hm + trou if hm else 0) + 60 + m + 4
+    h = 74 + 61 * seul + len(etapes) * (hl + trou) + nv * (hv + trou) + (hm + trou if hm else 0) + (hn + trou if hn else 0) + 60 + m + 4
     h = max(round(h), round(mini))            # plein ecran : le fond descend jusqu'en bas
     c, zones = Dessin(h), []
 
@@ -222,6 +230,14 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
         for i, t in enumerate(lignes):
             c.texte(m + 32 + icone, y + 30 + i * 30, t, 21)
         y += hm + trou
+
+    if ln:
+        jaune = (255, 207, 107)
+        c.carte(m, y, L - m, y + hn, melange(CARTE, jaune, .10), melange(BORD, jaune, .55))
+        c.texte(m + 24, y + 28, 'Bord difficile à voir ?', 20, jaune, True)
+        for i, t in enumerate(ln):
+            c.texte(m + 24, y + 58 + i * 27, t, 19)
+        y += hn + trou
 
     y += 4
     x = L - m

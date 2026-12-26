@@ -526,6 +526,7 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None):
     log('Bords proposes sans confirmation', flux.proposes)
     t = {c: b and [b[0] + ox, b[1] + oy, *b[2:]] for c, b in t.items()}
     log('Bords par trois methodes', t)
+    flux.bords_connus = {c: b for c, b in t.items() if b and c != 'po'}      # suivis ensuite tout pres (bord_connu.py)
     if t['po'] and not montre:
         flux.centre, flux.rayon_po, flux.focus_po = tuple(map(float, t['po'][:2])), float(t['po'][2]), int(t['po'][3])
     manquent = [c for c in t if not t[c]]

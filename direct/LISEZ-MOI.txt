@@ -34,7 +34,8 @@ PREMIER ESSAI
    Une seule : son cercle t’est montré, tu valides ou tu cliques le bord.
    Aucune : tu cliques quatre points sur le bord.
    Maintiens le clic pour déplacer un point finement. Clique dessus pour le reprendre.
-   Clic droit pour en enlever un.
+   Clic droit pour en enlever un. Une fois validé, le bord est gardé.
+   Bord difficile à voir : place une feuille blanche derrière le secondaire, sans toucher au miroir ni aux vis.
 5. À « Prêt », vérifie les cercles, puis suis les étapes.
 
 Boutons sous l’image : zoom, « Repères » (réticule, cercles et lettres des vis),

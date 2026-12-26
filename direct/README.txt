@@ -34,7 +34,8 @@ FIRST TRY
    Only one: its circle is shown, you confirm it or click the edge.
    None: you click four points on the edge.
    Hold the button to move a point finely. Click a point to pick it up again.
-   Right-click removes one.
+   Right-click removes one. Once confirmed, the edge is kept.
+   Edge hard to see: place a sheet of white paper behind the secondary, without touching the mirror or the screws.
 5. At "Ready", check the circles, then follow the steps.
 
 Buttons under the image: zoom, "Overlays" (crosshair, circles and screw letters),
