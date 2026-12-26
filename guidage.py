@@ -50,6 +50,7 @@ SAY = BASE.parent / 'say.ps1'
 VOIX = 'fr-FR-EloiseNeural'     # choisie par utilisateur le 15/12 (Denise : 'fr-FR-DeniseNeural')
 VITESSE = '-8%'    # un peu plus lent que la normale, pour comprendre depuis le tube
 SEUIL_CONF = 0.55  # confiance minimale pour un mot entendu (vrais OK de utilisateur : 0,57 a 0,95)
+DROIT = 'Les deux mouvements ne sont pas à angle droit, on recommence. '
 SEUIL_OK_LACHE = 0.4  # « clique OK » une fois la vis lachee : un OK mal entendu y est sans risque
 SEUIL_STOP = 0.7   # plus exigeant pour arreter, pour eviter un arret sur un bruit
 
@@ -1911,9 +1912,10 @@ class Guide:
             self.ui.msg('\n'.join(TV.roles(lecon.vis)))
             return None
         if bilan == 'refusee':
-            lecon = TV.Lecon(lecon.vis, lecon.retour, lecon.seules)
+            lecon = type(lecon)(lecon.vis, lecon.retour, None if lecon.paires else lecon.seules)
             lecon.mesurer(xy)
-            self.dire(PHRASES['lecon_refusee'], garder=False)
+            if not lecon.paires:
+                self.dire(PHRASES['lecon_refusee'], garder=False)
         elif bilan == 'muette':
             self.dire(PHRASES['lecon_muette'])
             return lecon
@@ -1923,6 +1925,10 @@ class Guide:
             self.ui.msg('Retour hors axe. Ne tourne rien. Vérifie le montage puis mesure à nouveau.')
             return lecon
         if not parler:                  # tester_vis affiche ses propres consignes
+            return lecon
+        if lecon.paires:
+            self.actions(ok='Mesurer', non='Annuler')
+            self.ui.msg((DROIT if bilan == 'refusee' else '') + TV.consigne_paire(lecon, etat=bilan))
             return lecon
         if bilan in ('retour', 'pas_revenue', 'depassee'):
             self.dire(PHRASES[{'retour': 'lecon_retour', 'pas_revenue': 'lecon_reste', 'depassee': 'lecon_trop'}[bilan]])
@@ -2904,19 +2910,28 @@ class GuideOeil(Guide):
         vx, vy, cote = bureau().vue()
         nom = tr('Test des vis en direct')
         vis = TV.TroisVis(miroir)
-        lecon, releve, fini, suite, perdues = TV.Lecon(vis, retour=True), False, vis.appris, deque(maxlen=10), 0
+        lecon, releve, fini, suite, perdues = TV.lecon(vis, retour=True), False, vis.appris, deque(maxlen=10), 0
+        refuse = False              # le test vient d'etre refuse : on le dit avec la consigne suivante
         self.tableau()
 
         def proposer():
             """Vis connues : en refaire une seule, d'un clic sur sa carte (utilisateur, 17/12)."""
             self.actions(ok='Terminer', mesure='Tout refaire', refaire=True)
             self.montrer_vis([('Vis %s   %.0f px   refaire' % (n, vis.pas.get(n, 0)), True) for n in vis.noms])
-            self.ui.msg('Clique sur une vis pour ne refaire qu’elle, ou sur Tout refaire. Terminer garde ces axes.')
+            self.ui.msg('Clique sur une vis pour refaire son geste, ou sur Tout refaire. Terminer garde ces axes.' if lecon.paires else
+                        'Clique sur une vis pour ne refaire qu’elle, ou sur Tout refaire. Terminer garde ces axes.')
 
         def consigne():
             """Serrer ou desserrer, au plus facile : le bouton clique dit lequel (utilisateur, 20/12)."""
             if lecon.avant is None:
                 return self.dire(PHRASES['lecon'])
+            if lecon.paires:
+                if lecon.revenir:
+                    self.actions(ok='Mesurer', non='Annuler')
+                else:
+                    self.actions(ok='C’est fait', mesure='J’ai fait l’inverse', non='Annuler')
+                return self.ui.msg((DROIT if refuse else '') + TV.consigne_paire(
+                    lecon, vise, lecon.etat_retour(retours[-1]) if retours and lecon.revenir else None))
             n, serree = lecon.nom, lecon.signe > 0
             if lecon.revenir:
                 self.actions(ok='Mesurer', non='Annuler')
@@ -2936,11 +2951,11 @@ class GuideOeil(Guide):
             self.ui.msg(t)
 
         def commencer(seules=None):
-            nonlocal lecon, fini
-            lecon, fini = TV.Lecon(vis, retour=True, seules=seules), False
+            nonlocal lecon, fini, refuse
+            lecon, fini, refuse = TV.lecon(vis, retour=True, seules=seules), False, False
             self.montrer_vis(TV.lignes_lecon(lecon))
             self.dire(PHRASES['lecon'])
-            if seules:
+            if seules and not lecon.paires:
                 self.ui.msg('Vis %s seule. Clique sur Mesurer sans rien tourner.' % seules[0])
 
         if fini:
@@ -3021,6 +3036,7 @@ class GuideOeil(Guide):
                         retours = [*retours, xy] if lecon.revenir and lecon.etat_retour(xy) != 'proche' else []
                         suivante = self.suite_lecon(lecon, xy, 'lecon', parler=False)
                         fini = suivante is None
+                        refuse = lecon.paires and suivante not in (None, lecon)
                         lecon = suivante or lecon
                         if miroir == 'primaire' and d and tache and not lecon.revenir:
                             vise, mini = TV.amplitude(d, tache)
@@ -3042,6 +3058,16 @@ class GuideOeil(Guide):
                     texte = 'Mesure en cours  ·  %d / %d images  ·  Ne tourne rien' % (len(suite), suite.maxlen)
                 elif pause:
                     texte = pause
+                elif actif and lecon.paires:
+                    ici = np.array((tache[0] - centre[0], centre[1] - tache[1]))
+                    if lecon.revenir:
+                        etat = lecon.etat_retour(ici)
+                        texte = {'proche': 'Retour suffisant, lâche puis Mesurer', 'pas_revenue': TV.geste(lecon.roles),
+                                 'depassee': 'Trop loin, reviens un peu', 'hors_axe': 'Hors axe, ne tourne rien et vérifie le montage'}[etat]
+                    else:
+                        bouge = np.hypot(*(ici - lecon.avant))
+                        texte = ('%s  ·  %.0f / %d px' % (TV.geste(lecon.roles), bouge, round(vise)) if bouge < vise else
+                                 '%.0f px, c’est assez : lâche, puis clique' % bouge)
                 elif actif and lecon.revenir:
                     # le geste suit l'image en direct : encore, stop, ou trop loin
                     etat = lecon.etat_retour((tache[0]-centre[0], centre[1]-tache[1]))
@@ -3059,7 +3085,8 @@ class GuideOeil(Guide):
                     texte = 'Clique sur Mesurer sans toucher aux vis'
                 vue = VV.dessiner(im, centre, miroir, vis.noms, vis.axes if fini else lecon.axes, actif,
                                   None if fini else lecon.avant, tache, d,
-                                  vis.pas if fini else {n: np.hypot(*a) for n, a in lecon.axes.items()}, texte)
+                                  vis.pas if fini else {n: np.hypot(*a) for n, a in lecon.axes.items()}, texte,
+                                  roles=lecon.roles if lecon.paires and actif else None)
                 if cote != VV.TAILLE:
                     vue = cv2.resize(vue, (cote, cote), interpolation=cv2.INTER_AREA)
                 cv2.imshow(nom, vue)
@@ -3277,7 +3304,7 @@ class GuideOeil(Guide):
         origine = None
         self.dire(PHRASES[phrase])
         if test or (not vis.appris and phrase == 'oeil' and not isinstance(getattr(self, 'source', None), FX.Flux)):         # une seule fois par telescope
-            lecon = TV.Lecon(vis)
+            lecon = TV.lecon(vis)
             self.dire(PHRASES['lecon'])
         reponse = None
         while reponse is None:
@@ -3301,7 +3328,7 @@ class GuideOeil(Guide):
                     self.actions(ok='Contrôler', mesure='Test vis')
                     self.dire(PHRASES['oeil'])
                 elif ev == 'mesure':                    # reapprendre A, B et C
-                    lecon, releve = TV.Lecon(vis), False
+                    lecon, releve = TV.lecon(vis), False
                     self.dire(PHRASES['lecon'])
                 elif ev == 'non' and lecon:
                     lecon, releve = None, False
@@ -3320,7 +3347,7 @@ class GuideOeil(Guide):
             m = self.lire_affichage(vert)
             if vis.scope != telescope.cle():
                 vis = TV.TroisVis('secondaire')
-                lecon, releve, lus = TV.Lecon(vis) if test else None, False, []
+                lecon, releve, lus = TV.lecon(vis) if test else None, False, []
                 if test:
                     self.dire(PHRASES['lecon'])
                 else:

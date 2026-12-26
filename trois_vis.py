@@ -26,6 +26,10 @@ VISE = {'secondaire': 6, 'primaire': 15}
 MINI = {'secondaire': 5, 'primaire': 10}
 
 
+GESTES = {'C': {'B': -1, 'C': 1}, 'A': {'B': -1, 'C': -1, 'A': 1}}      # test du secondaire : -1 desserrer, +1 serrer
+DROIT = 30.         # ecart maximal (degres) entre les deux gestes et l'angle droit
+
+
 def amplitude(disque, tache):
     """Mouvement a demander au primaire (vise, mini) : le reflet doit rester entier dans le disque sombre, plus ou moins grand
     selon le telescope et deja plus ou moins decale (22/12). Jamais moins de 6 px, sinon les axes sont faux."""
@@ -100,6 +104,8 @@ def roles(vis):
 
 class Lecon:
     """Apprentissage : utilisateur tourne chaque vis une fois dans le sens horaire, on regarde ou part le reflet."""
+    paires = False
+
     def __init__(self, vis, retour=False, seules=None):
         """retour : chaque vis est remise en place avant la suivante, sinon elles se mettent en tension (utilisateur, 17/12).
         seules : refaire ces vis-la seulement, les autres gardent leur axe appris (utilisateur, 17/12)."""
@@ -158,8 +164,77 @@ class Lecon:
         return 'finie' if self.vis.apprendre(self.axes) else 'refusee'
 
 
+class LeconPaires(Lecon):
+    """Secondaire : ce qu'on desserre d'un cote est resserre de l'autre, le miroir reste tenu sans contrainte (utilisateur, 26/12).
+    Deux gestes : C contre B, puis A contre B et C. Manuel p. 19 : B et C pour la gauche et la droite, A pour la hauteur.
+    La direction de A et la ligne B-C sont mesurees ; l'inclinaison de B et C vient de leurs places a 120 degres autour du support."""
+    paires = True
+
+    def __init__(self, vis, retour=False, seules=None):
+        seules = ['A' if 'A' in seules else 'C'] if seules else None
+        super().__init__(vis, retour, seules)
+        self.reste, self.ecart_angle = list(seules or 'CA'), None
+        if seules == ['A']:             # la ligne B-C deja connue reste
+            ligne = vis._unite(self.axes['C'] - self.axes['B']) * vis.pas.get('C', 1.)
+            self.axes = {'B': -ligne, 'C': ligne}
+        elif seules:
+            self.axes = {'A': self.axes['A']}
+
+    @property
+    def roles(self):
+        """{vis: +1 a serrer / -1 a desserrer} pour le geste en cours ; celles a desserrer viennent en premier."""
+        s = self.signe * (-1 if self.revenir else 1)
+        r = {n: s * v for n, v in GESTES[self.nom].items()} if self.nom else {}
+        return dict(sorted(r.items(), key=lambda i: i[1]))
+
+    def _suite(self):
+        if 'C' in self.axes:
+            self.axes['B'] = -self.axes['C']
+        if self.reste:
+            return 'suivante'
+        haut, ligne = (self.vis._unite(self.axes[n]) for n in 'AC')
+        self.ecart_angle = float(np.degrees(np.arcsin(min(1., abs(haut @ ligne)))))
+        if self.ecart_angle > DROIT:    # vis dosees trop differemment, ou autre vis tournee : on recommence
+            return 'refusee'
+        a, l = np.linalg.norm(self.axes['A']), np.linalg.norm(self.axes['C'])
+        axes = {'A': haut * a, 'B': self.vis._unite(-.5 * haut - .866 * ligne) * l, 'C': self.vis._unite(-.5 * haut + .866 * ligne) * l}
+        if not self.vis.apprendre(axes):
+            return 'refusee'
+        self.axes = axes
+        return 'finie'
+
+
+def lecon(vis, retour=False, seules=None):
+    """Le test qui convient au miroir."""
+    return (LeconPaires if vis.miroir == 'secondaire' else Lecon)(vis, retour, seules)
+
+
+def geste(roles):
+    """Le geste en clair, toujours en desserrant d'abord."""
+    moins = ' et '.join(sorted(n for n, r in roles.items() if r < 0))
+    plus = ' et '.join(sorted(n for n, r in roles.items() if r > 0))
+    return 'Desserre un peu %s, puis serre %s d’autant' % (moins, plus)
+
+
+def consigne_paire(lecon, vise=None, etat=None):
+    """etat : None a l'aller, sinon « proche », « pas_revenue » ou « depassee » au retour."""
+    if not lecon.revenir:
+        return geste(lecon.roles) + (', jusqu’à %d px. Lâche, puis clique sur ce que tu as fait.' % round(vise) if vise else
+                                     '. Lâche, puis clique sur Mesurer.')
+    if etat == 'depassee':
+        return 'Trop loin. %s, très peu, puis clique sur Mesurer.' % geste({n: -r for n, r in lecon.roles.items()})
+    if etat == 'pas_revenue':
+        return 'Pas encore revenu. %s, puis clique sur Mesurer.' % geste(lecon.roles)
+    return 'Retour au départ. %s. À peu près suffit. Lâche, puis clique sur Mesurer.' % geste(lecon.roles)
+
+
 def lignes_lecon(lecon):
     """Pendant le test : ce qu'a deplace chaque vis deja tournee, et laquelle tourner."""
+    if lecon.paires:
+        roles = lecon.roles if lecon.avant is not None else {}
+        return [('Vis %s   —   %s' % (n, '↻ serre' if roles[n] > 0 else '↺ desserre'), None) if n in roles else
+                ('Vis %s   %.0f px   vue' % (n, np.linalg.norm(lecon.axes[n])), True) if n in lecon.axes else
+                ('Vis %s   —' % n, None) for n in lecon.vis.noms]
     return [('Vis %s   %.0f px   %s' % (n, np.linalg.norm(lecon.axes[n]), 'à remettre' if n == lecon.revenir else 'vue'),
              None if n == lecon.revenir else True) if n in lecon.axes else
             ('Vis %s   —' % n + ('   à tourner' if lecon.avant is not None and n == lecon.nom else ''), None)
