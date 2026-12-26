@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.11 · bêta
+# Collimation OCAL · Android 0.9.12 · bêta
 
 [English below](#english)
 
@@ -6,11 +6,13 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.11 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.12 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
 - Chaque bord est cherché par trois méthodes. Deux d’accord : il est retenu. Une seule le voit : son cercle s’affiche, tu touches **C’est bon** ou tu le refais. Aucune : tu montres le bord.
+- Un bord que tu valides ou que tu montres est gardé : l’application ne le refuse plus.
+- Bord difficile à voir ? Une note te propose une feuille blanche, au secondaire et au porte-oculaire. Le secondaire est aussi mieux reconnu.
 - Un bord n’est pas trouvé ? Un second essai se lance seul, avec de nouvelles images, avant de te demander quoi que ce soit.
 - Pointage plus fin : garde le doigt posé et glisse, le point avance lentement. Un point déjà posé se reprend en le touchant. Rien n’est retenu avant **C’est bon**. **Autre netteté** change la mise au point.
 - Le porte-oculaire peut être montré à la main, et l’anneau de l’OCAL n’est plus pris pour lui.
@@ -29,11 +31,13 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.11 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.12 still needs testing on a phone.
 
 New, same as on PC:
 
 - Each edge is searched by three methods. Two agree: it is kept. Only one sees it: its circle is shown, tap **Looks right** or redo it. None: you show the edge.
+- An edge you confirm or show is kept: the app no longer rejects it.
+- Edge hard to see? A note suggests a sheet of white paper, for the secondary and the focuser. The secondary is also recognised better.
 - An edge is not found? A second try runs on its own, with new images, before asking you anything.
 - Finer pointing: keep your finger down and slide, the point moves slowly. Touch a point to pick it up again. Nothing is kept before **Looks right**. **Other focus** changes the focus.
 - The focuser can be shown by hand, and the OCAL’s own ring is no longer mistaken for it.
