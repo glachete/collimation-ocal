@@ -374,7 +374,7 @@ def materiel(camera, famille):
     lignes = [('Télescope', 'F %g · D %g · f/%s' % (t['focale'], t['diametre'], v(t['focale'] / t['diametre']))),
               ('OCAL', MO.CHOIX[famille] + (' (branché : %s)' % camera if camera else ' (non branché)')),
               ('Center Code', '%d / %d' % CC.attendu(camera or MO.nom) if CC.attendu(camera or MO.nom) else 'lu dans OcalQt à l’ouverture'),
-              ('Tolérances', 'Vis B C %s px · vis A %s px · vis 1 2 3 %s px' % tuple(v(m[n]) for n in ('position', 'disque', 'primaire')))]
+              ('Tolérances', TV.nommer('Vis B C %s px · vis A %s px · vis 1 2 3 %s px') % tuple(v(m[n]) for n in ('position', 'disque', 'primaire')))]
     if famille != '4':
         lignes += [('Sur ton image', 'soit %s, %s et %s px de ce modèle' % tuple(v(m[n] * k) for n in ('position', 'disque', 'primaire'))),
                    ('À savoir', 'Modèle jamais essayé : échelle à vérifier, fais d’abord un passage sans toucher aux vis')]
@@ -690,26 +690,26 @@ class Panneau(threading.Thread):
         d.attributes('-topmost', True)
         champs = {}
         for i, (nom, k) in enumerate((('Focale F (mm)', 'focale'), ('Diamètre D (mm)', 'diametre'))):
-            tk.Label(d, text=tr(nom), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=i, column=0, sticky='w', pady=7)
+            tk.Label(d, text=tr(nom), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=i + 1, column=0, sticky='w', pady=7)
             champs[k] = tk.StringVar(value='%g' % t[k] if telescope.renseigne() else '')      # jamais le telescope d'un autre
             tk.Entry(d, textvariable=champs[k], width=7, font=('Segoe UI Semibold', -23), justify='center', bg='#1c2a4e', fg='#eef3ff',
                      insertbackground='#63e6ff', relief='flat', highlightthickness=2, highlightbackground='#3a5082',
-                     highlightcolor='#63e6ff').grid(row=i, column=1, padx=(18, 0), ipady=5)
+                     highlightcolor='#63e6ff').grid(row=i + 1, column=1, padx=(18, 0), ipady=5)
         bilan = tk.Label(d, fg='#a9b8dc', bg=bg, justify='left', font=('Segoe UI', -20))
-        bilan.grid(row=4, column=0, columnspan=2, sticky='w', pady=6)
+        bilan.grid(row=5, column=0, columnspan=2, sticky='w', pady=6)
         bouton = tk.Button(d, text=tr('Enregistrer'), relief='flat', bd=0, bg='#63e6ff', activebackground='#9aeeff', fg='#090f22',
                            font=('Segoe UI Semibold', -20), padx=24, pady=8, cursor='hand2')
-        bouton.grid(row=5, column=0, columnspan=2)
+        bouton.grid(row=6, column=0, columnspan=2)
         vues = MO.detecter()[0]
         # Center Code : lu dans OcalQt, saisi ici seulement si on change d'OCAL (utilisateur, 18/12)
         camera, code = vues or MO.nom, CC.attendu(vues or MO.nom)
-        tk.Label(d, text='Center Code', fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=3, column=0, sticky='w', pady=7)
+        tk.Label(d, text='Center Code', fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=4, column=0, sticky='w', pady=7)
         champs['code'] = tk.StringVar(value='%d / %d' % code if code else '')
         tk.Entry(d, textvariable=champs['code'], width=13, font=('Segoe UI Semibold', -21), justify='center', bg='#1c2a4e',
                  fg='#eef3ff', insertbackground='#63e6ff', relief='flat', highlightthickness=2, highlightbackground='#3a5082',
-                 highlightcolor='#63e6ff').grid(row=3, column=1, padx=(18, 0), ipady=5)
+                 highlightcolor='#63e6ff').grid(row=4, column=1, padx=(18, 0), ipady=5)
         modele = tk.StringVar(value=MO.CHOIX[MO.choix()])
-        tk.Label(d, text=tr('Modèle d’OCAL'), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=2, column=0, sticky='w', pady=7)
+        tk.Label(d, text=tr('Modèle d’OCAL'), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=3, column=0, sticky='w', pady=7)
         affiche = tk.StringVar(value=tr(modele.get()) + '   ▾')
         modele.trace_add('write', lambda *_: affiche.set(tr(modele.get()) + '   ▾'))
         liste = tk.Menubutton(d, textvariable=affiche, relief='flat', bd=0, bg='#1c2a4e', fg='#eef3ff', activebackground='#26345a',
@@ -720,7 +720,32 @@ class Panneau(threading.Thread):
         for texte in MO.CHOIX.values():
             menu.add_command(label=tr(texte), command=lambda t=texte: modele.set(t))
         liste['menu'] = menu
-        liste.grid(row=2, column=1, padx=(18, 0))
+        liste.grid(row=3, column=1, padx=(18, 0))
+        tubes = telescope.connus()
+        if len(tubes) > 1:              # plusieurs telescopes : on rappelle celui voulu, sans rien reapprendre (utilisateur, 27/12)
+            tk.Label(d, text=tr('Mes tubes'), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=0, column=0, sticky='w', pady=7)
+            choix_tube = tk.StringVar(value=tr('Choisir') + '   ▾')
+            mt = tk.Menubutton(d, textvariable=choix_tube, relief='flat', bd=0, bg='#1c2a4e', fg='#eef3ff', activebackground='#26345a',
+                               activeforeground='#63e6ff', font=('Segoe UI Semibold', -19), padx=14, pady=8, cursor='hand2',
+                               highlightthickness=2, highlightbackground='#3a5082', width=25)
+            mm = tk.Menu(mt, tearoff=0, bg='#1c2a4e', fg='#eef3ff', activebackground='#63e6ff', activeforeground='#090f22',
+                         relief='flat', bd=0, font=('Segoe UI', -19))
+
+            def prendre(diametre, focale):
+                champs['focale'].set('%g' % focale)
+                champs['diametre'].set('%g' % diametre)
+            for dt, ft in tubes.values():
+                mm.add_command(label='F %g · D %g' % (ft, dt), command=lambda a=dt, b=ft: prendre(a, b))
+            mt['menu'] = mm
+            mt.grid(row=0, column=1, padx=(18, 0))
+            d.tubes_ocal = mm
+
+            def nommer_tube(*_):
+                v, lisibles = valeurs()
+                choix_tube.set(('F %g · D %g' % (v['focale'], v['diametre']) if lisibles and telescope.cle(v) in tubes else tr('Choisir')) + '   ▾')
+            for k in ('focale', 'diametre'):
+                champs[k].trace_add('write', nommer_tube)
+            d.after_idle(nommer_tube)
 
         def voulu():
             return next(k for k, t in MO.CHOIX.items() if t == modele.get())
@@ -772,6 +797,9 @@ class Panneau(threading.Thread):
                 alertes.append('Ce Center Code paraît incohérent pour cet OCAL.')
             if alertes:
                 alertes.append('Tu peux enregistrer quand même.')
+            texte = TV.nommer(texte, telescope.cle(v))
+            if telescope.cle(v) in telescope.connus() and telescope.cle(v) != telescope.cle(t):
+                texte += '\n' + TV.rappel(telescope.cle(v))
             bilan.config(text=tr('\n'.join([texte] + alertes)), fg='#ffc861' if alertes else '#a9b8dc')
 
         def enregistrer():
@@ -803,17 +831,17 @@ class Panneau(threading.Thread):
         return root.formulaire_ocal
 
     def msg(self, t):
-        self.q.put(('msg', t))
+        self.q.put(('msg', TV.nommer(t)))
 
     def dist(self, t):
         self.q.put(('dist', t))
 
     def vis(self, lignes):
         """Une ligne par vis : [(texte, True vert / False rouge / None gris)]. Liste vide : affichage normal."""
-        self.q.put(('vis', list(lignes)))
+        self.q.put(('vis', TV.nommer_lignes(lignes)))
 
     def etapes(self, lignes):
-        self.q.put(('etapes', lignes))
+        self.q.put(('etapes', TV.nommer_lignes(lignes)))
 
     def actions(self, **boutons):
         self.q.put(('actions', boutons))
@@ -1931,6 +1959,7 @@ class Guide:
             log('Roles', TV.roles(lecon.vis), 'pas', lecon.vis.pas)
             self.dire(PHRASES['lecon_finie'], garder=False)
             self.derniere = (PHRASES[reprise],)
+            log('Noms choisis', {n: lecon.vis.nom(n) for n in lecon.vis.noms})
             self.ui.msg('\n'.join(TV.roles(lecon.vis)))
             return None
         if bilan == 'refusee':
@@ -2615,6 +2644,8 @@ class GuideRotation(Guide):
     rotation_manuelle = True
 
 
+NOMMER = ('Nomme tes vis %s comme tu veux, l’ordre n’a pas d’importance. Garde ensuite les mêmes noms pour le réglage. '
+          'Ne tourne rien et clique sur Mesurer.')
 ACCUEIL = {'ok': 'Lancer la collimation', 'abc': 'Test A B C', '123': 'Test 1 2 3'}
 
 
@@ -2951,7 +2982,10 @@ class GuideOeil(Guide):
         def consigne():
             """Serrer ou desserrer, au plus facile : le bouton clique dit lequel (utilisateur, 20/12)."""
             if lecon.avant is None:
-                return self.dire(PHRASES['lecon'])
+                self.dire(PHRASES['lecon'])
+                if not lecon.seules:        # l'utilisateur nomme ses vis, l'ordre est libre (utilisateur, 27/12)
+                    self.ui.msg(NOMMER % ('A, B et C' if lecon.paires else '1, 2 et 3'))
+                return
             if lecon.paires:
                 if lecon.revenir:
                     self.actions(ok='Mesurer', non='Annuler')
@@ -2981,7 +3015,7 @@ class GuideOeil(Guide):
             nonlocal lecon, fini, refuse
             lecon, fini, refuse = TV.lecon(vis, retour=True, seules=seules), False, False
             self.montrer_vis(TV.lignes_lecon(lecon))
-            self.dire(PHRASES['lecon'])
+            consigne()
             if seules and not lecon.paires:
                 self.ui.msg('Vis %s seule. Clique sur Mesurer sans rien tourner.' % seules[0])
 
@@ -3014,7 +3048,7 @@ class GuideOeil(Guide):
                     elif ev == 'mesure' and fini:
                         commencer()
                     elif ev.startswith('vis:') and fini and ev[4:] in vis.noms:
-                        commencer([ev[4:]])
+                        commencer([vis.nom(ev[4:])])
                     elif not releve and not fini and (ev == 'ok' or ev == 'mesure' and lecon.avant is not None and not lecon.revenir):
                         if lecon.avant is not None and not lecon.revenir:
                             lecon.signe = -1 if ev == 'mesure' else 1
@@ -3075,7 +3109,8 @@ class GuideOeil(Guide):
                     if pause:
                         consigne()
                         self.ui.msg(pause)
-                    self.montrer_vis(TV.lignes_lecon(lecon))
+                    if not fini:
+                        self.montrer_vis(TV.lignes_lecon(lecon))
                 actif = None if fini or lecon.avant is None else lecon.nom
                 if fini:
                     texte = 'Clique une vis pour la refaire  ·  Flèches en sens horaire'
@@ -3110,10 +3145,12 @@ class GuideOeil(Guide):
                              if bouge < vise else 'Vis %s  ·  %.0f px, c’est assez : lâche, puis clique' % (actif, bouge))
                 else:
                     texte = 'Clique sur Mesurer sans toucher aux vis'
-                vue = VV.dessiner(im, centre, miroir, vis.noms, vis.axes if fini else lecon.axes, actif,
-                                  None if fini else lecon.avant, tache, d,
-                                  vis.pas if fini else {n: np.hypot(*a) for n, a in lecon.axes.items()}, texte,
-                                  roles=lecon.roles if lecon.paires and actif else None)
+                nommes = lambda x: {vis.nom(n): v for n, v in x.items()}
+                vue = VV.dessiner(im, centre, miroir, [vis.nom(n) for n in vis.noms], nommes(vis.axes if fini else lecon.axes),
+                                  actif and vis.nom(actif), None if fini else lecon.avant, tache, d,
+                                  nommes(vis.pas if fini else {n: np.hypot(*a) for n, a in lecon.axes.items()}),
+                                  TV.nommer(texte) if lecon.paires else texte,
+                                  roles=nommes(lecon.roles) if lecon.paires and actif else None)
                 if cote != VV.TAILLE:
                     vue = cv2.resize(vue, (cote, cote), interpolation=cv2.INTER_AREA)
                 cv2.imshow(nom, vue)
@@ -3320,6 +3357,82 @@ class GuideOeil(Guide):
         log('Affichage OcalQt : exposition', v, {k: round(float(n), 2) for k, n in notes.items()})
         self.put(E, v)
 
+    def montres(self):
+        """Bords de miroir montres a la main et utilises en ce moment. Jamais le porte-oculaire : son centre est verrouille."""
+        ctx = getattr(self, '_contextes_ocal', {})
+        return [c for c, cle in (('secondaire', 'secondaire_tissu'), ('primaire', 'primaire'))
+                if c in getattr(self, '_amorces_points', {}) and cle in ctx]
+
+    def boutons_reglage(self):
+        """« Remontrer » seulement si un bord a ete montre a la main (utilisateur, 27/12)."""
+        m = self.montres()
+        self.actions(ok='Contrôler', **({'non': 'Remontrer un bord' if len(m) == 2 else 'Remontrer le ' + m[0]} if m else {}),
+                     mesure='Test vis')
+
+    def remontrer(self):
+        """Refaire un bord montre a la main. Le nouveau cercle n'est qu'un depart : le capteur le confirme comme la premiere fois.
+        Rend True s'il a change, False si l'ancien est garde, 'stop'."""
+        from dataclasses import replace
+        import pointage
+        m = self.montres()
+        if not m:
+            return False
+        cible = m[0]
+        if len(m) == 2:
+            self.ui.msg('Quel bord veux-tu remontrer ?')
+            self.actions(ok='Le secondaire', mesure='Le primaire', non='Annuler')
+            rep = self.attendre(('ok', 'mesure', 'non', 'stop'), rappel=float('inf'))
+            if rep in ('non', 'stop'):
+                return 'stop' if rep == 'stop' else False
+            cible = 'secondaire' if rep == 'ok' else 'primaire'
+        cle = 'secondaire_tissu' if cible == 'secondaire' else cible
+        noms = '_contextes_ocal', '_pics_ocal', '_bases_ocal', '_rayons_pointes', '_amorces_points'
+        avant = {n: dict(getattr(self, n, {})) for n in noms}
+        ancien = avant['_contextes_ocal'][cle]
+        divers = {n: getattr(self, n) for n in ('ctx_ocal', 'ctx', 'cible', 'niveau_primaire', 'pose_primaire', 'zoom_ctx') if hasattr(self, n)}
+        curseurs = {k: self.get(k) for k in (R, R2, F, E, GAIN, LUM)}
+        faits = set(self.focus_fait)
+
+        def remettre(illisible=True):
+            for n, v in {**avant, **divers}.items():
+                setattr(self, n, v)
+            for k, v in curseurs.items():
+                if v is not None:
+                    self.put(k, v)
+            self.focus_fait, self.derniere_image = faits, None
+            log('Ancien cercle garde', cible)
+            if illisible:
+                self.ui.msg('Nouveau cercle illisible : l’ancien est gardé.')
+                self.actions(ok='Retour')
+                if self.attendre(('ok', 'stop'), rappel=float('inf')) == 'stop':
+                    return 'stop'
+            return False
+
+        r = pointage.choisir(self, sys.modules[__name__], cible, self._centre_po[2], avant['_amorces_points'][cible][1][2],
+                             ancien=avant['_amorces_points'][cible][1])
+        if not r:
+            return remettre(False)
+        log('Bord remontre', cible, r, 'centre PO inchangé', self.flux.centre)
+        for n in noms[:3]:
+            setattr(self, n, {k: v for k, v in avant[n].items() if k != cle})
+        self._rayons_pointes = {**avant['_rayons_pointes'], cible: r}
+        self.focus_fait.discard(cible)
+        try:
+            if not self.preparer(cible):
+                return remettre()
+        except (FX.ContourIllisible, FX.BordAbsent) as exc:
+            log('Bord remontre illisible', exc)
+            return remettre()
+        # Non lu, preparer_etapes garde le dessin tel quel : un cercle deja lu par le capteur ne se perd pas pour autant (relecture de Codex).
+        # Si l'ancien n'avait jamais ete lu non plus, le dernier cercle montre fait foi, comme au depart (26/12).
+        if self._contextes_ocal[cle].montre and not ancien.montre:
+            return remettre()
+        primaire = self._contextes_ocal.get('primaire')
+        if cible == 'secondaire' and primaire is not None:      # son controle suit le rayon du vert
+            v = self.get(R)
+            self._contextes_ocal['primaire'] = replace(primaire, vert_reference=v, plafond=v + .5)
+        return True
+
     def pointage_en_attente(self):
         return any(getattr(ctx, 'montre', False) is True
                    for ctx in getattr(self, '_contextes_ocal', {}).values())
@@ -3333,7 +3446,7 @@ class GuideOeil(Guide):
         xy = bord = None
         while not self.events.empty():
             log('Evenement ancien ignore', self.events.get_nowait())
-        self.actions(ok='Contrôler', mesure='Test vis')
+        self.boutons_reglage()
         serie = PO.Stabilite(4, 1.8)
         position = PO.Stabilite(3, .5)
         centrage = PO.Stabilite(3, .5)
@@ -3367,7 +3480,7 @@ class GuideOeil(Guide):
                     vert, e = self.montrer_ocalqt()
                     self.exposer_affichage(vert, e)
                     vis = TV.TroisVis('secondaire')
-                    self.actions(ok='Contrôler', mesure='Test vis')
+                    self.boutons_reglage()
                     self.dire(PHRASES['oeil'])
                 elif ev == 'mesure':                    # reapprendre A, B et C
                     lecon, releve = TV.lecon(vis), False
@@ -3377,10 +3490,13 @@ class GuideOeil(Guide):
                     if test:
                         reponse = 'annule'
                         break
-                    self.actions(ok='Contrôler', mesure='Test vis')
+                    self.boutons_reglage()
                     self.dire(PHRASES['oeil'])
                 elif ev == 'ok' and lecon:
                     releve, lus = True, []
+                elif ev == 'non' and self.montres():
+                    reponse = 'remontrer'
+                    break
                 elif ev in ('ok', 'stop'):
                     reponse = ev
                     break
@@ -3393,7 +3509,7 @@ class GuideOeil(Guide):
                 if test:
                     self.dire(PHRASES['lecon'])
                 else:
-                    self.actions(ok='Contrôler', mesure='Test vis')
+                    self.boutons_reglage()
                 serie.ajouter(horloge(), None)
             xy = m['disque'][:2] if 'disque' in m else None
             bord = m['noir'][:2] if 'noir' in m else None
@@ -3421,7 +3537,7 @@ class GuideOeil(Guide):
                             reponse = 'appris'
                             break
                         if not lecon:
-                            self.actions(ok='Contrôler', mesure='Test vis')
+                            self.boutons_reglage()
                 self.montrer_vis(TV.lignes_lecon(lecon) if lecon else [])
                 self.tableau()
                 continue
@@ -3482,6 +3598,9 @@ class GuideOeil(Guide):
         self.montrer_vis([])
         if reponse != 'stop':
             self.prendre_flux()
+        if reponse == 'remontrer':
+            change = self.remontrer()
+            return change if change == 'stop' else 'ok' if change else self.regler_a_l_oeil(phrase, test)
         return reponse
 
 

@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import messagebox
 import systeme  # sous Linux, remplace ocalqt
 import ocalqt as o
+import trois_vis
 
 CONFIG=__import__('donnees').fichier('reperes.json')
 TITRES=('Repères OCAL','Guidage OCAL','Collimation OCAL','OCAL Collimation')
@@ -64,8 +65,9 @@ def run():
             width,height=b.right-b.left,b.bottom-b.top
             zoom=o.lire('Camera Parameters/Zoom',regs)
             radius=max(60,min(height*.34,width*.30,min(width/4000,height/3000)*zoom*167))
-            for k,x,y in points(b.left+width/2,b.top+height/2+radius*.09,radius,flip.get(),angle.get()):
-                win,label=labels[k];label.config(text=k+(' ?' if k!='A' and not known.get() else ''))
+            f,c,noms=trois_vis.places(flip.get(),known.get())
+            for k,x,y in points(b.left+width/2,b.top+height/2+radius*.09,radius,f,angle.get()):
+                win,label=labels[k];label.config(text=noms.get(k,k)+(' ?' if k!='A' and not c else ''))
                 win.update_idletasks()
                 win.geometry('%+d%+d'%(x-win.winfo_reqwidth()//2,y-win.winfo_reqheight()//2))
                 win.deiconify()

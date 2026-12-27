@@ -403,15 +403,29 @@ def _profil_po():
 
 
 def _focus_po():
-    d = donnees.lire(donnees.fichier('focus_po.json'), {})
-    try:
-        f, r, score = d['focus'], d['rayon'], d['score']
-        if (d['profil'] == _profil_po() and type(f) is int and 100 <= f <= 700
-                and 100 < r < 1500 and 0 < score < 2):
-            return f, r, score
-    except (KeyError, TypeError, ValueError):
-        pass
+    for d in _focus_gardes():
+        try:
+            f, r, score = d['focus'], d['rayon'], d['score']
+            if (d['profil'] == _profil_po() and type(f) is int and 100 <= f <= 700
+                    and 100 < r < 1500 and 0 < score < 2):
+                return f, r, score
+        except (KeyError, TypeError, ValueError):
+            pass
     return None
+
+
+def _focus_gardes():
+    """Un par telescope et par OCAL, le plus recent d'abord. L'ancien fichier n'en contenait qu'un."""
+    d = donnees.lire(donnees.fichier('focus_po.json'), {})
+    if not isinstance(d, dict):
+        return []
+    autres = d.get('autres')
+    return [d, *(a for a in (autres if isinstance(autres, list) else []) if isinstance(a, dict))]
+
+
+def _garder_focus_po(d):
+    autres = [{k: v for k, v in a.items() if k != 'autres'} for a in _focus_gardes() if a.get('profil') not in (None, d['profil'])]
+    donnees.ecrire(donnees.fichier('focus_po.json'), {**d, **({'autres': autres[:11]} if autres else {})})
 
 
 def _controle_po(lire, ctx, reference):
@@ -919,9 +933,8 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
                 # Ne jamais abaisser le seuil par reprises successives.
                 if flux and precedent is None and not court and scores.get(pic, 0) > 0:
                     try:
-                        donnees.ecrire(donnees.fichier('focus_po.json'),
-                                       dict(profil=_profil_po(), focus=int(pic),
-                                            rayon=guide._centre_po[2], score=float(scores[pic])))
+                        _garder_focus_po(dict(profil=_profil_po(), focus=int(pic),
+                                              rayon=guide._centre_po[2], score=float(scores[pic])))
                     except OSError as exc:
                         G.log('Focus PO non mémorisé', exc)
             if {'po','secondaire_tissu','primaire'} <= guide._pics_ocal.keys() and cle not in memoire:
