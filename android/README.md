@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.14 · bêta
+# Collimation OCAL · Android 0.9.15 · bêta
 
 [English below](#english)
 
@@ -6,10 +6,13 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.14 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.15 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
+- Au test des vis, nomme tes vis comme tu veux : l’ordre n’a pas d’importance. Garde ces noms pour le réglage.
+- Plusieurs télescopes ? **Mes tubes** rappelle celui que tu choisis, sans rien réapprendre.
+- Un bord mal montré à la main ? **Remontrer** permet de le refaire pendant le réglage.
 - Chaque bord est cherché par trois méthodes. Deux d’accord : il est retenu. Une seule le voit : son cercle s’affiche, tu touches **C’est bon** ou tu le refais. Aucune : tu montres le bord.
 - Un cercle que tu montres est gardé comme point de départ : seule une vraie mesure le confirme.
 - Bord difficile à voir ? Une note te propose une feuille blanche, au secondaire et au porte-oculaire. Le secondaire est aussi mieux reconnu.
@@ -31,10 +34,13 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.14 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.15 still needs testing on a phone.
 
 New, same as on PC:
 
+- In the screw test, name your screws as you like: the order does not matter. Keep those names for the adjustment.
+- Several telescopes? **My telescopes** recalls the one you choose, with nothing to learn again.
+- Showed an edge badly by hand? **Show again** lets you redo it during the adjustment.
 - Each edge is searched by three methods. Two agree: it is kept. Only one sees it: its circle is shown, tap **Looks right** or redo it. None: you show the edge.
 - A circle you show is kept as a starting point: only a real measurement confirms it.
 - Edge hard to see? A note suggests a sheet of white paper, for the secondary and the focuser. The secondary is also recognised better.
