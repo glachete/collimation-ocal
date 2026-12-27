@@ -31,6 +31,18 @@ class Stabilite:
         return len(self.vues) >= self.nombre and instant - self.debut >= self.duree
 
 
+    def immobile(self, precision=.3):
+        """Faux si les valeurs glissent toujours du même côté : la main tourne encore, lentement (Codex, 27/12).
+        Le glissement est jugé au tremblement de lecture constaté."""
+        if len(self.vues) < 3:
+            return False
+        t = np.array([i for i, _ in self.vues], float)
+        v = np.array([x for _, x in self.vues], float)
+        droite = np.polyfit(t - t.mean(), v, 1)
+        bruit = (v - np.outer(t - t.mean(), droite[0]) - droite[1]).std(axis=0)
+        return bool((np.abs(droite[0]) * (t[-1] - t[0]) <= precision + 2 * bruit).all())
+
+
 def tremblement(points):
     """Saut typique d'une image a l'autre (px), sans compter un deplacement regulier : la vis qui tourne n'y change rien.
     0 tant qu'il n'y a pas assez d'images. Guirlandes du 16/12 : 4 a 8 px ; reglage possible sous 2,5."""
