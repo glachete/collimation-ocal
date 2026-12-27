@@ -7,16 +7,16 @@ from pathlib import Path
 
 import langue
 
-VERSION = '0.1.0-beta.23'
+VERSION = '0.1.0-beta.24'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Secondaire illisible pendant le réglage de B et C : plus de consigne figée. Lâche les vis, la mesure part seule.',
-     'Secondary not readable while adjusting B and C: no more frozen instructions. Let go, it measures by itself.'),
-    ('Test A B C plus doux : on desserre d’un côté ce qu’on serre de l’autre, le secondaire reste tenu.',
-     'Gentler Test A B C: you loosen on one side what you tighten on the other, so the secondary stays held.'),
-    ('Un cercle montré à la main sert de point de départ : seule une vraie mesure le confirme.',
-     'A circle you point by hand is a starting point: only a real measurement confirms it.'),
+    ('Test des vis : nomme tes vis comme tu veux, l’ordre n’a pas d’importance. Garde ces noms pour le réglage.',
+     'Screw test: name your screws as you like, the order does not matter. Keep those names for the adjustment.'),
+    ('Plusieurs télescopes : « Mes tubes » rappelle celui que tu choisis, sans rien réapprendre.',
+     'Several telescopes: "My telescopes" recalls the one you choose, with nothing to learn again.'),
+    ('Un bord mal montré à la main ? « Remontrer » permet de le refaire pendant le réglage.',
+     'Pointed an edge badly by hand? "Show again" lets you redo it during the adjustment.'),
     ('Un seul programme pour Windows, Linux et Mac, sans OcalQt.',
      'One program for Windows, Linux and Mac, without OcalQt.'),
 )

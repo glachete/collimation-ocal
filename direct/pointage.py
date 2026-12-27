@@ -170,8 +170,12 @@ def proposition(f, cible, centre):
 PROPOSE = 'Une seule méthode voit ce bord. Le cercle le suit-il ? Valide, ou clique quatre points pour le refaire.'
 
 
-def choisir(g, G, cible, po, initial):
-    """La zone pointée sert uniquement à amorcer la détection sur les images suivantes."""
+ANCIEN = 'Ton ancien cercle est affiché. Pour le refaire, clique quatre points sur le bord : il disparaît au premier clic.'
+
+
+def choisir(g, G, cible, po, initial, ancien=None):
+    """La zone pointée sert uniquement à amorcer la détection sur les images suivantes.
+    ancien : (u, v, r) montré plus tôt, laissé à l'écran jusqu'au premier clic ; il n'est jamais validé une seconde fois."""
     g._amorces_points = getattr(g, "_amorces_points", {})
     g._amorces_points.pop(cible, None)
     f = g.flux
@@ -183,16 +187,21 @@ def choisir(g, G, cible, po, initial):
     x, y, cote = bureau.vue(2) if SCENE.active else bureau.vue()
     SCENE.legender(nom, nom, 'Loupe sous la souris')
     c = Cercle(cote, f.demi, initial)
-    b = proposition(f, cible, f.centre)
+    b = ancien or proposition(f, cible, f.centre)
     if b:
         c.proposer(*b)
     curseurs = G.F, G.E, G.GAIN, G.LUM
     avant = tuple(g.get(k) for k in curseurs)
     centre = f.centre_image()
+    ctx = getattr(g, '_contextes_ocal', {}).get('secondaire_tissu' if secondaire else cible) if ancien else None
     try:
         # Montrer le meilleur essai disponible, même s'il n'était pas assez stable.
         essai = getattr(g, '_vue_pointage', {}).get(cible)
-        if essai:
+        if ctx:                     # ce bord a déjà sa mise au point et sa pose
+            for k, v in zip(curseurs, (ctx.focus, ctx.exposition, ctx.gain, ctx.luminosite)):
+                if v is not None:
+                    g.put(k, v)
+        elif essai:
             for k, v in zip(curseurs, essai[1]):
                 g.put(k, v)
         else:
@@ -227,11 +236,15 @@ def choisir(g, G, cible, po, initial):
             if key == 27 or cv2.getWindowProperty(nom, cv2.WND_PROP_VISIBLE) == 0:
                 return None
             limite = g.virtuel[G.R] if not secondaire else po
-            valide = c.pointe and 100 < c.rayon < min(po, limite)
+            mini = g.virtuel[G.R2] if ancien and secondaire else 100
+            valide = c.pointe and mini < c.rayon < min(po, limite) and not (ancien and c.propose)
             if boutons != (len(c.points), valide):
                 boutons = len(c.points), valide
-                g.actions(**({'ok': 'C’est bon'} if valide else {'note': cible} if secondaire else {}), mesure='Réessayer', non='Annuler')
-                if valide:
+                g.actions(**({'ok': 'C’est bon'} if valide else {'note': cible} if secondaire else {}),
+                          **({'non': 'Garder l’ancien cercle'} if ancien else {'mesure': 'Réessayer', 'non': 'Annuler'}))
+                if ancien and c.propose:
+                    g.ui.msg(ANCIEN)
+                elif valide:
                     g.ui.msg(PROPOSE if c.propose else 'Le cercle suit-il le bord ? Tu peux reprendre un point, puis valide.')
                 elif len(c.points)<4:
                     g.ui.msg(aide)

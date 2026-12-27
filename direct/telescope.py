@@ -8,6 +8,7 @@ un bord de 178 mm place a 1650 mm est lu a 367 px.
 - Position du secondaire : 5 px, decision de utilisateur, gardee telle quelle.
 """
 import json
+import re
 import donnees
 
 FICHIER = donnees.fichier('telescope.json')
@@ -67,6 +68,21 @@ def cle(t=None):
     """Nom sous lequel les directions des vis de ce telescope sont gardees."""
     t = t or lire()
     return '%.0f-%.0f' % (t['diametre'], t['focale'])
+
+
+def connus():
+    """{cle: (diametre, focale)} des telescopes dont quelque chose a ete appris ici, et de celui en cours."""
+    out = {}
+    for nom in ('tailles.json', 'vis_collimation.json'):
+        d = donnees.lire(donnees.fichier(nom), {})
+        for k in d if isinstance(d, dict) else ():
+            m = re.fullmatch(r'(\d+)-(\d+)(-ocal\d+)?', k)
+            if m and int(m[1]) and int(m[2]) and d[k]:
+                out['%s-%s' % (m[1], m[2])] = float(m[1]), float(m[2])
+    if renseigne():
+        t = lire()
+        out[cle(t)] = t['diametre'], t['focale']
+    return dict(sorted(out.items(), key=lambda i: i[1]))
 
 
 def marges(t=None):

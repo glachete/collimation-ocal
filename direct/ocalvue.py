@@ -326,14 +326,15 @@ class Fenetre:
     def lettres(self, vue, s=None):
         """A B C autour du secondaire, comme les reperes poses sur OcalQt."""
         import reperes
-        flip, connu = reperes.charger()
+        import trois_vis
+        flip, connu, noms = trois_vis.places(*reperes.charger())
         h, w = vue.shape[:2]
         import ocal_modele as MO
         if s is None:
             s = min(w / MO.TAILLES[MO.famille][0], h / MO.TAILLES[MO.famille][1]) * self.v[CP + 'Zoom'] * self.zoom_inspection
         rayon = max(60, min(h * .34, w * .30, s * 167))
         for (k, x, y), couleur in zip(reperes.points(w / 2, h / 2 + rayon * .09, rayon, flip, 0), ((103, 223, 255), (255, 230, 99), (255, 165, 243))):
-            t = k + (' ?' if k != 'A' and not connu else '')
+            t = noms.get(k, k) + (' ?' if k != 'A' and not connu else '')
             cv2.putText(vue, t, (x - 9, y + 9), cv2.FONT_HERSHEY_SIMPLEX, .8, (20, 12, 8), 5, cv2.LINE_AA)
             cv2.putText(vue, t, (x - 9, y + 9), cv2.FONT_HERSHEY_SIMPLEX, .8, couleur, 2, cv2.LINE_AA)
 

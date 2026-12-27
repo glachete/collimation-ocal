@@ -6,6 +6,7 @@ cette direction. Reperes : px capteur, x > 0 a droite, y > 0 en HAUT.
 Les vis ne sont pas independantes : en ramener deux a zero ramene aussi la troisieme.
 """
 import json
+import re
 import time
 from pathlib import Path
 import donnees
@@ -27,6 +28,7 @@ MINI = {'secondaire': 5, 'primaire': 10}
 
 
 GESTES = {'C': {'B': -1, 'C': 1}, 'A': {'B': -1, 'C': -1, 'A': 1}}      # test du secondaire : -1 desserrer, +1 serrer
+NETTE = .2          # une autre vis doit etre plus verticale que A d'au moins cela pour prendre son role
 DROIT = 30.         # ecart maximal (degres) entre les deux gestes et l'angle droit
 
 
@@ -38,7 +40,17 @@ def amplitude(disque, tache):
     return v, v * MINI['primaire'] / VISE['primaire']
 
 
+def _echange(axes):
+    """Noms choisis par l'utilisateur (utilisateur, 27/12) : la vis qui monte et descend le reflet tient le role A du manuel
+    (p. 16 et 19), quel que soit son nom. {role: nom} et {nom: role} a la fois : A et cette vis changent de place."""
+    haut = max('ABC', key=lambda n: abs(axes[n][1]))
+    return {'A': haut, haut: 'A'} if abs(axes[haut][1]) - abs(axes['A'][1]) > NETTE else {}
+
+
 class TroisVis:
+    """axes et pas sont ranges par role ; le fichier et la fenetre portent les noms de l'utilisateur."""
+    echange = {}
+
     def __init__(self, miroir, fichier=None):
         self.scope = telescope.cle()
         self.pas = {}               # px parcourus pendant le test, pour un huitieme de tour
@@ -46,11 +58,20 @@ class TroisVis:
         self.miroir, self.noms, self.fichier = miroir, NOMS[miroir], Path(fichier or FICHIER)
         try:
             lu = json.loads(self.fichier.read_text(encoding='utf8'))[self.scope][miroir]
-            self.axes = {n: self._unite(lu['axes'][n]) for n in self.noms}
-            self.pas = lu.get('pas', {})
+            self._ranger({n: self._unite(lu['axes'][n]) for n in self.noms}, lu.get('pas', {}))
             self.appris = True
         except (OSError, ValueError, KeyError, TypeError):
             self.axes = None
+
+    def _ranger(self, axes, pas):
+        """axes, pas : par nom de l'utilisateur."""
+        self.echange = _echange(axes) if self.miroir == 'secondaire' else {}
+        self.axes = {n: axes[self.nom(n)] for n in self.noms}
+        self.pas = {n: pas[self.nom(n)] for n in self.noms if self.nom(n) in pas}
+
+    def nom(self, n):
+        """Du role au nom choisi, ou l'inverse."""
+        return self.echange.get(n, n)
 
     @staticmethod
     def _unite(v):
@@ -79,7 +100,9 @@ class TroisVis:
         trous = np.diff(np.append(angles, angles[0] + 2 * np.pi))
         if np.degrees(trous.min()) < 40 or np.degrees(trous.max()) > 200:       # theorie : 120 degres
             return False
-        self.axes, self.pas, self.appris = axes, pas, True
+        axes, pas = ({self.nom(n): v for n, v in x.items()} for x in (axes, pas))        # sous les noms de l'utilisateur
+        self._ranger(axes, pas)
+        self.appris = True
         try:
             tout = json.loads(self.fichier.read_text(encoding='utf8'))
         except (OSError, ValueError):
@@ -88,6 +111,64 @@ class TroisVis:
                              'date': time.strftime('%Y-%m-%d %H:%M')}
         self.fichier.write_text(json.dumps(tout, indent=1), encoding='utf8')
         return True
+
+
+LETTRES = re.compile(r"A B C|A, B et C|(?<!\w)([ABC])( et | )([ABC])(?![\w'’])|(?<!\w)[ABC](?![\w'’])")
+
+
+def nommer(texte, cle=None):
+    """Texte du programme (roles A, B, C) dans les noms choisis pour ce telescope. Fait au moment d'afficher."""
+    e = _noms(cle or telescope.cle())
+    if not e or not texte:
+        return texte
+
+    def mot(m):
+        if m[1]:
+            a, b = sorted(e.get(x, x) for x in (m[1], m[3]))
+            return a + m[2] + b
+        return e.get(m[0], m[0])
+    return LETTRES.sub(mot, texte)
+
+
+def rappel(cle):
+    """Phrase de la liste des tubes. « Rien a reapprendre » seulement si les deux jeux de vis sont la."""
+    lu = donnees.lire(FICHIER, {})
+    lu = lu.get(cle) if isinstance(lu, dict) else None
+    tout = isinstance(lu, dict) and lu.get('secondaire') and lu.get('primaire')
+    return 'Tube déjà enregistré : rien à réapprendre.' if tout else 'Tube déjà enregistré.'
+
+
+def _lire_axes(cle):
+    try:
+        lu = donnees.lire(FICHIER, {})[cle]['secondaire']['axes']
+        return {n: TroisVis._unite(lu[n]) for n in 'ABC'}
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _noms(cle):
+    axes = _lire_axes(cle)
+    return _echange(axes) if axes else {}
+
+
+def nommer_lignes(lignes):
+    """Lignes d'une fenetre, dans l'ordre des noms choisis."""
+    if not _noms(telescope.cle()):
+        return list(lignes)
+    out = [tuple(nommer(x) if isinstance(x, str) else x for x in l) for l in lignes]
+    return sorted(out, key=lambda l: l[0][:5]) if all(l[0].startswith('Vis ') for l in out) else out
+
+
+def places(flip, connu):
+    """(flip, connu, {role: nom}) des lettres autour du secondaire. Le reflet part du cote de la vis, dans le meme sens
+    pour les trois : une fois le test fait, on sait donc si B est a droite ou a gauche de l'image."""
+    axes = _lire_axes(telescope.cle())
+    if not axes:
+        return flip, connu, {}
+    e = _echange(axes)
+    a, b, c = (axes[e.get(n, n)] for n in 'ABC')
+    cote = np.sign(a[1]) * (b[0] - c[0])
+    return (bool(cote < 0), True, e) if abs(cote) > NET else (flip, connu, e)
 
 
 def roles(vis):
