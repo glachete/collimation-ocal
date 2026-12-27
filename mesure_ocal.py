@@ -63,6 +63,12 @@ class Contexte:
     signe: int = 0  # sens du contraste de ce bord, retenu à sa mise au point
     ovale: float | None = None  # déformation du secondaire de ce télescope, mesurée puis gardée pour la séance
 
+    rayon_montre: float | None = None  # indication en pixels capteur, jamais une mesure
+
+    @property
+    def montre(self):
+        return self.rayon_montre is not None
+
 
 # Bande provisoire, symétrique en rapport de lumière. Les variations observées
 # de 50 à 60 % ont déplacé la hauteur mesurée de plus d'un pixel.
@@ -286,7 +292,7 @@ def _mesurer_connu(im, ctx):
     s, q, secondaire = ctx.echelle, ctx.facteur, ctx.cible == 'secondaire'
     centre = ctx.x+ctx.pointe[0], ctx.y+ctx.pointe[1]
     valide = ctx.rayon_mesure is not None
-    rayon = (ctx.rayon_mesure or tailles.REFERENCE[ctx.cible])*q
+    rayon = ctx.rayon_montre if ctx.montre else (ctx.rayon_mesure or tailles.REFERENCE[ctx.cible])*q
     (x,y,r), appui, nettete, signe, ovale = BC.lire(im, centre, rayon*s, secondaire, ctx.signe,
         BC.LOIN if valide else BC.PRES, BC.RAYON*(.6 if valide else 1))
     r /= s
@@ -934,7 +940,7 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             a = math.radians(angle_deg)
             u,v,r = aide[:3]
             ctx = replace(ancien_ctx,pointe=(u,v),connu=True,focus=int(get(F)),exposition=int(get(E)),gain=get(gain),
-                          luminosite=get(lum),rayon_mesure=r/q)
+                          luminosite=get(lum),rayon_mesure=None,rayon_montre=r)
             if cible == 'secondaire':
                 ctx = replace(ctx,rayon_secondaire=r/q)
             changer(R if cible=='secondaire' else R2,round(r))

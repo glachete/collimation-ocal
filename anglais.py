@@ -213,6 +213,8 @@ TEXTES = [
     ('Serre {v} (horaire), serre {v} (horaire).', 'Tighten {} (clockwise), tighten {} (clockwise).'),
     ('Desserre {v} (antihoraire), desserre {v} (antihoraire).', 'Loosen {} (counterclockwise), loosen {} (counterclockwise).'),
     ('Garde le tube immobile.', 'Keep the tube still.'),
+    ('Bord du secondaire illisible à l’écran. Lâche les vis et attends : je mesure tout seul.',
+     'Secondary edge not readable on screen. Let go of the screws and wait: I measure by myself.'),
     ('Clique sur Contrôler après correction.', 'Click Check after correcting.'),
     ('Lâche la vis, puis clique OK.', 'Let go of the screw, then click Resume.'),
     ('Contrôle final, sans geste.', 'Final check, hands off.'),

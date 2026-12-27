@@ -2,20 +2,21 @@
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.13'
-VERSION = '0.1.0-beta.22'
+ANDROID = '0.9.14'
+VERSION = '0.1.0-beta.23'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Secondaire illisible pendant le réglage de B et C : plus de consigne figée. Lâche les vis, la mesure part seule.',
+     'Secondary not readable while adjusting B and C: no more frozen instructions. Let go, it measures by itself.'),
     ('Test A B C plus doux : on desserre d’un côté ce qu’on serre de l’autre, le secondaire reste tenu.',
      'Gentler Test A B C: you loosen on one side what you tighten on the other, so the secondary stays held.'),
-    ('Un bord que tu valides ou que tu pointes est gardé : le programme ne le refuse plus.',
-     'An edge you confirm or point is kept: the program no longer rejects it.'),
-    ('Bord difficile à voir : une note te propose une feuille blanche. Le secondaire est aussi mieux reconnu.',
-     'Edge hard to see: a note suggests a sheet of white paper. The secondary is also recognised better.'),
+    ('Un cercle montré à la main sert de point de départ : seule une vraie mesure le confirme.',
+     'A circle you point by hand is a starting point: only a real measurement confirms it.'),
     ('À l’essai dans le même ZIP : une version directe sans OcalQt, pour Windows, Linux et Mac.',
      'For testing in the same ZIP: a direct version without OcalQt, for Windows, Linux and Mac.'),
 )
@@ -33,6 +34,7 @@ IMAGE = re.compile(r'OCAL .{1,40} image \((\d{3,5}), (\d{3,5})\) curseurs ')
 CURSEUR = re.compile(r"'Camera Parameters/(Gain|Exposure|Brightness|Focus)': (?:(None)|\{'min': (-?\d{1,6}), 'max': (-?\d{1,6}))")
 LIEU = re.compile(r'\s*File ".*?([a-z_]{2,30}\.py)", line (\d{1,5}), in ([a-z_]{1,40}|<module>)\s*$')
 DERNIERS = 6
+DEMARRAGE = ('saisie du telescope', 'ouverture de la fenetre OCAL', 'lecture des reglages', 'ouverture de la camera', 'camera ouverte')
 SYSTEME = re.compile(r'Systeme ((?:windows|linux)(?: [A-Za-z0-9.?-]{1,20}){1,3})')
 CAPTURE = re.compile(r'Capture (\d{3,5}) x (\d{3,5}), (\d{1,3}\.\d\d) s par image')
 PO_VU = re.compile(r'Porte-oculaire : centre capteur (\d{1,4}\.\d\d) (\d{1,4}\.\d\d), rayon (\d{1,4}\.\d), X/Y OcalQt \((-?\d{1,4}), (-?\d{1,4})\)')
@@ -58,7 +60,7 @@ def resume(lignes):
     bilan = {'version': VERSION, 'python_export': '%d.%d' % sys.version_info[:2], 'seance': None}
     trace = False
     for ligne in lignes:
-        if not re.match(r'^\d\d:\d\d:\d\d ', ligne):
+        if not re.match(r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9] ', ligne):
             genre, _, suite = ligne.partition(':')
             lieu = LIEU.match(ligne)
             if trace and lieu and (ICI / lieu[1]).exists():     # fichiers du programme seulement
@@ -74,10 +76,19 @@ def resume(lignes):
         if texte.startswith(('Depart : affichage ', '=' * 20)):
             avant = bilan['seance'] if texte.startswith('Depart') else None
             bilan['seance'] = {'bords': {}, 'vis': {}, 'erreurs': [], 'trois_references': False}
-            bilan['seance'].update({k: avant[k] for k in ('systeme', 'materiel') if avant and k in avant})
+            bilan['seance'].update({k: avant[k] for k in ('systeme', 'materiel', 'demarrage', 'demarrage_heure') if avant and k in avant})
         s = bilan['seance']
         if s is None:
             continue
+        # Dernier événement dans l'ordre du journal, y compris au passage de minuit.
+        s['derniere_heure'] = ligne[:8]
+        s.setdefault('etat_fin', 'en_cours')
+        if (texte.startswith('Traceback (most recent call last)') or
+                (texte.startswith('Arret ') and texte != 'Arret demande') or
+                texte.split(':', 1)[0] in ERREURS):
+            s['etat_fin'] = 'erreur'
+        elif texte in ('Camera liberee par Stop', 'OcalQt ferme avec Stop', 'Session terminee') and s['etat_fin'] != 'erreur':
+            s['etat_fin'] = 'arrete'
         b = BORD.fullmatch(texte)
         v = VIS.fullmatch(texte)
         m, i = MATERIEL.fullmatch(texte), IMAGE.match(texte)
@@ -94,6 +105,8 @@ def resume(lignes):
         elif i:
             s['image'] = [int(i[1]), int(i[2])]
             s['curseurs'] = {n: 'absent' if rien else [int(a), int(b)] for n, rien, a, b in CURSEUR.findall(texte)}
+        elif texte.startswith('Demarrage ') and texte[10:] in DEMARRAGE:
+            s['demarrage'], s['demarrage_heure'] = texte[10:], ligne[:8]
         elif SYSTEME.fullmatch(texte):
             s['systeme'] = SYSTEME.fullmatch(texte)[1]
         elif CAPTURE.fullmatch(texte):
@@ -143,6 +156,11 @@ def exporter(dossier=ICI):
         rapport = resume(f)
     if rapport['seance'] is None:
         raise ValueError('Aucune séance identifiable dans le journal.')
+    heure = rapport['seance'].pop('demarrage_heure', None)
+    if heure:                           # clic trop rapide, ou vraiment bloque ?
+        h, m, s = map(int, heure.split(':'))
+        t = time.localtime()
+        rapport['seance']['demarrage_secondes'] = (t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec - h * 3600 - m * 60 - s) % 86400
     sortie = dossier / 'Diagnostic-OCAL.json'
     sortie.write_text(json.dumps(rapport, indent=2, ensure_ascii=False), encoding='utf8')
     return sortie

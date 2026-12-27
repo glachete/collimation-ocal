@@ -1163,6 +1163,23 @@ class Guide:
                 return None
         return self.repere_ocal(mesure)
 
+    def valider_pointage(self, med):
+        """Le dessin devient une référence après la série stable, jamais sur une seule image."""
+        from dataclasses import replace
+        ctx = self.ctx_ocal
+        r = med[2]
+        sec = self.cible == 'secondaire'
+        cle = 'secondaire_tissu' if sec else 'primaire'
+        ctx = replace(ctx, rayon_montre=None, rayon_mesure=r/ctx.facteur)
+        if sec:
+            ctx = replace(ctx, rayon_secondaire=r/ctx.facteur)
+            primaire = self._contextes_ocal.get('primaire')
+            if primaire is not None:
+                self._contextes_ocal['primaire'] = replace(primaire, vert_reference=round(r), plafond=round(r)+.5)
+        self.put(R if sec else R2, round(r))
+        self._contextes_ocal[cle] = self.ctx_ocal = ctx
+        log('Pointage confirmé sur capteur', self.cible, r)
+
     def etapes_stable(self, n=7):
         """Mesure de controle, main retiree : mediane de n images ; centre a 1 px pres et rayon a 1,5 px pres."""
         c = self.cible
@@ -1181,6 +1198,9 @@ class Guide:
                     vals.append(m[c])
             if vals is None:
                 continue
+            provisoire = getattr(getattr(self, 'ctx_ocal', None), 'montre', False) is True
+            if not vals and provisoire:
+                raise FX.ContourIllisible('Mesure du bord instable')
             if not vals and isinstance(self.flux, FX.Flux):
                 self.dire(PHRASES['perdu'], garder=False)
                 if not self.attendre_lache(None):
@@ -1191,6 +1211,8 @@ class Guide:
                 a = np.array(vals, dtype=float)
                 if np.ptp(a[:, :2], axis=0).max() <= 1.0 and np.ptp(a[:, 2]) <= 1.5:
                     med = tuple(float(x) for x in np.median(a, axis=0))
+                    if provisoire:
+                        self.valider_pointage(med)
                     log('Stable %s gd %.2f hb %.2f r %.1f' % (c, *med))
                     self.ui.dist('%s : %+.1f / %+.1f px' % (c, med[0], med[1]))
                     return {'primaire': None, 'secondaire': None, c: med}
@@ -2396,17 +2418,22 @@ class Guide:
             return
         self.mo = mesure_ocal
         self._reflet_seance = None
+        log('Demarrage saisie du telescope')      # derniere etape atteinte, reprise par le rapport (27/12)
         if not self.telescope_connu():
             return
         self.annoncer()                         # centrage et mises au point des l'ouverture (utilisateur, 18/12)
         if self.w is None:
+            log('Demarrage ouverture de la fenetre OCAL')
             self.w = o.fenetre()
             self.poignee = self.w.NativeWindowHandle
             if ARRET.is_set():
                 return
+            log('Demarrage lecture des reglages')
             self.r = o.reglages(self.w)
             self.ranger_ocalqt(False)
+        log('Demarrage ouverture de la camera')
         self.ouvrir_camera()
+        log('Demarrage camera ouverte')
         self.focus_fait, self.etape_dite = set(), None
         affichage = {k: self.get(k) for k in [Z, F, E] + OVER}
         camera = {k: self.get(k) for k in (GAIN, LUM, AF, AE)}
@@ -3194,7 +3221,14 @@ class GuideOeil(Guide):
                 for cible in ('primaire', 'secondaire'):
                     if not self.preparer(cible):
                         return False
-                    m[cible] = self.etapes_stable()[cible]
+                    try:
+                        m[cible] = self.etapes_stable()[cible]
+                    except FX.ContourIllisible:
+                        if getattr(getattr(self, 'ctx_ocal', None), 'montre', False) is not True:
+                            raise
+                        log('Pointage en attente', cible)
+                if len(m) != 2:
+                    m = {}
             except FX.ContourIllisible as exc:
                 log('Bord illisible', exc)
                 m = {}
@@ -3286,6 +3320,10 @@ class GuideOeil(Guide):
         log('Affichage OcalQt : exposition', v, {k: round(float(n), 2) for k, n in notes.items()})
         self.put(E, v)
 
+    def pointage_en_attente(self):
+        return any(getattr(ctx, 'montre', False) is True
+                   for ctx in getattr(self, '_contextes_ocal', {}).values())
+
     def regler_a_l_oeil(self, phrase, test=False):
         """Image d'OcalQt pour utilisateur, petite fenetre a jour a chaque image. Rend 'ok' ou 'stop'.
         test : seulement le test des vis A, B et C ; rend 'appris' ou 'annule'."""
@@ -3299,8 +3337,12 @@ class GuideOeil(Guide):
         serie = PO.Stabilite(4, 1.8)
         position = PO.Stabilite(3, .5)
         centrage = PO.Stabilite(3, .5)
+        attente = PO.Stabilite(4, 3.)               # vis lâchées : le capteur relit le bord perdu
+        connu, repere_xy, bouge = getattr(self, 'bord_capteur', None), None, 0
         # Après un désaccord écran/capteur, éviter une boucle automatique sans geste.
-        auto = phrase != 'oeil_encore'
+        # Bord montré, pas encore confirmé : les flèches viennent de l'image du moment, le capteur validera ; il ne repart
+        # pas seul tant que rien n'a bougé.
+        auto = phrase != 'oeil_encore' and not self.pointage_en_attente()
         origine = None
         self.dire(PHRASES[phrase])
         if test or (not vis.appris and phrase == 'oeil' and not isinstance(getattr(self, 'source', None), FX.Flux)):         # une seule fois par telescope
@@ -3357,9 +3399,15 @@ class GuideOeil(Guide):
             bord = m['noir'][:2] if 'noir' in m else None
             # Bord noir illisible a l'ecran (19/12) : le dernier controle du capteur fait foi, sinon aucune vis n'est
             # conseillee et « Controler » tourne en rond. Le passage a l'etape 4 reste decide par le capteur.
-            fige = bord is None and xy is not None and not lecon and getattr(self, 'bord_capteur', None) is not None
+            # Il ne vaut que tant que rien n'a bougé : ensuite B et C restaient sur l'ancien écart (testeur, 27/12).
+            if bord is not None and xy is not None:
+                connu, repere_xy, bouge = bord, xy, 0
+            fige = bord is None and xy is not None and not lecon and connu is not None
             if fige:
-                bord = self.bord_capteur
+                bord = connu
+                repere_xy = xy if repere_xy is None else repere_xy
+                if bouge < 2:                       # deux images de suite, pas un sursaut de lecture
+                    bouge = bouge + 1 if np.max(np.abs(np.subtract(xy, repere_xy))) > 1. else 0
             if lecon:
                 serie.ajouter(horloge(), None)
                 position.ajouter(horloge(), None)
@@ -3383,6 +3431,20 @@ class GuideOeil(Guide):
             # On vise plus fin que la tolerance ; « Controler » reste possible avant.
             marges = {**marges, 'disque': telescope.AFFINER * marges['disque'],
                       **(telescope.FIN if getattr(self, 'finition', False) else {})}
+            perime = fige and bouge >= 2
+            if perime and abs(connu[0]) > marges['position']:
+                self.tableau(xy, None)
+                self.montrer_vis([])
+                self.ui.msg('Bord du secondaire illisible à l’écran. Lâche les vis et attends : je mesure tout seul.')
+                serie.ajouter(horloge(), None)
+                if attente.ajouter(horloge(), xy) and attente.immobile():
+                    log('Bord du secondaire perdu, vis lachees : relu sur capteur')
+                    reponse = 'ok'
+                continue
+            attente.ajouter(0., None)
+            if perime:                              # B et C étaient bons : supposés bons, le capteur tranchera
+                bord, dedans = (0., 0.), PO.bords_ok(xy, (0., 0.), telescope.marges())
+                fines = PO.marges_fines(xy, bord, telescope.FIN)
             if not auto and xy is not None and bord is not None:
                 courant = np.array([*xy, *bord])
                 if origine is None:
@@ -3394,20 +3456,21 @@ class GuideOeil(Guide):
             # Indications provisoires sur l'écran, contrôle sur capteur avant l'étape 4.
             s1 = position.ajouter(instant, bord[:1] if bord is not None else None)
             s2 = centrage.ajouter(instant, xy)
-            self.tableau(xy, bord, stable=(s1, s2, stable))
+            self.tableau(xy, None if perime else bord, stable=(s1, s2, stable))
             # Après annulation ne pas substituer les anciens axes à une mesure.
             sens = TV.sens_abc(vis) if vis.appris else dict.fromkeys('ABC', 0)
             if xy is None or bord is None:
                 self.montrer_vis([])
             else:
                 g = (not dedans and PO.gestes(xy, bord, marges, sens)) or PO.gestes(xy, bord, fines, sens)
-                self.montrer_vis(TV.lignes_abc(vis, g, dedans, PO.par_vis(xy, bord), telescope.marges()))
+                cartes = TV.lignes_abc(vis, g, dedans, PO.par_vis(xy, bord), telescope.marges())
+                self.montrer_vis(cartes[:1] if perime else cartes)      # seul A est encore lu
             conseil = PO.conseil(xy, bord, marges, sens)
             fin = PO.conseil(xy, bord, fines, sens) if dedans else None
             if fin and 'incertain' not in fin and (conseil or not auto):
                 conseil = 'C’est bon. Pour affiner : %s' % fin
             conseil = conseil or ('Garde le tube immobile.' if auto else 'Clique sur Contrôler après correction.')
-            if fige and not PO.bords_ok(xy, bord, marges):
+            if fige and not auto and not PO.bords_ok(xy, bord, marges):
                 conseil += ' Puis clique sur Contrôler.'
             self.ui.msg(conseil)
             if stable and auto:
@@ -3495,6 +3558,7 @@ def main():
                 g.w.Maximize()
             except Exception as exc:
                 log('Fin du rangement', exc)
+        log('Session terminee')
 
 
 if __name__ == '__main__':
