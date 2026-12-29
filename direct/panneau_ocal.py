@@ -199,7 +199,8 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
 
     for i, (texte, ok) in enumerate(vis):
         k, r = i % rang, i // rang
-        lc = (L - 2 * m - trou * (rang - 1)) / rang
+        nr = min(rang, len(vis) - r * rang)         # derniere rangee : ses cases prennent toute la largeur
+        lc = (L - 2 * m - trou * (nr - 1)) / nr
         x, y0 = m + k * (lc + trou), y + r * (hv + trou)
         etat = {True: VERT, False: ROUGE, None: GRIS}[ok]
         nom, _, reste = texte.partition('   ')
@@ -209,11 +210,12 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
         valeur, _, sens = reste.partition('   ')
         c.texte(x + lc / 2, y0 + 22, nom, 18, TEXTE, ancre='mm')
         c.texte(x + lc / 2, y0 + 57, valeur.replace('.', ','), 38, etat, True, 'mm')
-        decale = 0
+        decale, discret = 0, sens[:1] == '('          # pas encore son tour : sens en gris, sans surbrillance
+        sens = sens.strip('()')
         if sens[:1] in ('↻', '↺'):
             horaire, sens, decale = sens[0] == '↻', sens[1:].strip(), 14
-            c.fleche(x + lc / 2 + decale - large(sens, 18, True) / 2 - 18, y0 + 93, 10, horaire, CYAN)
-        c.texte(x + lc / 2 + decale, y0 + 93, sens or ('bon' if ok else ''), 18, BLANC if sens else etat, bool(sens), 'mm')
+            c.fleche(x + lc / 2 + decale - large(sens, 18, True) / 2 - 18, y0 + 93, 10, horaire, GRIS if discret else CYAN)
+        c.texte(x + lc / 2 + decale, y0 + 93, sens or ('bon' if ok else ''), 18, GRIS if discret else BLANC if sens else etat, bool(sens) and not discret, 'mm')
     y += nv * (hv + trou)
 
     if lignes:

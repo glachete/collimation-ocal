@@ -70,6 +70,19 @@ def cote_hauteur(hb):
     return 'vers l’ouverture du tube' if hb > 0 else 'vers le primaire'
 
 
+def sens_hauteur(hb):
+    """Ou doit aller le secondaire (29/12). Monter = vers l'ouverture du tube. Jamais de sens pour la vis centrale."""
+    return 'descends' if hb > 0 else 'monte'
+
+
+def conseil_hauteur(bord, limite):
+    """Manuel p. 20 : la hauteur vient apres B, C, la rotation et A, puis on les refait. None si elle est bonne."""
+    if bord is None or not np.isfinite(bord[1]) or abs(bord[1]) <= limite:
+        return None
+    return ('%s le secondaire avec la vis centrale, en tenant le support. Puis refais B et C, la rotation et A.'
+            % sens_hauteur(bord[1]).capitalize())
+
+
 def bilan_hauteur(hb, limite, fin=1.):
     """Phrase de fin : de combien et de quel cote le secondaire reste decale (utilisateur, 19/12). Vide sous la precision."""
     if hb is None or not np.isfinite(hb) or abs(hb) <= fin:
@@ -80,7 +93,7 @@ def bilan_hauteur(hb, limite, fin=1.):
 
 def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=None):
     """Ecarts et tolerances donnes par vis. vis : {'1': px, ...} du primaire si ses directions sont connues."""
-    s1, s2, s3 = stable if isinstance(stable, tuple) else (stable,)*3
+    s1, s2, _ = stable if isinstance(stable, tuple) else (stable,)*3
 
     def ligne(titre, valeurs, limite, pret=True, texte='%s px'):
         if valeurs is None or not np.isfinite(valeurs).all():
@@ -93,16 +106,12 @@ def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=N
                      'B et C · %s px')
     centre = ligne('2  Disque · rouge', None if disque is None else (disque[1], disque[0]), marges['disque'],
                    s2 and position[2] is True, 'A %s · support %s px')
-    hauteur = ligne('3  Hauteur · vert', None if bord is None else bord[1:2], marges['position'],
-                    s3 and centre[2] is True)
-    if hauteur[2] is False:             # alerte seule, jamais bloquante, pas de consigne sur la vis centrale
-        hauteur = (hauteur[0], hauteur[1].partition('  ')[0] + '  ' + cote_hauteur(bord[1]), None)
     rayon = None if reflet is None else (float(np.hypot(*reflet)),)
-    primaire = ligne('4  Primaire · bleu', rayon, marges['primaire'], confirme and centre[2] is True)
+    primaire = ligne('3  Primaire · bleu', rayon, marges['primaire'], confirme and centre[2] is True)
     if vis and rayon and primaire[1] != '—':         # la vis la plus loin du but
         n = max(vis, key=vis.get)
         primaire = (primaire[0], 'Vis %s · %s px  max %s px' % (n, px(vis[n]), px(marges['primaire'])), primaire[2])
-    return [position, centre, hauteur, primaire]
+    return [position, centre, primaire]          # hauteur : sa propre case (29/12)
 
 
 def bords_ok(disque, bord, marges, bruit=0.):
@@ -143,6 +152,16 @@ def gestes(disque, bord, marges, sens=None, avant=()):
     if n == 'support':
         return {'support': (abs(disque[0]), 1 if disque[0] < 0 else -1)}
     return {'A': (abs(disque[1]), (1 if disque[1] < 0 else -1) * s['A'])}
+
+
+def sens_tous(disque, bord, sens=None, fin=1.):
+    """{vis: +1 / -1} de chaque case, meme si ce n'est pas encore son tour (29/12). Rien sous la precision de lecture
+    ni quand le sens de la vis est incertain."""
+    zero, large = (0., 0.), {'position': fin, 'disque': fin}
+    out = {}
+    for d, b in ((zero, bord), ((disque[0], 0.), zero), ((0., disque[1]), zero)):
+        out.update({n: v for n, (_, v) in gestes(d, b, large, sens).items() if v})
+    return out
 
 
 def conseil(disque, bord, marges, sens=None, avant=()):
