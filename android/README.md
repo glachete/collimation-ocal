@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.20 · bêta
+# Collimation OCAL · Android 0.9.21 · bêta
 
 [English below](#english)
 
@@ -6,11 +6,12 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.20 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.21 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
-- Réglage du primaire : la lumière n’est réglée de nouveau que si elle change vraiment.
+- Réglage du primaire : le réticule se place et se valide seul sur l’araignée. Trop décalé, tu choisis de corriger ou de valider quand même. L’écart du reflet ne saute plus quand rien ne bouge, et la fin résume les étapes passées sans validation.
+- Réglage du primaire : la lumière n’est réglée de nouveau que si elle change vraiment, et une image trop sombre ou trop claire n’est plus mesurée.
 - Un réglage du secondaire trop difficile ? « Passer ce réglage » le laisse tel quel et passe au suivant. Déconseillé : l’écart restant est rappelé à la fin.
 - Secondaire : une case par geste, dans l’ordre du manuel OCAL : B, C, rotation, A, hauteur. Les autres cases donnent déjà leur sens, en gris.
 - La hauteur du secondaire dit s’il doit monter ou descendre, en dernier, et tu choisis de la corriger ou de continuer.
@@ -41,11 +42,12 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.20 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.21 still needs testing on a phone.
 
 New, same as on PC:
 
-- Primary adjustment: the light is only set again if it really changes.
+- Primary adjustment: the reticle aligns itself with the spider and validates itself. If it is too far off, you choose to correct it or accept it anyway. The reflection offset is steady when nothing moves, and the end message lists steps passed without validation.
+- Primary adjustment: the light is only set again if it really changes, and an image that is too dark or too bright is no longer measured.
 - A secondary setting is too hard? “Skip this setting” leaves it as it is and moves on. Not recommended: the remaining offset is shown at the end.
 - Secondary: one box per movement, in the OCAL manual order: B, C, rotation, A, height. The other boxes already show their direction, in grey.
 - The secondary height says whether to raise or lower it, last, and you choose to correct it or continue.
