@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.19'
-VERSION = '0.1.0-beta.27'
+ANDROID = '0.9.20'
+VERSION = '0.1.0-beta.28'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Réglage du primaire : l’écran ne bascule plus sans fin entre l’araignée et le reflet de l’OCAL. La lumière n’est réglée de nouveau que si elle change vraiment.',
+     'Primary adjustment: the screen no longer keeps switching between the spider and the OCAL reflection. The light is only set again if it really changes.'),
     ('Un réglage du secondaire trop difficile ? « Passer ce réglage » le laisse tel quel et passe au suivant. Déconseillé : l’écart restant est rappelé à la fin.',
      'A secondary setting is too hard? “Skip this setting” leaves it as it is and moves on. Not recommended: the remaining offset is shown at the end.'),
     ('Secondaire : une case par geste, dans l’ordre du manuel OCAL : B, C, rotation, A, hauteur. Les autres cases donnent déjà leur sens, en gris.',
      'Secondary: one box per movement, in the OCAL manual order: B, C, rotation, A, height. The other boxes already show their direction, in grey.'),
     ('La hauteur du secondaire dit s’il doit monter ou descendre, en dernier, et tu choisis de la corriger ou de continuer.',
      'The secondary height says whether to raise or lower it, last, and you choose to correct it or continue.'),
-    ('Le réglage ne bascule plus d’une vue à l’autre : il attend plusieurs images stables, et te prévient quand la mesure hésite.',
-     'The adjustment no longer jumps between views: it waits for several stable images and tells you when the measurement keeps changing.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

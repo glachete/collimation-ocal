@@ -1937,6 +1937,7 @@ class Guide:
             i = max(vus, key=lambda n: lus[n]) if vus else i
         regler(ech[i])
         log('Reflet : pose', ech[i], 'lumiere', {ech[n]: lus[n] for n in lus})
+        self._niveau_reflet = lus.get(i)    # repere de lumiere de l'etape 4
         if garder:
             return ech[i], *garder
 
@@ -2068,7 +2069,9 @@ class Guide:
         fenetre = tr('OCAL en direct')          # nom garde jusqu'au bout, meme si la langue change
         suite, sombre = deque(maxlen=12), False
         vue_a_jour = doute = False
-        niv0, hors, essais, dernier = None, 0, 0, horloge()
+        # Repere pris pendant le reglage, jamais sur la premiere image : elle peut encore porter la pose sombre de l'araignee
+        # (29/12 : 36 au lieu de 114, l'image etait reglee de nouveau sans fin).
+        niv0, hors, essais, dernier = getattr(self, '_niveau_reflet', None), 0, 0, horloge()
 
         def refaire(complet):
             """La lumiere a change ou le reflet tremble : regler de nouveau les curseurs, sans rien demander."""
@@ -2083,7 +2086,7 @@ class Guide:
             else:
                 self._reflet_seance = None
             poser(focus, pose)
-            niv0, hors, dernier = None, 0, horloge()
+            niv0, hors, dernier = self._niveau_reflet, 0, horloge()
             t = dernier - 9                             # la vue de l'araignee est reprise aussitot
 
         def consigne(texte='Centre le reflet de l’OCAL dans le bleu.'):
@@ -2199,6 +2202,9 @@ class Guide:
                     suite.clear()
                     serie.ajouter(horloge(), None)
                     pret = confirme = vue_a_jour = False
+                    continue
+                if change and niv is not None:      # image d'une autre pose : elle ne compte pas dans la mesure
+                    montrer_direct(im, d)
                     continue
             if tache:
                 perdu = False
