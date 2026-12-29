@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.15 · bêta
+# Collimation OCAL · Android 0.9.16 · bêta
 
 [English below](#english)
 
@@ -6,10 +6,13 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.15 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). Les essais sur Pixel 8 avec OCAL 4.1 et Newton 356/1650 concernent les versions antérieures. La 0.9.16 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
+- Le geste demandé ne saute plus d’une vis à l’autre. Au secondaire, l’ordre est celui du manuel OCAL : B et C, puis la rotation, puis A. Si la mesure hésite, l’application le dit.
+- Un primaire parti loin est retrouvé et suivi, même coupé par le bord du secondaire.
+- Le rapport montre le bord qui échoue et de combien sa lecture bouge.
 - Au test des vis, nomme tes vis comme tu veux : l’ordre n’a pas d’importance. Garde ces noms pour le réglage.
 - Plusieurs télescopes ? **Mes tubes** rappelle celui que tu choisis, sans rien réapprendre.
 - Un bord mal montré à la main ? **Remontrer** permet de le refaire pendant le réglage.
@@ -34,10 +37,13 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.15 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Previous versions tested on a Pixel 8 with OCAL 4.1 and a 356/1650 Newtonian. Version 0.9.16 still needs testing on a phone.
 
 New, same as on PC:
 
+- The requested movement no longer jumps between screws. The secondary follows the OCAL manual order: B and C, then the rotation, then A. If the measurement keeps changing, the app says so.
+- A primary that moved far away is found and followed, even when cut by the secondary edge.
+- The report shows the edge that fails and how much its reading moves.
 - In the screw test, name your screws as you like: the order does not matter. Keep those names for the adjustment.
 - Several telescopes? **My telescopes** recalls the one you choose, with nothing to learn again.
 - Showed an edge badly by hand? **Show again** lets you redo it during the adjustment.
