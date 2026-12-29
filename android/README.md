@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.18 · bêta
+# Collimation OCAL · Android 0.9.19 · bêta
 
 [English below](#english)
 
@@ -6,10 +6,11 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.18 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.19 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
+- Un réglage du secondaire trop difficile ? « Passer ce réglage » le laisse tel quel et passe au suivant. Déconseillé : l’écart restant est rappelé à la fin.
 - Secondaire : une case par geste, dans l’ordre du manuel OCAL : B, C, rotation, A, hauteur. Les autres cases donnent déjà leur sens, en gris.
 - La hauteur du secondaire dit s’il doit monter ou descendre, en dernier, et tu choisis de la corriger ou de continuer.
 - Le geste demandé ne saute plus d’une vis à l’autre. Au secondaire, l’ordre est celui du manuel OCAL : B et C, puis la rotation, puis A. Si la mesure hésite, l’application le dit.
@@ -39,10 +40,11 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.18 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.19 still needs testing on a phone.
 
 New, same as on PC:
 
+- A secondary setting is too hard? “Skip this setting” leaves it as it is and moves on. Not recommended: the remaining offset is shown at the end.
 - Secondary: one box per movement, in the OCAL manual order: B, C, rotation, A, height. The other boxes already show their direction, in grey.
 - The secondary height says whether to raise or lower it, last, and you choose to correct it or continue.
 - The requested movement no longer jumps between screws. The secondary follows the OCAL manual order: B and C, then the rotation, then A. If the measurement keeps changing, the app says so.
