@@ -84,3 +84,74 @@ def lire(im, centre, rayon, ovale=False, signe=0, portee=LOIN, marge=RAYON):
             _, (c, appui, nettete, deforme), s = max(vus, key=lambda a: a[0])
             return (centre[0] + c[0], centre[1] + c[1], c[2]), appui, nettete, s, deforme
     raise ValueError('Bord non vu pres du cercle connu')
+
+
+def _cercle(P, tol):
+    x, y = np.array(P, float).T
+    A, k = np.c_[x, y, np.ones(len(x))], np.ones(len(x), bool)
+    for _ in range(15):
+        q = np.linalg.lstsq(A[k], (x**2 + y**2)[k], rcond=None)[0]
+        cx, cy = q[0] / 2, q[1] / 2
+        r = np.sqrt(max(q[2] + cx**2 + cy**2, 0))
+        e = abs(np.hypot(x - cx, y - cy) - r)
+        k = e <= max(tol, 2.5 * np.median(e))
+    return cx, cy, r, float(k.mean())
+
+
+def disque_loin(gris, cx, cy, s, rayon, marge_rayon):
+    """(x, y, rayon, part lue) du reflet du primaire, ou qu'il soit dans la vue, meme coupe par le bord du secondaire.
+    28/12 : parti a 138 px du centre, il etait cherche seulement autour du centre et le bord du secondaire prenait sa place.
+    Chaque point du bord clair designe le centre a un rayon connu de la ; le vrai centre est celui que designent le plus de points."""
+    k = min(1., 240. / (rayon * s))                  # le calcul ne depend pas de la taille de la vue
+    g = cv2.GaussianBlur(cv2.resize(gris, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), (0, 0), 1.5)
+    r, gx, gy = rayon * s * k, cv2.Sobel(g, cv2.CV_32F, 1, 0, scale=.125), cv2.Sobel(g, cv2.CV_32F, 0, 1, scale=.125)
+    force = np.hypot(gx, gy)
+    y, x = np.nonzero(force > max(1.5, .12 * float(np.percentile(force, 99.8))))
+    if len(x) < 100:
+        return None
+    u, v = gx[y, x] / force[y, x], gy[y, x] / force[y, x]       # vers le clair
+    votes = np.zeros((g.shape[0] // 4 + 1, g.shape[1] // 4 + 1), 'f')
+    for f in (.97, 1., 1.03, 1.06):       # la mise au point sur le secondaire grossit le primaire
+        a, b = np.round((x + u * r * f) / 4).astype(int), np.round((y + v * r * f) / 4).astype(int)
+        bon = (a >= 0) & (b >= 0) & (a < votes.shape[1]) & (b < votes.shape[0])
+        np.add.at(votes, (b[bon], a[bon]), 1.)
+    votes = cv2.GaussianBlur(votes, (0, 0), 1.2)
+    b, a = np.unravel_index(votes.argmax(), votes.shape)
+    px, py = 4. * a, 4. * b
+    t = np.deg2rad(np.arange(0, 360, 3))
+    q = r
+    for marge in (.1, .06, .05):
+        rs = np.arange(q * (1 - marge), q * (1 + marge), .5)
+        X, Y = px + rs * np.cos(t)[:, None], py + rs * np.sin(t)[:, None]
+        d = np.gradient(cv2.remap(g, X.astype('f'), Y.astype('f'), 1, borderMode=cv2.BORDER_REPLICATE), axis=1)
+        j = d.argmin(1)
+        lu = (d[np.arange(len(t)), j] < -.7) & (j > 0) & (j < len(rs) - 1)
+        P = np.c_[X[np.arange(len(t)), j], Y[np.arange(len(t)), j]]
+        P, tl = P[(lu)], t[lu]
+        if len(P) < 40:
+            return None
+        px, py, q, _ = _cercle(P, 2.)
+    e = abs(np.hypot(P[:, 0] - px, P[:, 1] - py) - q) < 2.5
+    # un tiers du tour au moins, et de deux cotes opposes : un arc seul ne fixe pas le centre
+    quarts = {int(v // (np.pi / 3)) for v in tl[e]}
+    if e.sum() < 44 or not any((c + 3) % 6 in quarts for c in quarts) or abs(q / r - 1) > marge_rayon:
+        return None
+    return (px / k - cx) / s, (cy - py / k) / s, q / k / s, float(e.sum()) / len(t)
+
+
+def primaire_loin(im, centre, rayon, marge=RAYON, axe=None):
+    """Comme lire, pour un reflet du primaire parti loin de sa place connue. Jamais tout pres : la, c'est une main qui
+    cache le bord, et lire a raison de refuser. axe : centre du porte-oculaire ; loin de lui, le bord du secondaire coupe
+    le reflet, qui reste lu a sa nouvelle place (29/12 : lu une image, perdu la suivante)."""
+    c = disque_loin(im.astype('f').mean(2), *centre, 1., rayon, marge)
+    if c is None:
+        raise ValueError('Bord non vu pres du cercle connu')
+    x, y, r = centre[0] + c[0], centre[1] - c[1], c[2]
+    if max(np.hypot(x - a, y - b) for a, b in (centre, axe or centre)) <= PRES:
+        raise ValueError('Bord non vu pres du cercle connu')
+    polaire = M.deplier(M.fusion([im]), (x - .5, y - .5))
+    j = int(round(r / M.P))
+    if j + 6 >= polaire.shape[1]:
+        raise ValueError('Bord hors champ')
+    chute = -np.gradient(polaire, axis=1)[:, j - 5:j + 6].min(1)
+    return (x, y, r), c[3], float(np.median(np.sort(chute)[-int(max(1, c[3] * len(chute))):])), -1, 0.

@@ -7,8 +7,13 @@ x > 0 a droite, y > 0 en haut :
 import cv2
 import numpy as np
 
+import bord_connu as BC
 import bord_partiel as BP
 import tailles
+
+TAILLE = .08        # part du rayon : un cercle qui n'a pas la taille mesuree au capteur est un autre bord. La mise au point sur
+#                     le secondaire le grossit deja de 3 a 6 % (series de dix telescopes)
+LOIN = .06          # part du rayon : au-dela, le reflet peut etre coupe par le bord du secondaire
 
 
 def cercle(P, tol=3.):
@@ -26,6 +31,13 @@ def cercle(P, tol=3.):
 def ovale(guide):
     c = getattr(guide, '_contextes_ocal', {}).get('secondaire_tissu')
     return (getattr(c, 'ovale', None) or 0.) * tailles.facteur_seance(guide, 'secondaire')
+
+
+def rayon_primaire(guide):
+    """Rayon du reflet du primaire en px capteur : mesure de la seance, sinon taille apprise. None si inconnu."""
+    c = getattr(guide, '_contextes_ocal', {}).get('primaire')
+    r = getattr(c, 'rayon_montre', None) or (getattr(c, 'rayon_mesure', None) or 0.) * tailles.facteur_seance(guide, 'primaire')
+    return r or (tailles.lire() or {}).get('primaire')
 
 
 def mesure(im, r_vert, repere=None, guide=None):
@@ -98,4 +110,28 @@ def mesure(im, r_vert, repere=None, guide=None):
                     continue
             if part > .5:                           # main ou ombre sur plus de la moitie du bord : pas de chiffre
                 out[nom] = (px - cx) / s, (cy - py) / s, ray / s, part
+    rouge = rayon_primaire(guide) if guide is not None else None
+    if rouge:
+        # Autre taille : le bord du secondaire (447 px) passait pour le primaire (374 px), 28/12. Loin du centre : le
+        # reflet est coupe, un cercle passe par les deux bords ne vaut rien.
+        if 'disque' in out and (abs(out['disque'][2] / rouge - 1) > TAILLE or np.hypot(*out['disque'][:2]) > LOIN * rouge):
+            del out['disque']
+        if 'disque' not in out:
+            loin = BC.disque_loin(gris, cx, cy, s, rouge, TAILLE)
+            if loin:
+                out['disque'] = loin
+        if 'disque' in out:                         # affine : la patte du miroir et une poutre tiraient le cercle de 2 px
+            x, y, ray, part = out['disque']
+            try:
+                (x, y, ray), part, _, _, _ = BC.lire(net, (cx + x * s, cy - y * s), ray * s, False, -1, BC.PRES)
+                out['disque'] = (x - cx) / s, (cy - y) / s, ray / s, part
+            except ValueError:
+                pass                                # coupe ou en partie cache : le cercle precedent reste
+    if getattr(guide, '_contextes_ocal', {}).get('secondaire_tissu') is not None:
+        try:                                        # bord connu, comme au capteur : le reflet du primaire le touche parfois
+            (x, y, ray), appui, _, _, _ = BC.lire(net, (cx, cy), r_vert * s, True, 0, round(BC.PRES * max(s, 1.)))
+            if abs(ray / s / r_vert - 1) < .02:
+                out['noir'] = (x - cx) / s, (cy - y) / s, ray / s, appui
+        except ValueError:
+            pass
     return out

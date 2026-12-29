@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.15'
-VERSION = '0.1.0-beta.24'
+ANDROID = '0.9.16'
+VERSION = '0.1.0-beta.25'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Test des vis : nomme tes vis comme tu veux, l’ordre n’a pas d’importance. Garde ces noms pour le réglage.',
-     'Screw test: name your screws as you like, the order does not matter. Keep those names for the adjustment.'),
-    ('Plusieurs télescopes : « Mes tubes » rappelle celui que tu choisis, sans rien réapprendre.',
-     'Several telescopes: "My telescopes" recalls the one you choose, with nothing to learn again.'),
-    ('Un bord mal montré à la main ? « Remontrer » permet de le refaire pendant le réglage.',
-     'Pointed an edge badly by hand? "Show again" lets you redo it during the adjustment.'),
-    ('À l’essai dans le même ZIP : une version directe sans OcalQt, pour Windows, Linux et Mac.',
-     'For testing in the same ZIP: a direct version without OcalQt, for Windows, Linux and Mac.'),
+    ('Le réglage ne bascule plus d’une vue à l’autre : il attend plusieurs images stables, et te prévient quand la mesure hésite.',
+     'The adjustment no longer jumps between views: it waits for several stable images and tells you when the measurement keeps changing.'),
+    ('Un bord ne se lit pas ? La mesure de l’autre est gardée, et le programme dit lequel pose problème.',
+     'One edge cannot be read? The other measurement is kept, and the program says which one is the problem.'),
+    ('Secondaire dans l’ordre du manuel OCAL : B et C, puis la rotation, puis A. Un primaire parti loin est retrouvé et suivi.',
+     'Secondary in the OCAL manual order: B and C, then the rotation, then A. A primary that moved far away is found and followed.'),
+    ('Rapport plus utile : il montre le bord qui échoue et de combien sa lecture bouge.',
+     'More useful report: it shows the edge that fails and how much its reading moves.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
@@ -39,6 +39,10 @@ SYSTEME = re.compile(r'Systeme ((?:windows|linux)(?: [A-Za-z0-9.?-]{1,20}){1,3})
 CAPTURE = re.compile(r'Capture (\d{3,5}) x (\d{3,5}), (\d{1,3}\.\d\d) s par image')
 PO_VU = re.compile(r'Porte-oculaire : centre capteur (\d{1,4}\.\d\d) (\d{1,4}\.\d\d), rayon (\d{1,4}\.\d), X/Y OcalQt \((-?\d{1,4}), (-?\d{1,4})\)')
 CENTRE = re.compile(r"Center Code lu dans OcalQt \((\d{1,4})(?:\.\d+)?, (\d{1,4})(?:\.\d+)?\) X/Y (-?\d{1,4})(?:\.\d+)? (-?\d{1,4})(?:\.\d+)?")
+_N = r'(-?\d{1,4}(?:\.\d{1,2})?)'
+STABLE = re.compile(r'Stable (primaire|secondaire) gd %s hb %s r %s' % ((_N,) * 3))
+INSTABLE = re.compile(r'Instable (primaire|secondaire) \[%s, %s, %s\]' % ((_N,) * 3))
+MAL_LU = re.compile(r'Bord mal lu (primaire|secondaire) (\d{1,2}) images sur (\d{1,2})')
 LUMIERE = re.compile(r'Lumiere : pose de base (-?\d{1,2}) gain (\d{1,4}) luminosite (\d{1,4}) fond clair (\d{1,3})/255')
 
 
@@ -126,6 +130,13 @@ def resume(lignes):
         elif texte.startswith('Panneau '):
             if langue.connu(texte[8:]):
                 s['derniers_messages'] = (s.get('derniers_messages', []) + [ligne[9:].strip()[8:]])[-DERNIERS:]
+        elif STABLE.fullmatch(texte) or INSTABLE.fullmatch(texte) or MAL_LU.fullmatch(texte):
+            # Les derniers controles : place du bord, ou de combien sa lecture bouge (29/12 : le rapport ne le disait pas).
+            c, i, l = STABLE.fullmatch(texte), INSTABLE.fullmatch(texte), MAL_LU.fullmatch(texte)
+            vu = (dict(bord=c[1], x_px=float(c[2]), y_px=float(c[3]), rayon_px=float(c[4])) if c else
+                  dict(bord=i[1], bouge_px=[float(i[2]), float(i[3]), float(i[4])]) if i else
+                  dict(bord=l[1], images_lues=int(l[2]), images=int(l[3])))
+            s['controles'] = (s.get('controles', []) + [vu])[-12:]
         elif texte.startswith('Reference impossible, '):
             s['erreurs'].append('reference_indisponible')
         elif texte.startswith('Refus '):

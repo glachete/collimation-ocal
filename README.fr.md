@@ -5,7 +5,7 @@
 Un assistant gratuit pour collimater un télescope de Newton avec le collimateur électronique OCAL, sous Windows. Une version Ubuntu est à l'essai.
 C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposition, mesure l'image de l'OCAL en direct et affiche l'écart pour chaque vis.
 
-**Version 0.1.0-beta.24 · bêta publique**
+**Version 0.1.0-beta.25 · bêta publique**
 
 | Vue dans l'OCAL | Le programme |
 |---|---|
@@ -28,11 +28,11 @@ C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposit
 
 Il faut Windows 10 ou 11, Python 64 bits 3.11 ou plus récent (l'installateur propose de l'ajouter) et OcalQt, le logiciel de l'OCAL, installé séparément.
 
-**Sans OcalQt, sous Windows, Linux ou Mac :** une version directe est à l'essai dans le dossier [direct](direct). Elle n'a encore jamais tourné avec un vrai OCAL. Lis [direct/LISEZ-MOI.txt](direct/LISEZ-MOI.txt).
+**Sans OcalQt, sous Windows, Linux ou Mac :** une version directe est à l'essai dans le dossier [direct](direct). Elle a été essayée sous Windows avec un seul OCAL (4.1), sans réglage complet pour l'instant, et jamais sous Linux ni Mac. Lis [direct/LISEZ-MOI.txt](direct/LISEZ-MOI.txt).
 
 **Sous Ubuntu :** même téléchargement. Dans le dossier, lance `bash installer-linux.sh`, puis `./lancer-collimation.sh`. OcalQt n'est pas nécessaire. Lis [LISEZ-MOI-UBUNTU.txt](LISEZ-MOI-UBUNTU.txt) : elle a seulement tourné avec une caméra simulée, jamais avec un vrai OCAL.
 
-**Sur téléphone Android :** installe [l'application 0.9.15](android/Collimation-OCAL-Android-0.9.15.apk) (bouton de téléchargement à droite de la page). Il faut Android 10 ou plus récent et un câble USB qui transmet les données. Cette version est à l'essai : elle a tourné en simulation, pas encore sur un téléphone. Lis [android/README.md](android/README.md).
+**Sur téléphone Android :** installe [l'application 0.9.16](android/Collimation-OCAL-Android-0.9.16.apk) (bouton de téléchargement à droite de la page). Il faut Android 10 ou plus récent et un câble USB qui transmet les données. Cette version est à l'essai : elle a tourné en simulation, pas encore sur un téléphone. Lis [android/README.md](android/README.md).
 
 Lis [LISEZ-MOI.txt](LISEZ-MOI.txt) avant le premier essai.
 

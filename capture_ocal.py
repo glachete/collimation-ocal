@@ -24,6 +24,25 @@ def retenir(g, G, cible, im, phase, rayon=None, reglages=None):
         return
 
 
+def retenir_echec(g, G, cible, im):
+    """Image du bord que le controle n'arrive pas a lire : gardee pour le rapport tant que ce bord n'est pas relu."""
+    ui = getattr(g, 'ui', None)
+    if ui is None or im is None:
+        return
+    avant = getattr(ui, 'trame_ocal', None)
+    retenir(g, G, cible, im, 'controle')
+    nouvelle = getattr(ui, 'trame_ocal', None)
+    if nouvelle is not avant:
+        ui.trame_echec, ui.trame_ocal = nouvelle, avant
+
+
+def oublier_echec(g, cible):
+    ui = getattr(g, 'ui', None)
+    trame = getattr(ui, 'trame_echec', None)
+    if isinstance(trame, tuple) and trame[1]['cible'] == cible:
+        ui.trame_echec = None
+
+
 def conserver_png(dossier, trame):
     # Même cadrage que la mesure, sans réticule ni redimensionnement supplémentaire.
     import tempfile

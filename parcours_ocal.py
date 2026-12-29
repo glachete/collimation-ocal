@@ -120,28 +120,38 @@ def marges_fines(disque, bord, fin):
     return {**fin, 'position': max(fin['position'], pire), 'disque': max(fin['disque'], pire)}
 
 
-def gestes(disque, bord, marges, sens=None):
+TENIR = 1.5             # un autre geste ne prend la place de celui en cours qu'au-dela de 1,5 fois sa marge
+
+
+def gestes(disque, bord, marges, sens=None, avant=()):
     """Vis a tourner maintenant : {vis: (px, +1 horaire / -1 antihoraire)} ; 'support' = rotation. Vide si tout est bon.
-    Ordre du manuel : B et C pour le bord du secondaire, puis A, puis la rotation ; B et C jamais pour le disque.
+    Ordre du manuel (p. 19, fig. 8 et 9) : B et C pour le bord du secondaire, puis la rotation, puis A ; B et C jamais pour
+    le disque. avant : vis du geste deja demande, garde jusqu'a sa marge (28/12 : A et support alternaient chaque seconde).
     sens : {vis: -1} si le test a montre une vis qui agit a l'envers de la convention, 0 si son sens est incertain."""
     s = {'A': 1, 'B': 1, 'C': 1, **(sens or {})}
-    if abs(bord[0]) > marges['position']:
+    ordre = [('B', bord[0], marges['position']), ('support', disque[0], marges['disque']), ('A', disque[1], marges['disque'])]
+    dehors = [n for n, v, m in ordre if abs(v) > m]
+    if not dehors:
+        return {}
+    tenu = next((n for n in dehors if n in avant), None)
+    net = [n for n, v, m in ordre if n in dehors and (n == tenu or abs(v) > TENIR * m)] if tenu else dehors
+    # le geste en cours continue, sauf si une etape precedente du manuel est nettement a refaire
+    n = net[0]
+    if n == 'B':
         v = 1 if bord[0] > 0 else -1
         return {'B': (abs(bord[0]), v * s['B']), 'C': (abs(bord[0]), -v * s['C'])}
-    if abs(disque[1]) > marges['disque']:
-        return {'A': (abs(disque[1]), (1 if disque[1] < 0 else -1) * s['A'])}
-    if abs(disque[0]) > marges['disque']:
+    if n == 'support':
         return {'support': (abs(disque[0]), 1 if disque[0] < 0 else -1)}
-    return {}
+    return {'A': (abs(disque[1]), (1 if disque[1] < 0 else -1) * s['A'])}
 
 
-def conseil(disque, bord, marges, sens=None):
+def conseil(disque, bord, marges, sens=None, avant=()):
     """Le prochain geste : quelle vis, quel sens. None si les etapes 1 et 2 sont bonnes."""
     if disque is not None and bord is None:
         return 'Bord noir incertain à l’écran. Clique sur Contrôler pour une mesure au capteur.'
     if disque is None:
         return 'Bord masqué : dégage le champ, ou clique sur Contrôler.'
-    g = gestes(disque, bord, marges, sens)
+    g = gestes(disque, bord, marges, sens, avant)
     if not g:
         return None
     if any(v == 0 for _, v in g.values()):

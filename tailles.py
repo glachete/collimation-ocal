@@ -66,6 +66,38 @@ def ecrire(t):
     donnees.ecrire(FICHIER, tout)
 
 
+def corriger_po(rayon):
+    """Le porte-oculaire mesuré remplace une taille gardée fausse ; sinon la même recherche perdue revient à chaque lancement (28/12)."""
+    t = lire()
+    if not t or abs(rayon / t['po'] - 1) < .01 or not distincts(t['primaire'], t['secondaire'], rayon):
+        return False
+    bords = lire_bords((0., 0.))
+    ecrire({**t, 'po': rayon})
+    ecrire_bords(bords, (0., 0.))
+    return True
+
+
+def ecrire_bords(bords, centre):
+    """Place des deux miroirs par rapport au porte-oculaire : dit seulement où regarder au lancement suivant, tout est remesuré."""
+    tout = donnees.lire(FICHIER, {})
+    if bords and isinstance(tout, dict) and isinstance(tout.get(cle()), dict):
+        tout[cle()]['bords'] = {c: [round(float(b[0] - centre[0]), 1), round(float(b[1] - centre[1]), 1), round(float(b[2]), 1), int(b[3])]
+                                for c, b in bords.items()}
+        donnees.ecrire(FICHIER, tout)
+
+
+def lire_bords(centre):
+    """{'secondaire', 'primaire'} : [x, y, rayon, focus], ou {} si rien n'est gardé ou si une taille ne colle plus."""
+    t, tout = lire(), donnees.lire(FICHIER, {})
+    try:
+        b = {c: [float(v) for v in tout[cle()]['bords'][c]] for c in ('secondaire', 'primaire')}
+        if t and all(len(v) == 4 and np.isfinite(v).all() and abs(v[2] / t[c] - 1) < .03 and 100 <= v[3] <= 900 for c, v in b.items()):
+            return {c: [v[0] + centre[0], v[1] + centre[1], v[2], int(v[3])] for c, v in b.items()}
+    except (TypeError, KeyError, ValueError):
+        pass
+    return {}
+
+
 def facteur(cible):
     t = lire()
     if cible == 'po' and not t:

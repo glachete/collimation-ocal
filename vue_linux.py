@@ -293,11 +293,17 @@ def image(w=None, plein_ecran=True, delai=8.):
 
 
 def image_nue(w=None, delai=8.):
-    """(la meme sans aucun trait, (x, y, px de la vue par px d'OCAL 4)) pour affichage_ocal.mesure."""
+    """(image du capteur sans aucun trait, (x, y du centre, px de l'image par px d'OCAL 4)) pour affichage_ocal.mesure.
+    Jamais la vue agrandie : au zoom du reglage, le secondaire y depasse en haut et en bas et n'etait plus lu (28/12)."""
     import ocal_modele as MO
     w = w or fenetre()
     im = _suivante(w, delai)
-    return w.rendre(im, traits=False), (VUE[0] / 2, VUE[1] / 2, w.echelle(im) * MO.facteur())
+    x, y = w.centre()
+    demi = 1.65 * float(w.v['Circle 1 Settings/Radius'] or 0)
+    if not demi:
+        demi = max(im.shape)
+    x0, y0 = max(0, int(x - demi)), max(0, int(y - demi))
+    return im[y0:int(y + demi), x0:int(x + demi)], (x - x0, y - y0, MO.facteur())
 
 
 def fermer():
