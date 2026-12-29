@@ -172,8 +172,9 @@ class Flux:
             raise RuntimeError('Réglage refusé par la caméra : %s' % k)
         if k == CP + 'Focus':
             time.sleep(.35)             # course de l'objectif
-        # deux trames portent encore l'ancien reglage (mesure du 13/12) : en attendre trois vraiment nouvelles
-        for _ in range(3):
+        # Trames qui portent encore l'ancien reglage (mesure du 29/12, OCAL 4.1) : trois, et une quatrieme gardee par le
+        # pilote quand le programme a calcule juste avant. Le focus a deja attendu la course de l'objectif.
+        for _ in range(3 if k == CP + 'Focus' else 4):
             self.brute()
 
     # -- Images

@@ -31,6 +31,7 @@ import ocalqt as o
 from disposition import bureau
 import etapes_ocal as EO
 import flux_ocal as FX
+import araignee_ocal as AR
 import reflet_ocal as RO
 import telescope
 import ocal_modele as MO
@@ -70,6 +71,8 @@ TOL_REPERE = 4.0   # hauteur du secondaire d'une seance a l'autre : 3 px d'ecart
 TOL_PO = 2.0       # ecart admis entre le centre valide et le porte-oculaire mesure (px)
 ZOOM_OEIL = 3.4     # zoom d'OcalQt pendant le reglage a l'oeil : le secondaire remplit l'ecran (16/12)
 MICRO = '--pas-a-pas' in sys.argv and '--micro' in sys.argv   # 16/12, utilisateur : repondre au clic, micro ferme (il y a du monde autour)
+# Demande de l'utilisateur, 29/12 : dire que l'OCAL a fini, et la suite.
+SUITE_ETOILE = ' La collimation à l’OCAL est terminée. Fais maintenant la collimation sur étoile. Tu peux cliquer sur Stop.'
 OVER = ['Circle %d Settings/Enable' % i for i in (1, 2, 3)] + ['Reticle Settings/Enable']
 
 MOTS = {'passe': 'passe', 'OK': 'ok', 'okay': 'ok', 'oké': 'ok', 'oui': 'ok', 'non': 'non', 'répète': 'repete',
@@ -1883,15 +1886,19 @@ class Guide:
             essai, _, _ = self.regler_reflet(derniere_pose, (focus, rayon))
             self.put(F, focus)
             points = []
-            for _ in range(3):
+            # l'image voilee fait sauter le reflet de 4 px et plus : juger l'ecart typique, pas le pire (29/12, 57 s perdues)
+            sur = lambda: len(points) >= 3 and np.median(np.hypot(*(np.array(points) - np.median(points, axis=0)).T)) <= 3
+            for _ in range(6):                  # trois images suffisent si elles s'accordent
                 if ARRET.is_set():
                     raise Arret()
+                if sur():
+                    break
                 im = self.flux.image()
                 disque = RO.disque(im, repere[0])
                 t = disque and RO.reflet(im, disque)
                 if t and abs(t[2]-rayon) <= .15 * rayon:
                     points.append(t[:2])
-            if len(points) >= 2 and np.ptp(points, axis=0).max() <= 4:
+            if sur():
                 log('Reflet confirmé au focus de séance', focus)
                 self._reflet_seance = repere, essai, focus, rayon
                 return essai, focus, rayon
@@ -2067,19 +2074,37 @@ class Guide:
         perdu = placee = False
         lissage = RO.Lissage()
         fenetre = tr('OCAL en direct')          # nom garde jusqu'au bout, meme si la langue change
-        suite, sombre = deque(maxlen=12), False
-        vue_a_jour = doute = False
+        suite, sombre = deque(maxlen=PO.IMAGES_REFLET), False
+        vue_a_jour = doute = seul = force = False       # seul : reticule valide par le programme ; force : par l'utilisateur, hors tolerance
+        araignee, permis = None, telescope.marges()['position']
+        self.reticule_force = None
         # Repere pris pendant le reglage, jamais sur la premiere image : elle peut encore porter la pose sombre de l'araignee
         # (29/12 : 36 au lieu de 114, l'image etait reglee de nouveau sans fin).
         niv0, hors, essais, dernier = getattr(self, '_niveau_reflet', None), 0, 0, horloge()
 
-        def refaire(complet):
+        def reprendre_araignee(juger=False):
+            """Vue de gauche refaite a sa propre pose. Le reticule y est tourne pour coller a l'araignee (utilisateur, 29/12) ;
+            araignee : ecart de son croisement au centre, en px, ou None si elle n'est pas lue."""
+            nonlocal t, araignee
+            poser(focus_prim, pose_prim)
+            images = [fx.image() for _ in range(3 if juger else 1)]
+            poser(focus, pose)
+            if juger:
+                lue, araignee = AR.juger(images, centre, self.virtuel[R2], RO.disque), None
+                if lue:
+                    gauche.rotation, gauche.bras, araignee = lue[0].rotation, lue[0].nombre, lue[1]
+                log('Araignee', 'illisible' if not lue else '%d branches, tournee de %.2f, croisement %+.1f %+.1f' % (
+                    lue[0].nombre, lue[0].rotation, *lue[0].centre))
+            gauche.poser(images[-1])
+            t = horloge()
+
+        def refaire():
             """La lumiere a change ou le reflet tremble : regler de nouveau les curseurs, sans rien demander."""
             nonlocal pose, focus, rayon, niv0, hors, dernier, t
             self.ui.msg('Je règle de nouveau l’image du reflet. Ne touche à rien.')
             poser(focus_prim, pose)
             with self.scan_sans_micro():
-                pose, f2, r2 = self.regler_reflet(pose, None if complet else (focus, rayon))
+                pose, f2, r2 = self.regler_reflet(pose, (focus, rayon))
             if r2:
                 focus, rayon = f2, r2
                 self._reflet_seance = (tuple(centre), focus_prim), pose, focus, rayon
@@ -2137,7 +2162,8 @@ class Guide:
                     self.tableau(self.disque, self.bord)
                     lecon, releve = TV.Lecon(vis), False
                     self.dire(PHRASES['lecon'])
-                elif doute and ev == 'ok':              # retour au secondaire, sans compter un essai
+                elif (doute and ev == 'ok') or (ev == 'non' and pret and not lecon and araignee is not None):
+                    # retour au secondaire, sans compter un essai
                     log('Reticule pas aligne : retour au secondaire')
                     self.montrer_vis([])
                     try:
@@ -2167,20 +2193,19 @@ class Guide:
                 elif ev == 'ok' and lecon:
                     releve = True
                     ecarts.clear()
+                    suite.clear()
                 elif ev == 'ok' and self.par_vis:
                     if pret:                    # garde 10 s : un tremblement au moment du clic ne l'efface pas
-                        confirme, pret = horloge(), False
+                        confirme, pret, seul = horloge(), False, False
+                        force = araignee is not None and araignee > permis
                         self.ui.msg('Réticule confirmé. Je vérifie que le reflet est stable.')
                 elif ev in ('ok', 'stop'):
                     self.montrer_vis([])
                     return ev
             except queue.Empty:
                 pass
-            if horloge() - t > 8:
-                poser(focus_prim, pose_prim)
-                gauche.poser(fx.image())
-                poser(focus, pose)
-                t = horloge()
+            if horloge() - t > 8 and not (pret or confirme):       # jamais pendant la question : elle s'effacait (29/12)
+                reprendre_araignee()
             im = fx.image()
             d = RO.disque(im, centre)
             if doute:                                   # la vue reste en direct pendant la question
@@ -2195,7 +2220,7 @@ class Guide:
                 hors = hors + 1 if change else 0
                 if hors >= 5 and horloge() - dernier > 4:
                     log('Reflet : lumiere changee', niv0, niv)
-                    refaire(False)
+                    refaire()
                     if not sombre:
                         consigne()
                     ecarts.clear()
@@ -2208,9 +2233,9 @@ class Guide:
                     continue
             if tache:
                 perdu = False
-                ecarts = (ecarts + [(tache[0] - centre[0], centre[1] - tache[1])])[-5:]
+                suite.append((tache[0] - centre[0], centre[1] - tache[1]))
+                ecarts = (ecarts + [PO.position(suite)])[-5:]
                 xy = np.median(ecarts, axis=0)
-                suite.append(ecarts[-1])
                 bruit = PO.tremblement(suite)
                 if vis and (bruit > PO.BRUIT_REFLET or (sombre and bruit > .7*PO.BRUIT_REFLET)):
                     if not sombre:                      # pas de faux rouge : le chiffre ne vaut rien
@@ -2218,9 +2243,9 @@ class Guide:
                         self.tableau(self.disque, self.bord)
                         if not lecon:
                             self.actions(mesure='Test vis')
-                        if not lecon and essais < 2:
+                        if not lecon and essais < 1:      # une seule fois : la meme pose revient (29/12 : trois reprises, 40 s chacune)
                             essais += 1
-                            refaire(True)
+                            refaire()          # focus deja valide : garde, seule la lumiere est refaite (29/12 : 45 s perdues pour le meme focus)
                             ecarts.clear()
                             suite.clear()
                             serie.ajouter(horloge(), None)
@@ -2270,36 +2295,45 @@ class Guide:
                                      TV.lignes(vis, xy, limite, np.hypot(*xy) <= limite))
                     if not lecon:
                         self.tableau(self.disque, self.bord, xy)
-                    if not bon or (pret and not stable):
+                    tenu = stable or bool(pret and bon)     # la question reste tant que le reflet reste dans la tolerance
+                    if not bon:
                         vue_a_jour = False
                     if confirme and (horloge() - confirme > 10 or np.hypot(*xy) > limite):
                         confirme = False
+                        if seul:                # le reflet a tremble : le programme jugera de nouveau, sans question
+                            vue_a_jour = False
                         consigne()
                     if stable and not vue_a_jour:
                         # Le réticule doit être vu après le dernier geste.
-                        poser(focus_prim, pose_prim)
-                        gauche.poser(fx.image())
-                        poser(focus, pose)
-                        t = horloge()
+                        reprendre_araignee(juger=True)
                         vue_a_jour = True
+                        if araignee is not None and araignee <= permis:       # aligne : valide sans rien demander
+                            confirme, seul = horloge(), True
+                            log('Reticule aligne tout seul', round(araignee, 1), 'px')
+                            self.ui.msg('Réticule aligné sur l’araignée. Je vérifie que le reflet est stable.')
                         ecarts.clear()
                         serie.ajouter(t, None)
                         continue
                     if stable and confirme:
                         self.reflet_valide = tuple(xy)
-                        log('Etape 4 reflet stable', self.reflet_valide, 'reticule confirme')
+                        self.reticule_force = araignee if force and not seul else None
+                        log('Etape 4 reflet stable', self.reflet_valide, 'reticule', 'aligne' if seul else 'force' if force else 'confirme')
                         self.tableau(self.disque, self.bord, xy, True)
                         self.actions()
                         self.montrer_vis([])
                         return 'ok'
-                    if stable != pret and not lecon:
-                        if stable:
+                    if tenu != pret and not lecon:
+                        if tenu and araignee is not None and araignee > permis:
+                            self.actions(ok='Valider quand même', non='Corriger')
+                            self.ui.msg(f'Reflet centré, mais le réticule est à {PO.px(araignee)} px de l’araignée (max {PO.px(permis)}). '
+                                        'Corriger : reprends le secondaire, pas les vis 1 2 3.')
+                        elif tenu:
                             self.actions(ok='Réticule aligné', non='Pas aligné')
                             self.ui.msg('Vérifie le réticule sur l’araignée à gauche, puis confirme.')
                         else:
                             self.actions(mesure='Test vis')
                             self.ui.msg('Centre le reflet de l’OCAL dans le bleu.')
-                    pret = stable and not confirme
+                    pret = tenu and not confirme
             elif not perdu:
                 ecarts.clear()
                 suite.clear()
@@ -2744,9 +2778,14 @@ class GuideOeil(Guide):
         elif texte == PHRASES['fin']:
             laisses = PO.bilan_laisses(getattr(self, 'disque', None), getattr(self, 'bord', None), getattr(self, 'laisses', ()),
                                        telescope.marges())
-            texte = (('Réglage terminé. ' + laisses if laisses else 'Réglage validé, contrôle final réussi.')
+            force = getattr(self, 'reticule_force', None)
+            if force is not None:
+                laisses = (laisses + f" Réticule laissé à {PO.px(force)} px (max {PO.px(telescope.marges()['position'])}).").strip()
+            haut = abs(getattr(self, 'hauteur', None) or 0) > telescope.marges()['position']       # detail dans bilan_hauteur
+            texte = ((('Réglage terminé. Attention, étapes passées sans validation. ' + laisses).strip() if laisses or haut else
+                      'Réglage validé, contrôle final réussi.')
                      + PO.bilan_hauteur(getattr(self, 'hauteur', None), telescope.marges()['position'])
-                     + getattr(self, 'alerte_hauteur', ''))
+                     + getattr(self, 'alerte_hauteur', '') + SUITE_ETOILE)
         elif texte == PHRASES['accueil']:
             return                              # le message de preparation reste affiche
         for n, (cible, bord) in enumerate((('po', 'porte-oculaire'), ('secondaire', 'secondaire'), ('primaire', 'primaire')), 1):
@@ -2783,22 +2822,24 @@ class GuideOeil(Guide):
         return True
 
     def deroule(self):
-        """Le dernier message reste a l'ecran jusqu'a « Fermer » (deux minutes au plus quand tout s'est bien passe).
-        Apres un echec, la fenetre ne se ferme plus seule et propose de recommencer (254/1200, 24/12)."""
+        """Le dernier message reste a l'ecran jusqu'a « Stop » : la fenetre ne se ferme jamais seule (29/12).
+        Apres un echec, elle propose « Fermer » ou de recommencer (254/1200, 24/12)."""
         while True:
             self.en_echec = False
             super().deroule()
             if ARRET.is_set() or not hasattr(self.ui, 'actions'):
                 return
             echec = self.en_echec
-            self.actions(**({'ok': 'Fermer', 'mesure': 'Recommencer'} if echec else {'ok': 'Fermer'}))
-            t, rep = horloge(), None
-            while rep is None and (echec or horloge() - t < 120) and not ARRET.is_set():
+            while not self.events.empty():          # un clic en trop sur « Reticule aligne » fermait la fenetre (29/12)
+                log('Evenement ancien ignore', self.events.get_nowait())
+            self.actions(**({'ok': 'Fermer', 'mesure': 'Recommencer'} if echec else {}))
+            rep = None
+            while rep is None and not ARRET.is_set():
                 try:
                     ev = self.events.get(timeout=1)
                 except queue.Empty:
                     continue
-                if ev in ('ok', 'stop') or ev == 'mesure' and echec:
+                if ev == 'stop' or ev in ('ok', 'mesure') and echec:
                     rep = ev
             if rep != 'mesure':
                 return
@@ -3064,6 +3105,7 @@ class GuideOeil(Guide):
         else:
             commencer()
         placee, retours = False, []
+        suivi = deque(maxlen=PO.IMAGES_REFLET)
         pause = None
         vise, mini = TV.VISE[miroir], TV.MINI[miroir]
         MASQUE = 'Image masquée. Finis ton geste, puis retire ta main.'
@@ -3112,8 +3154,14 @@ class GuideOeil(Guide):
                 elif tache and pause == MASQUE:             # la main est partie : la consigne de la vis revient
                     pause = None
                     consigne()
+                brut = tache                                # le tremblement se juge sur les images brutes
+                if tache and miroir == 'primaire':          # affichage : le chiffre ne saute plus quand rien ne bouge
+                    suivi.append(tache[:2])
+                    tache = (*PO.position(suivi), *tache[2:])
+                elif not tache:
+                    suivi.clear()
                 if tache and releve:
-                    suite.append((tache[0] - centre[0], centre[1] - tache[1]))
+                    suite.append((brut[0] - centre[0], centre[1] - brut[1]))
                 elif releve:
                     suite.clear()   # ne jamais assembler deux séries de part et d’autre d’une occultation
                     perdues += 1
@@ -3201,6 +3249,8 @@ class GuideOeil(Guide):
                     placee = True
                 cv2.waitKey(1)
         finally:
+            self.actions()              # « Terminer » et les cartes restaient pendant la recherche qui suit (29/12)
+            self.montrer_vis([])
             try:
                 cv2.destroyWindow(nom)
                 cv2.waitKey(1)

@@ -7,12 +7,12 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.20'
-VERSION = '0.1.0-beta.28'
+ANDROID = '0.9.21'
+VERSION = '0.1.0-beta.29'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Réglage du primaire : l’écran ne bascule plus sans fin entre l’araignée et le reflet de l’OCAL. La lumière n’est réglée de nouveau que si elle change vraiment.',
-     'Primary adjustment: the screen no longer keeps switching between the spider and the OCAL reflection. The light is only set again if it really changes.'),
+    ('Réglage du primaire : l’écran ne bascule plus, l’écart affiché ne saute plus quand rien ne bouge, et le réticule s’aligne et se valide seul. À la fin, un résumé des étapes non validées.',
+     'Primary adjustment: the screen no longer switches, the offset shown is steady when nothing moves, and the reticle aligns and validates itself. The end message lists unvalidated steps.'),
     ('Un réglage du secondaire trop difficile ? « Passer ce réglage » le laisse tel quel et passe au suivant. Déconseillé : l’écart restant est rappelé à la fin.',
      'A secondary setting is too hard? “Skip this setting” leaves it as it is and moves on. Not recommended: the remaining offset is shown at the end.'),
     ('Secondaire : une case par geste, dans l’ordre du manuel OCAL : B, C, rotation, A, hauteur. Les autres cases donnent déjà leur sens, en gris.',

@@ -37,6 +37,21 @@ def niveau(im, d):
     return float(np.median(im[round(y) - q:round(y) + q, round(x) - q:round(x) + q].max(axis=2)))
 
 
+def _milieu(c, dans, tache):
+    """Milieu de la tache (px), chaque point compte selon sa couleur. L'OCAL compresse la couleur par carres de 8 px qui
+    changent a chaque image : une limite franche faisait sauter le reflet immobile (29/12, 170 images : 25 fausses
+    alarmes sur 30 minutes, 1 avec cette lecture ; meme milieu a 0,4 px pres)."""
+    m = dans.astype('f')
+    c = cv2.GaussianBlur(c * m, (0, 0), 4) / np.maximum(cv2.GaussianBlur(m, (0, 0), 4), 1e-3)
+    bas, haut = np.percentile(c[dans], (12, 88))
+    s = (c - bas) / max(haut - bas, 1e-3)
+    p = np.clip((s - .2) / .6, 0, 1) * cv2.dilate(tache.astype('uint8'), np.ones((13, 13), 'uint8')) * dans
+    if p.sum() < 1:
+        return None
+    j, i = np.mgrid[0:c.shape[0], 0:c.shape[1]]
+    return float((p * i).sum() / p.sum()), float((p * j).sum() / p.sum())
+
+
 def reflet(im, d):
     """Tache de l'OCAL dans le disque : (x, y, rayon, nettete) ou None. La couleur la separe du fond noir ;
     le profil median par couronne ignore les poussieres."""
@@ -62,6 +77,7 @@ def reflet(im, d):
     profil = np.array([np.median(c[(h >= a) & (h < a + 2) & dans]) if ((h >= a) & (h < a + 2) & dans).sum() > 8 else np.nan
                        for a in range(0, int(r), 2)])
     nettete = float(np.nanmax(-np.diff(profil)) / (haut - bas))
+    u, v = _milieu(c, dans, l == k) or (u, v)
     return float(u + cx - q), float(v + cy - q), ray, nettete
 
 
@@ -107,7 +123,7 @@ def gros_plan(im, centre, d, rayon_bleu, taille=720, lissage=None):
     return vue
 
 
-def ensemble(im, centre, vert, rouge, taille=720, zoom=1., coin=(0., 0.)):
+def ensemble(im, centre, vert, rouge, taille=720, zoom=1., coin=(0., 0.), rotation=0., bras=4):
     """Vue a la pose du primaire : araignee, reticule, cercles vert et rouge. zoom et coin (px capteur) : partie montree."""
     n = im.shape[0]
     q = max(8, round(n / zoom))
@@ -118,8 +134,9 @@ def ensemble(im, centre, vert, rouge, taille=720, zoom=1., coin=(0., 0.)):
     for r, couleur in ((vert, VERT), (rouge, ROUGE)):
         cv2.circle(vue, c, round(r * e), couleur, 1, cv2.LINE_AA)
     q = round(rouge * e)
-    cv2.line(vue, (c[0], c[1] - q), (c[0], c[1] + q), JAUNE, 1, cv2.LINE_AA)
-    cv2.line(vue, (c[0] - q, c[1]), (c[0] + q, c[1]), JAUNE, 1, cv2.LINE_AA)
+    for i in range(bras):                       # degres, sens direct ; le premier bras est celui du haut
+        a = np.deg2rad(90 + rotation + i * 360 / bras)
+        cv2.line(vue, c, (round(c[0] + q * np.cos(a)), round(c[1] - q * np.sin(a))), JAUNE, 1, cv2.LINE_AA)
     return vue
 
 
@@ -130,6 +147,7 @@ class Vue:
     def __init__(self, centre, vert, rouge, taille=720):
         self.centre, self.vert, self.rouge, self.taille = centre, vert, rouge, taille
         self.zoom, self.coin, self.im, self.rendu = 1., (0., 0.), None, None
+        self.rotation, self.bras = 0., 4      # reticule tourne pour coller a l'araignee (araignee_ocal)
 
     def poser(self, im):
         self.im, self.rendu = im.copy(), None
@@ -150,5 +168,6 @@ class Vue:
 
     def image(self):
         if self.rendu is None:
-            self.rendu = ensemble(self.im, self.centre, self.vert, self.rouge, self.taille, self.zoom, self.coin)
+            self.rendu = ensemble(self.im, self.centre, self.vert, self.rouge, self.taille, self.zoom, self.coin,
+                                  self.rotation, self.bras)
         return self.rendu
