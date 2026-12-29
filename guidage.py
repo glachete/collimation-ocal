@@ -2702,7 +2702,7 @@ class GuideOeil(Guide):
     def tableau(self, disque=None, bord=None, reflet=None, confirme=False, stable=True):
         vis = TV.TroisVis('primaire') if reflet is not None else None
         vis = {n: v for n, (v, _) in vis.ecarts(reflet).items()} if vis and vis.axes else None
-        lignes = PO.etapes(disque, bord, self.marges_lues(), reflet, confirme, stable, vis)
+        lignes = PO.etapes(disque, bord, self.marges_lues(), reflet, confirme, stable, vis, getattr(self, 'laisses', ()))
         if getattr(self, 'ligne_centre', None):
             lignes = [self.ligne_centre] + lignes
         getattr(self.ui, 'etapes', lambda lignes: None)(lignes)
@@ -2736,7 +2736,9 @@ class GuideOeil(Guide):
         elif texte == PHRASES['impossible']:
             return  # conserver le message exact déjà affiché
         elif texte == PHRASES['fin']:
-            texte = ('Réglage validé, contrôle final réussi.'
+            laisses = PO.bilan_laisses(getattr(self, 'disque', None), getattr(self, 'bord', None), getattr(self, 'laisses', ()),
+                                       telescope.marges())
+            texte = (('Réglage terminé. ' + laisses if laisses else 'Réglage validé, contrôle final réussi.')
                      + PO.bilan_hauteur(getattr(self, 'hauteur', None), telescope.marges()['position'])
                      + getattr(self, 'alerte_hauteur', ''))
         elif texte == PHRASES['accueil']:
@@ -3210,7 +3212,12 @@ class GuideOeil(Guide):
             mesures[cible] = self.etapes_stable()[cible]
         d, b = mesures['primaire'], mesures['secondaire']
         bruit = EO.TOL_CONTROLE - EO.MARGE
-        ok = PO.bords_ok(d, b, telescope.marges(), bruit) and abs(b[1]-self.hauteur) <= TOL_HAUTEUR
+        laisses = getattr(self, 'laisses', ())
+        ok = PO.bords_ok(*PO.sans(d, b, laisses), telescope.marges(), bruit) and abs(b[1]-self.hauteur) <= TOL_HAUTEUR
+        if laisses:                             # un ecart laisse ne doit pas avoir bouge pendant le reglage du primaire
+            ok = bool(ok and np.max(np.abs(np.subtract([*d[:2], b[0]], [*self.disque[:2], self.bord[0]]))) <= TOL_HAUTEUR)
+            if ok:
+                self.disque, self.bord = d, b
         reflet = getattr(self, 'reflet_valide', None)
         ok = bool(ok and reflet is not None and np.hypot(*reflet) <= telescope.marges()['primaire'] + bruit)
         self.tableau(d, b, reflet if ok else None, ok)
@@ -3303,7 +3310,7 @@ class GuideOeil(Guide):
         return True
 
     def etapes_1_a_3(self, strat):
-        phrase = 'oeil'
+        phrase, passer = 'oeil', False
         self.reflet_valide = None
         self.tableau()
         while True:
@@ -3333,19 +3340,37 @@ class GuideOeil(Guide):
             self.tableau(d, b)
             revoir, self.revoir_secondaire = getattr(self, 'revoir_secondaire', False), False
             self.finition = False
+            self.passable = len(m) == 2                          # sans mesure des deux bords, rien a laisser
+            if revoir:
+                self.laisses = set()
+            if passer and len(m) == 2:
+                self.laisser(d, b)
+            ok = PO.bords_ok(*PO.sans(d, b, getattr(self, 'laisses', ())), telescope.marges())
             if revoir and len(m) == 2:                            # deja dans la tolerance, mais le reticule ne suit pas l'araignee
                 phrase, self.finition = 'oeil_encore', True
-            elif PO.bords_ok(d, b, telescope.marges()) and self.corriger_hauteur(d, b):
+            elif ok and self.corriger_hauteur(d, b):
                 phrase = 'oeil_encore'
-            elif PO.bords_ok(d, b, telescope.marges()) and self.affiner(d, b):
+            elif ok and self.affiner(d, b):
                 phrase = 'oeil_encore'
-            elif PO.bords_ok(d, b, telescope.marges()):
+            elif ok:
                 self.disque, self.bord, self.hauteur = d, b, b[1]
                 log('Etapes 1-3 sur capteur', d, b)
                 return True
-            if self.regler_a_l_oeil(phrase if len(m) == 2 else 'oeil_loin') == 'stop':
+            rep = self.regler_a_l_oeil(phrase if len(m) == 2 else 'oeil_loin')
+            if rep == 'stop':
                 return False
-            phrase = 'oeil_encore'
+            phrase, passer = 'oeil_encore', rep == 'passer'
+
+    def laisser(self, d, b):
+        """« Passer ce reglage » (29/12, hors manuel) : le reglage en cours reste comme il est, on enchaine sur le suivant."""
+        if getattr(self, 'hauteur_en_cours', False):
+            self.hauteur_en_cours, self.hauteur_laissee = False, True
+            log('Hauteur laissee', round(float(b[1]), 1))
+            return
+        laisses = set(getattr(self, 'laisses', ()))
+        geste = getattr(self, 'geste_passe', ()) or tuple(PO.gestes(*PO.sans(d, b, laisses), telescope.marges()))
+        self.laisses = laisses | {'BC' if n in ('B', 'C') else n for n in geste}
+        log('Reglage laisse', geste, 'disque', np.round(d[:2], 1), 'bord', np.round(b[:2], 1))
 
     def corriger_hauteur(self, d, b):
         """Manuel p. 20 : une fois B, C, la rotation et A bons, la hauteur, puis on recommence. Au choix (29/12)."""
@@ -3369,11 +3394,12 @@ class GuideOeil(Guide):
         """Dans la tolerance mais perfectible : le sens reste affiche et utilisateur choisit (19/12). True s'il affine."""
         vis = TV.TroisVis('secondaire')
         sens = TV.sens_abc(vis) if vis.appris else dict.fromkeys('ABC', 0)
-        fines = PO.marges_fines(d, b, telescope.FIN)
-        conseil = PO.conseil(d, b, fines, sens)
+        ds, bs = PO.sans(d, b, getattr(self, 'laisses', ()))
+        fines = PO.marges_fines(ds, bs, telescope.FIN)
+        conseil = PO.conseil(ds, bs, fines, sens)
         if not conseil or 'incertain' in conseil:
             return False
-        self.montrer_vis(TV.lignes_abc(vis, PO.gestes(d, b, fines, sens), True, PO.par_vis(d, b), telescope.marges(), b[1]))
+        self.montrer_vis(TV.lignes_abc(vis, PO.gestes(ds, bs, fines, sens), True, PO.par_vis(d, b), telescope.marges(), b[1]))
         self.ui.msg('C’est bon. Pour affiner : %s' % conseil)
         self.actions(ok='Affiner', non='Continuer')
         rep = self.attendre(('ok', 'non', 'stop'), rappel=float('inf'))
@@ -3446,6 +3472,7 @@ class GuideOeil(Guide):
         """« Remontrer » seulement si un bord a ete montre a la main (utilisateur, 27/12)."""
         m = self.montres()
         self.actions(ok='Contrôler', **({'non': 'Remontrer un bord' if len(m) == 2 else 'Remontrer le ' + m[0]} if m else {}),
+                     **({'passer': 'Passer ce réglage'} if getattr(self, 'passable', False) else {}),
                      mesure='Test vis')
 
     def remontrer(self):
@@ -3578,6 +3605,10 @@ class GuideOeil(Guide):
                 elif ev == 'non' and self.montres():
                     reponse = 'remontrer'
                     break
+                elif ev == 'passer' and not lecon and not test:
+                    self.geste_passe = tuple(geste)
+                    reponse = ev
+                    break
                 elif ev in ('ok', 'stop'):
                     reponse = ev
                     break
@@ -3630,15 +3661,17 @@ class GuideOeil(Guide):
             elif vu is not None and instant - vu < TENUE:       # un bord manque un instant : l'affichage ne saute pas
                 continue
             marges = telescope.marges()
-            dedans = xy is not None and bord is not None and PO.bords_ok(xy, bord, marges)       # vert : dans la tolerance
-            fines = PO.marges_fines(xy, bord, telescope.FIN)
+            laisses = getattr(self, 'laisses', ())
+            reste_d, reste_b = PO.sans(xy, bord, laisses)       # sans les reglages passes
+            dedans = xy is not None and bord is not None and PO.bords_ok(reste_d, reste_b, marges)       # vert : dans la tolerance
+            fines = PO.marges_fines(reste_d, reste_b, telescope.FIN)
             # On vise plus fin que la tolerance ; « Controler » reste possible avant.
             marges = {**marges, 'disque': telescope.AFFINER * marges['disque'],
                       **(telescope.FIN if getattr(self, 'finition', False) else {})}
             if bons:                                # deja bon : il faut en sortir nettement pour rebasculer
                 marges = {k: max(v, min(1.5 * v, telescope.marges()[k])) for k, v in marges.items()}
             perime = fige and bouge >= SUITE
-            if perime and abs(connu[0]) > marges['position']:
+            if perime and 'BC' not in laisses and abs(connu[0]) > marges['position']:
                 self.tableau(xy, None)
                 self.montrer_vis([])
                 self.ui.msg('Bord du secondaire illisible à l’écran. Lâche les vis et attends : je mesure tout seul.')
@@ -3649,15 +3682,17 @@ class GuideOeil(Guide):
                 continue
             attente.ajouter(0., None)
             if perime:                              # B et C étaient bons : supposés bons, le capteur tranchera
-                bord, dedans = (0., 0.), PO.bords_ok(xy, (0., 0.), telescope.marges())
-                fines = PO.marges_fines(xy, bord, telescope.FIN)
+                bord = (0., 0.)
+                reste_d, reste_b = PO.sans(xy, bord, laisses)
+                dedans = PO.bords_ok(reste_d, reste_b, telescope.marges())
+                fines = PO.marges_fines(reste_d, reste_b, telescope.FIN)
             if not auto and xy is not None and bord is not None:
                 courant = np.array([*xy, *bord])
                 if origine is None:
                     origine = courant
                 loin = loin + 1 if np.max(np.abs(courant-origine)) > (GESTE if sans_geste else IMMOBILE) else 0
                 auto = loin >= SUITE
-            avant, bons = bons, bool(PO.bords_ok(xy, bord, marges))      # numpy.bool ne se multiplie pas (29/12)
+            avant, bons = bons, bool(PO.bords_ok(reste_d, reste_b, marges))      # numpy.bool ne se multiplie pas (29/12)
             bascules = [t for t in bascules + [instant] * (avant != bons) if instant - t < 10]
             stable = serie.ajouter(instant, (*xy, *bord) if bons else None)
             # Indications provisoires sur l'écran, contrôle sur capteur avant l'étape 4.
@@ -3669,19 +3704,19 @@ class GuideOeil(Guide):
             if xy is None or bord is None:
                 self.montrer_vis([])
             else:
-                g = (not dedans and PO.gestes(xy, bord, marges, sens, geste)) or PO.gestes(xy, bord, fines, sens)
+                g = (not dedans and PO.gestes(reste_d, reste_b, marges, sens, geste)) or PO.gestes(reste_d, reste_b, fines, sens)
                 cartes = TV.lignes_abc(vis, g, dedans, PO.par_vis(xy, bord), telescope.marges(), bord[1],
                                        PO.sens_tous(xy, bord, sens))
                 self.montrer_vis(cartes[2:4] if perime else cartes)     # seuls la rotation et A sont encore lus
-            conseil = PO.conseil(xy, bord, marges, sens, geste)
+            conseil = PO.conseil(reste_d, reste_b, marges, sens, geste)
             if xy is not None and bord is not None:
-                geste = tuple(PO.gestes(xy, bord, marges, sens, geste))
-            fin = PO.conseil(xy, bord, fines, sens) if dedans else None
+                geste = tuple(PO.gestes(reste_d, reste_b, marges, sens, geste))
+            fin = PO.conseil(reste_d, reste_b, fines, sens) if dedans else None
             if fin and 'incertain' not in fin and (conseil or not auto):
                 conseil = 'C’est bon. Pour affiner : %s' % fin
             if bons and not auto:                   # l'écran et le capteur ne sont pas d'accord : dire quoi faire
                 d, b = getattr(self, 'disque_capteur', None), getattr(self, 'bord_capteur', None)
-                reste = PO.conseil(d, b, marges, sens) if d is not None and b is not None else None
+                reste = PO.conseil(*PO.sans(d, b, laisses), marges, sens) if d is not None and b is not None else None
                 if reste and 'incertain' not in reste:
                     conseil = 'À l’écran c’est bon, mais le contrôle trouve encore un écart. %s Puis clique sur Contrôler.' % reste
                 elif sans_geste and getattr(self, 'non_lus', ()):
@@ -3689,7 +3724,7 @@ class GuideOeil(Guide):
             elif auto and len(bascules) >= 4:       # à la limite : la mesure hésite
                 conseil = 'La mesure hésite. Lâche les vis, ne touche plus au tube, ou clique sur Contrôler.'
             conseil = conseil or ('Garde le tube immobile.' if auto else 'Clique sur Contrôler après correction.')
-            if fige and not auto and not PO.bords_ok(xy, bord, marges):
+            if fige and not auto and not PO.bords_ok(reste_d, reste_b, marges):
                 conseil += ' Puis clique sur Contrôler.'
             if getattr(self, 'hauteur_en_cours', False) and not perime and bord is not None:
                 haut = PO.conseil_hauteur(bord, telescope.marges()['position'])

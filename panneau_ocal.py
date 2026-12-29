@@ -134,7 +134,8 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     ln = couper(note, 19, L - 2 * m - 54) if note else []
     hn = 58 + len(ln) * 27 if ln else 0
     tailles = {ev: max(104, large(t, 20, True) + 44) for ev, t in boutons.items()}
-    seul = 'ok' in boutons and sum(tailles.values()) + trou * (len(boutons) - 1) > L - 2 * m      # trop large : sa propre ligne
+    passer = tailles['passer'] + trou if 'passer' in boutons else 0         # a droite de l'action principale
+    seul = 'ok' in boutons and bool(passer) or 'ok' in boutons and sum(tailles.values()) + trou * (len(boutons) - 1) > L - 2 * m      # trop large : sa propre ligne
     h = 74 + 61 * seul + len(etapes) * (hl + trou) + nv * (hv + trou) + (hm + trou if hm else 0) + (hn + trou if hn else 0) + 60 + m + 4
     c, zones = Dessin(h), []
 
@@ -235,12 +236,12 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     y += 4
     x = L - m
     y += 61 * seul
-    for ev in ('stop', 'mesure', '123', 'abc', 'non', 'ok'):     # de droite a gauche, l'action principale a gauche
+    for ev in ('stop', 'mesure', '123', 'abc', 'non', 'ok', 'passer'):     # de droite a gauche, l'action principale a gauche
         if ev not in boutons:
             continue
         t, principal = boutons[ev], ev == 'ok'
         l = tailles[ev]
-        x0, x1 = (m, L - m if seul else m + l) if principal else (x - l, x)
+        x0, x1 = (m, L - m - passer if seul else m + l) if principal else (L - m - l, L - m) if ev == 'passer' else (x - l, x)
         if principal and seul:
             y -= 61
         inactif = gris and ev != 'stop'

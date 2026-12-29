@@ -255,6 +255,10 @@ TEXTES = [
     ('Lâche la vis, puis clique OK.', 'Let go of the screw, then click Resume.'),
     ('Contrôle final, sans geste.', 'Final check, hands off.'),
     ('Réglage validé, contrôle final réussi.', 'Alignment confirmed, final check passed.'),
+    ('Passer ce réglage', 'Skip this setting'), ('Réglage terminé.', 'Alignment finished.'),
+    ('Rotation laissée à {n} px (max {n}).', 'Rotation left at {} px (max {}).'),
+    ('Vis {v} laissée à {n} px (max {n}).', 'Screw {} left at {} px (max {}).'),
+    ('Vis {v} et {v} laissées à {n} px (max {n}).', 'Screws {} and {} left at {} px (max {}).'),
     ('Attention : la hauteur du secondaire a changé de {n} px.', 'Warning: the secondary height has changed by {} px.'),
     ('Vérifie la sortie du porte-oculaire.', 'Check how far the focuser is racked out.'),
     # --- Test des vis
