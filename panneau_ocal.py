@@ -122,8 +122,9 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     m, trou, hl = 22, 9, 62
     refaire = boutons.get('refaire')            # cartes des vis cliquables : refaire une seule vis
     note = NOTES.get(boutons.get('note'))
+    materiel = boutons.get('materiel')          # ouverture : le telescope peut encore etre change
     gris, pret = boutons.get('gris'), boutons.get('pret')       # preparation en cours : boutons grises et moulinet ; puis coche
-    boutons = {k: v for k, v in boutons.items() if k not in ('refaire', 'gris', 'pret', 'note')}
+    boutons = {k: v for k, v in boutons.items() if k not in ('refaire', 'gris', 'pret', 'note', 'materiel')}
     tour = re.findall(r'sens (anti)?horaire', message or '')     # une seule rotation demandee : sa fleche devant la consigne
     tour = tour[0] == '' if len(tour) == 1 and not (gris or pret) else None
     icone = 30 if gris or pret or tour is not None else 0
@@ -148,13 +149,16 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
         c.texte(L - m, 38, 'Simulation', 18, CYAN, ancre='rm')
         bouton_langue(c, L - m - 110, zone)
     else:
-        l = large(sous_titre, 17) + 30
-        if gris or boutons and 'abc' not in boutons:    # seance en cours : le telescope ne se change qu'a l'accueil
+        ouvert = not gris and ('abc' in boutons or materiel or not boutons)     # pendant un reglage, le telescope ne se change pas
+        l = large(sous_titre, 17) + 30 + 18 * bool(ouvert)
+        if not ouvert:
             c.texte(L - m, 38, sous_titre, 17, TEXTE, ancre='rm')
         else:
             s = zone(L - m - l, 20, L - m, 56, 'telescope')
             c.carte(L - m - l, 20, L - m, 56, SURVOL if s else CARTE, r=18)
-            c.texte(L - m - l / 2, 38, sous_titre, 17, TEXTE, ancre='mm')
+            c.texte(L - m - l / 2 - 9, 38, sous_titre, 17, CYAN if s else BLANC, ancre='mm')
+            x = L - m - 20                      # petite fleche : c'est un menu
+            c.d.polygon([(a * F, b * F) for a, b in ((x - 6, 35), (x + 6, 35), (x, 42))], fill=CYAN)
         xi = L - m - l - 28                     # petit « i », toujours la : retrouver le mode d'emploi
         s = zone(xi - 18, 20, xi + 18, 56, 'info')
         c.rond(xi, 38, 17, SURVOL if s else CARTE, CYAN, 1.5)
@@ -355,7 +359,7 @@ ETAPES_INFO = [     # pour un proprietaire d'OCAL qui connait la collimation : s
 ]
 
 
-def rendre_info(materiel, masquer, survol=None, rapport=''):
+def rendre_info(materiel, masquer, survol=None, rapport='', bilans='désactivés'):
     """Mode d'emploi. materiel : lignes (titre, valeur). Rend (image, zones cliquables)."""
     m, trou, marge = 22, 9, 64
     blocs = [(t, couper(x, 18, L - 2 * m - marge - 16)) for t, x in ETAPES_INFO]
@@ -366,7 +370,8 @@ def rendre_info(materiel, masquer, survol=None, rapport=''):
     souci = couper(rapport or ('Mesures et erreur. Image OCAL sur accord uniquement.' if envoi.actif() else
                                'Crée un fichier à envoyer. Rien ne part tout seul.'), 16, L - 2 * m - lr - 50)
     hs = max(60, 22 + len(souci) * 21)
-    h = 74 + sum(haut(len(x)) + trou for _, x in blocs) + hm + trou + hs + trou + 4 + 52 + m
+    hb = 60
+    h = 74 + sum(haut(len(x)) + trou for _, x in blocs) + hm + trou + hs + trou + hb + trou + 4 + 52 + m
     c, zones = Dessin(h), []
 
     def zone(x0, y0, x1, y1, ev):
@@ -406,7 +411,15 @@ def rendre_info(materiel, masquer, survol=None, rapport=''):
     c.texte(m + 14 + lr / 2, y + hs / 2, 'Signaler un problème', 18, CYAN, True, 'mm')
     for i, t in enumerate(souci):
         c.texte(m + lr + 32, y + hs / 2 + (i - (len(souci) - 1) / 2) * 21, t, 16, BLANC if rapport else TEXTE)
-    y += hs + trou + 4
+    y += hs + trou
+
+    c.carte(m, y, L - m, y + hb, CARTE)
+    l = large('Bilans automatiques', 18, True) + 40
+    s = zone(m + 14, y + 11, m + 14 + l, y + 49, 'bilans')
+    c.carte(m + 14, y + 11, m + 14 + l, y + 49, melange(CARTE, CYAN, .3) if s else SURVOL, CYAN, 19)
+    c.texte(m + 14 + l / 2, y + 30, 'Bilans automatiques', 18, CYAN, True, 'mm')
+    c.texte(m + l + 32, y + 30, bilans, 16, TEXTE)
+    y += hb + trou + 4
 
     s = zone(m, y, m + 300, y + 52, 'masquer')
     c.carte(m, y + 13, m + 26, y + 39, CYAN if masquer else CARTE, CYAN if s or masquer else GRIS, 7, 2)
@@ -423,8 +436,8 @@ def rendre_info(materiel, masquer, survol=None, rapport=''):
 class Info:
     """Page du mode d'emploi. materiel() et masquee() sont relus en continu ; clic(ev) : 'telescope' ou 'masquer'."""
 
-    def __init__(self, root, materiel, masquee, clic):
-        self.materiel, self.masquee, self.clic = materiel, masquee, clic
+    def __init__(self, root, materiel, masquee, clic, bilans=lambda: 'désactivés'):
+        self.materiel, self.masquee, self.clic, self.bilans = materiel, masquee, clic, bilans
         self.survol, self.zones, self.etat, self.rapport = None, [], None, ''
         self.f = tk.Toplevel(root, bg='#%02x%02x%02x' % HAUT)
         self.f.resizable(False, False)
@@ -461,11 +474,11 @@ class Info:
             self.dessiner()
 
     def dessiner(self):
-        etat = tuple(map(tuple, self.materiel())), self.masquee(), self.survol, self.rapport, langue.active()
+        etat = tuple(map(tuple, self.materiel())), self.masquee(), self.survol, self.rapport, self.bilans(), langue.active()
         if etat != self.etat:
             self.etat = etat
             self.f.title(tr('Mode d’emploi'))
-            im, self.zones = rendre_info(*etat[:4])
+            im, self.zones = rendre_info(*etat[:5])
             im, self.zones = ajuster(im, self.zones, True)
             self.photo = ImageTk.PhotoImage(im, master=self.f)
             self.c.configure(width=im.width, height=im.height)
@@ -475,6 +488,41 @@ class Info:
         if self.f.winfo_exists():
             self.dessiner()
             self.f.after(300, self.suivre)
+
+
+TEXTE_ACCORD = (       # montre a utilisateur avant publication (29/12)
+    'À la fin de chaque séance, réussie, arrêtée ou en erreur, le programme peut envoyer un bilan à son auteur, dans un formulaire '
+    'Google. C’est une contribution volontaire à l’amélioration du logiciel. Tes réussites comme tes échecs nous sont utiles.',
+    'Envoyé : version, système, modèle d’OCAL, F et D du télescope, durée de chaque étape, recherches des bords, réglages de '
+    'lumière, écarts mesurés, boutons utilisés et résultat.',
+    'Jamais envoyé : image, nom, adresse, fichier de l’ordinateur. Le numéro du bilan est tiré au hasard à chaque séance.',
+    'Sans Internet, le bilan est abandonné, rien n’est gardé pour plus tard. Tu peux changer d’avis à tout moment dans la page « i ».')
+
+
+def rendre_accord(accord, survol=None):
+    """Question des bilans automatiques. Le bouton mis en avant est « Non ». Rend (image, zones cliquables)."""
+    m = 22
+    lignes = []
+    for t in TEXTE_ACCORD:
+        lignes += [None] * bool(lignes) + couper(t, 19, L - 2 * m)
+    h = 74 + sum(28 if t else 12 for t in lignes) + 40 + 16 + 52 + m
+    c, zones = Dessin(h), []
+    c.texte(m, 38, 'Aider à améliorer le programme ?', 28, BLANC, True)
+    y = 86
+    for t in lignes:
+        if t:
+            c.texte(m, y, t, 19, TEXTE)
+        y += 28 if t else 12
+    c.texte(m, y + 14, 'Bilans automatiques activés' if accord else 'Bilans automatiques désactivés', 19, BLANC, True)
+    y, x = h - m - 52, m
+    for ev, t in (('non', 'Non merci'), ('oui', 'Oui, je participe')):
+        l, s, principal = large(t, 20, True) + 52, survol == ev, ev == 'non'
+        zones.append((x, y, x + l, y + 52, ev))
+        c.carte(x, y, x + l, y + 52, (melange(CYAN, BLANC, .35) if s else CYAN) if principal else SURVOL if s else CARTE,
+                None if principal else BORD, 26, 0 if principal else 1)
+        c.texte(x + l / 2, y + 26, t, 20, HAUT if principal else BLANC, True, 'mm')
+        x += l + 9
+    return c.im.resize((L, round(h)), Image.LANCZOS), zones
 
 
 def rendre_maj(version, actuelle, survol=None, nouveautes=()):
@@ -526,6 +574,38 @@ class Maj(Info):
             self.etat = etat
             self.f.title(tr('Nouvelle version disponible' if self.versions[1] else 'Nouveautés'))
             im, self.zones = ajuster(*rendre_maj(*self.versions, self.survol, self.nouveautes), True)
+            self.photo = ImageTk.PhotoImage(im, master=self.f)
+            self.c.configure(width=im.width, height=im.height)
+            self.c.itemconfigure(self.image, image=self.photo)
+
+
+class Accord(Info):
+    """Question des bilans automatiques. Fermer sans repondre vaut « Non » la premiere fois, et ne change rien ensuite."""
+    def __init__(self, root, accord, choisir):
+        self.accord, self.choisir = accord, choisir
+        super().__init__(root, lambda: (), lambda: False, None)
+        root.update_idletasks()
+        self.f.geometry('+%d+%d' % (root.winfo_x(), root.winfo_y() + 60))
+        self.f.protocol('WM_DELETE_WINDOW', self.fermer)
+        self.f.bind('<Escape>', lambda e: self.fermer())
+        self.f.lift()
+
+    def fermer(self):
+        if self.accord() is None:
+            self.choisir(False)
+        self.f.destroy()
+
+    def cliquer(self, ev):
+        if ev:
+            self.choisir(ev == 'oui')
+            self.f.destroy()
+
+    def dessiner(self):
+        etat = self.accord(), self.survol, langue.active()
+        if etat != self.etat:
+            self.etat = etat
+            self.f.title(tr('Bilans automatiques'))
+            im, self.zones = ajuster(*rendre_accord(*etat[:2]), True)
             self.photo = ImageTk.PhotoImage(im, master=self.f)
             self.c.configure(width=im.width, height=im.height)
             self.c.itemconfigure(self.image, image=self.photo)

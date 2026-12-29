@@ -47,20 +47,12 @@ ORDRE_ETAPE2 = [ORDRE[1], ORDRE[0]] + ORDRE[2:]
 # Toutes les phrases sont tirees d'une liste finie (aucun chiffre lu a voix haute) : elles sont enregistrees
 # une fois avec la voix naturelle, puis rejouees au telescope, meme sans Internet. Les valeurs en pixels
 # s'affichent sur le panneau.
-MIROIR = {'primaire': 'du primaire', 'secondaire': 'du secondaire'}
-COTE = {0: ('à droite', 'à gauche'), 1: ('haut', 'bas')}
-AMPLEUR = ((2.0, 'un peu trop'), (5.0, 'trop'), (float('inf'), 'beaucoup trop'))
 SENS = {1: 'sens horaire', -1: 'sens antihoraire'}
 ETAPE = {1: "Première étape.", 2: "Deuxième étape : on retouche le primaire."}   # en toutes lettres : « Étape 1 d'OCAL » sortait d'un trait
 RAPPEL_ROTATION = ("Desserre le support juste assez pour tourner le secondaire, sans changer sa hauteur. "
                    "Le sens se lit vu de l'avant du tube.")
 INVERSE = "Inverse !"          # 1,9 s de fichier ; « Mauvais sens ! Inverse. » en faisait 3,6
 LENT = "La dernière fois, ça a dépassé : tourne très lentement."
-
-
-def situation(miroir, axe, v):
-    mot = next(m for s, m in AMPLEUR if abs(v) < s)
-    return 'Le bord %s est %s %s.' % (MIROIR[miroir], mot, COTE[axe][0 if v > 0 else 1])
 
 
 def consigne_courte(g, sens):
@@ -83,11 +75,6 @@ def intro(g, v, lent=False, etape=None, rappel=True):
     if lent:
         phrases.append(LENT)
     return phrases
-
-
-def consigne_longue(g, sens, v, lent=False, etape=None, rappel=True):
-    """Annonce complete d'un geste : introduction puis signal de depart."""
-    return intro(g, v, lent, etape, rappel) + [consigne_courte(g, sens)]
 
 
 def toutes_phrases():

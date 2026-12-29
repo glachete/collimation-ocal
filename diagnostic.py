@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.21'
-VERSION = '0.1.0-beta.29'
+ANDROID = '0.9.22'
+VERSION = '0.1.0-beta.30'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Réglage du primaire : l’écran ne bascule plus, l’écart affiché ne saute plus quand rien ne bouge, et le réticule s’aligne et se valide seul. À la fin, un résumé des étapes non validées.',
-     'Primary adjustment: the screen no longer switches, the offset shown is steady when nothing moves, and the reticle aligns and validates itself. The end message lists unvalidated steps.'),
-    ('Un réglage du secondaire trop difficile ? « Passer ce réglage » le laisse tel quel et passe au suivant. Déconseillé : l’écart restant est rappelé à la fin.',
-     'A secondary setting is too hard? “Skip this setting” leaves it as it is and moves on. Not recommended: the remaining offset is shown at the end.'),
-    ('Secondaire : une case par geste, dans l’ordre du manuel OCAL : B, C, rotation, A, hauteur. Les autres cases donnent déjà leur sens, en gris.',
-     'Secondary: one box per movement, in the OCAL manual order: B, C, rotation, A, height. The other boxes already show their direction, in grey.'),
-    ('La hauteur du secondaire dit s’il doit monter ou descendre, en dernier, et tu choisis de la corriger ou de continuer.',
-     'The secondary height says whether to raise or lower it, last, and you choose to correct it or continue.'),
+    ('Menu du matériel, en haut à droite : tes télescopes et tes OCAL, chacun avec son nom. Choisis dans la liste ou ajoute-en un, ses réglages reviennent seuls.',
+     'Equipment menu, top right: your telescopes and OCALs, each with its name. Pick from the list or add one, its settings come back by themselves.'),
+    ('Bilans automatiques, seulement si tu dis oui : un résumé anonyme de chaque séance pour améliorer le programme. Jamais d’image ni de nom. Modifiable dans la page i.',
+     'Automatic reports, only if you say yes: an anonymous summary of each session to improve the program. Never pictures or names. Change it on the i page.'),
+    ('Reflet de l’OCAL : sa mise au point se fait au départ avec les trois autres, et son image est plus propre.',
+     'OCAL reflection: it is focused at startup with the other three, and its image is cleaner.'),
+    ('Réglage du primaire : l’écran ne bascule plus, l’écart affiché reste stable, et le réticule s’aligne et se valide seul.',
+     'Primary adjustment: the screen no longer switches, the offset shown is steady, and the reticle aligns and validates itself.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
@@ -38,7 +38,7 @@ DEMARRAGE = ('saisie du telescope', 'ouverture de la fenetre OCAL', 'lecture des
 SYSTEME = re.compile(r'Systeme ((?:windows|linux)(?: [A-Za-z0-9.?-]{1,20}){1,3})')
 CAPTURE = re.compile(r'Capture (\d{3,5}) x (\d{3,5}), (\d{1,3}\.\d\d) s par image')
 PO_VU = re.compile(r'Porte-oculaire : centre capteur (\d{1,4}\.\d\d) (\d{1,4}\.\d\d), rayon (\d{1,4}\.\d), X/Y OcalQt \((-?\d{1,4}), (-?\d{1,4})\)')
-CENTRE = re.compile(r"Center Code lu dans OcalQt \((\d{1,4})(?:\.\d+)?, (\d{1,4})(?:\.\d+)?\) X/Y (-?\d{1,4})(?:\.\d+)? (-?\d{1,4})(?:\.\d+)?")
+CENTRE = re.compile(r"Center Code (?:lu dans OcalQt|local) \((\d{1,4})(?:\.\d+)?, (\d{1,4})(?:\.\d+)?\) X/Y (-?\d{1,4})(?:\.\d+)? (-?\d{1,4})(?:\.\d+)?")
 _N = r'(-?\d{1,4}(?:\.\d{1,2})?)'
 STABLE = re.compile(r'Stable (primaire|secondaire) gd %s hb %s r %s' % ((_N,) * 3))
 INSTABLE = re.compile(r'Instable (primaire|secondaire) \[%s, %s, %s\]' % ((_N,) * 3))
@@ -60,6 +60,10 @@ def materiel(version, choix, reconnu, focale, diametre, ecran, cameras):
         version, choix, reconnu or 'non', focale, diametre, *ecran, ', '.join(noms + ['autre'] * (len(cameras) - len(noms))))
 
 
+def du_programme(nom):
+    return (ICI / nom).exists()
+
+
 def resume(lignes):
     bilan = {'version': VERSION, 'python_export': '%d.%d' % sys.version_info[:2], 'seance': None}
     trace = False
@@ -67,7 +71,7 @@ def resume(lignes):
         if not re.match(r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9] ', ligne):
             genre, _, suite = ligne.partition(':')
             lieu = LIEU.match(ligne)
-            if trace and lieu and (ICI / lieu[1]).exists():     # fichiers du programme seulement
+            if trace and lieu and du_programme(lieu[1]):     # fichiers du programme seulement
                 bilan['seance']['lieu_erreur'] = '%s ligne %s, %s' % lieu.groups()
             elif trace and genre in ERREURS:
                 bilan['seance']['erreurs'][-1] = genre

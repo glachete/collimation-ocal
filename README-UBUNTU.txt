@@ -1,4 +1,4 @@
-OCAL Collimation 0.1.0-beta.29 · Ubuntu version, for testing
+OCAL Collimation 0.1.0-beta.30 · Ubuntu version, for testing
 Focuser radius is measured in the images independently of telescope focal length and aperture.
 
 It has run on Ubuntu with a simulated camera built from real OCAL 4.1 images.
@@ -29,6 +29,15 @@ First try, without turning any screws
    Add a fifth point if requested. Right-click to undo. Scroll to zoom.
    Detection resumes automatically. The focuser center stays locked.
    The center stays locked while the software measures the edge.
+
+Automatic reports, if you agree
+Off by default. The question is asked at first launch, and you can change your
+mind at any time on the "i" page. It is a voluntary contribution: successes and
+failures both help us improve the program.
+Sent at the end of the session: version, system, OCAL model, F and D, time per
+step, edge searches, light, offsets, buttons used and result.
+Never pictures, names or addresses. Without Internet the report is discarded.
+A sent report carries no name, so it cannot be found and deleted.
 
 If something goes wrong, or if all is well
 During edge selection, click "i" then "Report a problem".

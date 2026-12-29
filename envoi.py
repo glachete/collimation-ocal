@@ -1,4 +1,5 @@
-"""Envoi du diagnostic par le bouton « Signaler un problème » (20/12). Seulement sur clic, jamais tout seul.
+"""Envoi du diagnostic par le bouton « Signaler un problème » (20/12), seulement sur clic, et des bilans automatiques
+acceptes par l'utilisateur (bilan.py, 29/12).
 
 Le rapport part dans un formulaire Google, sans compte, sans adresse ni mot de passe dans le programme.
 FORMULAIRE vide : rien ne part, le bouton cree seulement le fichier, comme avant."""

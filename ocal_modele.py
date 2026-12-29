@@ -33,7 +33,7 @@ def choix():
 def choisir(c):
     if c not in CHOIX:
         raise ValueError('Modèle OCAL inconnu')
-    FICHIER.write_text(json.dumps({'ocal': c}), encoding='utf8')
+    donnees.ecrire(FICHIER, {'ocal': c})
 
 
 def reconnaitre(cameras, voulu='auto'):

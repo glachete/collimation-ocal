@@ -156,9 +156,8 @@ def _cercles(im, maxi, n=3):
     return out
 
 
-def _primaire(im, x, y, r, clair=None, secteurs=44):
-    """(x, y, r, nettete) du bord du primaire pres d'un cercle vu. Le bord entier d'abord, sinon sa partie visible.
-    secteurs : moins de 44 sert seulement a reperer un primaire en partie cache, jamais a le mesurer."""
+def _primaire(im, x, y, r, clair=None):
+    """(x, y, r, nettete) du bord du primaire pres d'un cercle vu. Le bord entier d'abord, sinon sa partie visible."""
     for k in np.array([1., .98, 1.02]) * r / REFERENCE['primaire']:
         try:
             b = bord(im, x, y, k, 429.)
@@ -176,7 +175,7 @@ def _primaire(im, x, y, r, clair=None, secteurs=44):
             c, v, erreur = BP.consensus(t, pos, secteur, r0, c[:2], libre=True)
         except (ValueError, np.linalg.LinAlgError):
             continue
-        if len(np.unique(secteur[v])) >= secteurs and max(erreur[:2]) <= (BP.ERREUR_MAX if secteurs >= 44 else .35):
+        if len(np.unique(secteur[v])) >= 44 and max(erreur[:2]) <= BP.ERREUR_MAX:
             break
     else:
         raise ValueError('Bord du primaire incomplet')
@@ -277,19 +276,6 @@ def centre_po(flux, log):
     raise ValueError('Bord du porte-oculaire introuvable. Vérifie que l’OCAL est bien enfoncé.')
 
 
-def primaire_entier(im, rayon, po):
-    """(x, y, r) si le primaire repere cache est maintenant vu en entier, sinon None."""
-    for x, y, r in _cercles(im, po * .97):
-        if abs(r / rayon - 1) < .05:
-            try:
-                x, y, r, _ = _primaire(im, x, y, r)
-            except (ValueError, np.linalg.LinAlgError):
-                continue
-            if abs(r / rayon - 1) < .03:
-                return x, y, r
-    return None
-
-
 class Recherche:
     """Accumule les cercles vus, image apres image, puis choisit les trois bords."""
 
@@ -298,7 +284,6 @@ class Recherche:
         self.po = po
         self.centre, self.vus = tuple(centre), {c: [] for c in REFERENCE}
         self.images = 0
-        self.caches = []                 # primaire vu en partie seulement : (r, nettete, focus, x, y, image)
         self.ovale = 0., None           # nettete, deformation du secondaire vue sur ce telescope
         self.p = prevues()['primaire']
 
@@ -319,7 +304,6 @@ class Recherche:
             try:
                 x, y, r, q = _primaire(im, x, y, r, clair)
             except (ValueError, np.linalg.LinAlgError):
-                self._cache(im, x, y, r, clair, focus)
                 continue
             if self.po and r >= MIROIR_MAXI * self.po:
                 continue
@@ -333,32 +317,6 @@ class Recherche:
         po = self.porte_oculaire()
         if po:
             self.centre = po[3:5]
-
-    def _cache(self, im, x, y, r, clair, focus):
-        try:
-            x, y, r, q = _primaire(im, x, y, r, clair, secteurs=32)
-        except (ValueError, np.linalg.LinAlgError):
-            return
-        if not self.po or r < MIROIR_MAXI * self.po:
-            self.caches.append((float(r), float(q), focus, float(x), float(y), self.images))
-
-    def primaire_cache(self):
-        """PrimaireCache si le secondaire est vu et le primaire seulement en partie (254/1200, 23/12), sinon None."""
-        if self.primaire() or not self.po:
-            return None
-        for c in sorted(self.caches, key=lambda a: -a[1]):
-            if len({b[5] for b in self.caches if abs(b[0] - c[0]) < .012 * c[0]}) < 2:
-                continue
-            s = self.meilleur('secondaire', c[0] * 1.01, self.po * MIROIR_MAXI)
-            if s:
-                return PrimaireCache(c, s, self.po, self.centre)
-        return None
-
-    def ajouter_secondaire(self, im, focus, autre):
-        """Une image de plus pour le secondaire seul, les deux autres bords etant deja connus."""
-        self.images += 1
-        self.champ = min(im.shape[:2]) / 2 * .96
-        self._secondaire(im, focus, autre)
 
     def _secondaire(self, im, focus, autre):
         for k in self.echelles('secondaire'):
@@ -391,16 +349,6 @@ class Recherche:
         b = self.meilleur('primaire', self.p * (1 - ECART_FD), min(haut, self.p * (1 + ECART_FD)))
         return b if b and b[1] >= .75 * a[1] else a
 
-    def a_confirmer(self):
-        """Secondaire bien plus net que celui retenu mais vu sur une seule image : a revoir avant de conclure. None sinon."""
-        p = self.primaire()
-        if not p:
-            return None
-        haut = self.po * MIROIR_MAXI if self.po else 1e9
-        s = self.meilleur('secondaire', p[0] * 1.01, haut)
-        z = max((a for a in self.vus['secondaire'] if p[0] * 1.01 < a[0] < haut and a[2] >= p[2]), key=lambda a: a[1], default=None)
-        return z if z and (not s or z[1] > 1.5 * s[1]) else None
-
     def porte_oculaire(self):
         """Premier bord franc au-dela du secondaire : un reflet fixe, bien plus grand, est parfois plus net que lui."""
         p = self.primaire()
@@ -416,13 +364,6 @@ class Recherche:
             if not plus_petit or plus_petit[1] < net[1] / 3:
                 return net
             net = plus_petit
-
-    def coherent(self):
-        """Les trois bords sont vus dans le bon ordre : un faux primaire flou (580 au lieu de 300) arretait la recherche (20/12)."""
-        try:
-            return bool(self.resultat())
-        except ValueError:
-            return False
 
     def trio(self, confirme=True):
         """(primaire, secondaire, po) : le secondaire le plus franc qui tient entre les deux autres, en taille et en mise au point.
@@ -469,18 +410,6 @@ class ApprentissageIncomplet(ValueError):
         super().__init__(texte)
         self.bords = bords or {}
         self.manquent = [c for c in REFERENCE if not self.bords.get(c)]
-
-
-class PrimaireCache(ApprentissageIncomplet):
-    """Secondaire vu, primaire en partie cache : la tranche du secondaire le masque d'un cote."""
-
-    def __init__(self, c, s, po, centre):
-        super().__init__('Bord du miroir primaire caché en partie : règle l’inclinaison du secondaire.')
-        self.rayon, self.focus, self.po = c[0], c[2], po
-        self.secondaire = s[3], s[4], s[0]
-        self.ecart = float(np.hypot(s[3] - centre[0], s[4] - centre[1]))
-        dx, dy = c[3] - s[3], c[4] - s[4]              # il est cache du cote vers lequel il est decale
-        self.cote = ('à droite' if dx > 0 else 'à gauche') if abs(dx) >= abs(dy) else ('en bas' if dy > 0 else 'en haut')
 
 
 def poses(flux):

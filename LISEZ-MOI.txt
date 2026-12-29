@@ -1,4 +1,4 @@
-﻿Collimation OCAL 0.1.0-beta.29 · bêta publique
+﻿Collimation OCAL 0.1.0-beta.30 · bêta publique
 Le rayon du porte-oculaire est mesuré sur les images, indépendamment de la focale et du diamètre du télescope.
 
 Pour Newton sous Windows 10/11, Python 64 bits 3.11 ou plus récent.
@@ -40,6 +40,15 @@ Premier essai sans tourner les vis
    arrête la séance. Ne te fie pas aux consignes de vis si le bord est mal identifié.
    Stop ferme aussi OcalQt. Pour une séance ultérieure, étalonne A B C puis 1 2 3
    sur ton propre instrument avant de te fier aux directions indiquées.
+
+Bilans automatiques, si tu le veux bien
+Désactivés par défaut. La question est posée au premier lancement, et tu changes
+d’avis quand tu veux dans la page « i ». C’est une contribution volontaire :
+les réussites comme les échecs nous aident à améliorer le programme.
+Envoyé à la fin de la séance : version, système, modèle d’OCAL, F et D, durée
+des étapes, recherches des bords, lumière, écarts, boutons utilisés et résultat.
+Jamais d’image, de nom ni d’adresse. Sans Internet, le bilan est abandonné.
+Un bilan envoyé ne porte aucun nom : il ne peut pas être retrouvé pour l’effacer.
 
 En cas de problème
 Pendant le pointage, clique sur « i » puis « Signaler un problème ».
