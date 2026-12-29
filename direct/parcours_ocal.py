@@ -91,7 +91,7 @@ def bilan_hauteur(hb, limite, fin=1.):
                                                       'dans la tolérance' if abs(hb) <= limite else 'hors tolérance (max %s px)' % px(limite))
 
 
-def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=None):
+def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=None, laisses=()):
     """Ecarts et tolerances donnes par vis. vis : {'1': px, ...} du primaire si ses directions sont connues."""
     s1, s2, _ = stable if isinstance(stable, tuple) else (stable,)*3
 
@@ -105,9 +105,9 @@ def etapes(disque, bord, marges, reflet=None, confirme=False, stable=True, vis=N
     position = ligne('1  Secondaire · vert', None if bord is None else bord[:1], marges['position'], s1,
                      'B et C · %s px')
     centre = ligne('2  Disque · rouge', None if disque is None else (disque[1], disque[0]), marges['disque'],
-                   s2 and position[2] is True, 'A %s · support %s px')
+                   s2 and (position[2] is True or 'BC' in laisses), 'A %s · support %s px')
     rayon = None if reflet is None else (float(np.hypot(*reflet)),)
-    primaire = ligne('3  Primaire · bleu', rayon, marges['primaire'], confirme and centre[2] is True)
+    primaire = ligne('3  Primaire · bleu', rayon, marges['primaire'], confirme and (centre[2] is True or bool(laisses)))
     if vis and rayon and primaire[1] != '—':         # la vis la plus loin du but
         n = max(vis, key=vis.get)
         primaire = (primaire[0], 'Vis %s · %s px  max %s px' % (n, px(vis[n]), px(marges['primaire'])), primaire[2])
@@ -119,6 +119,26 @@ def bords_ok(disque, bord, marges, bruit=0.):
     if disque is None or bord is None or not np.isfinite([*disque[:2], *bord[:2]]).all():
         return False
     return abs(bord[0]) <= marges['position'] + bruit and max(map(abs, disque[:2])) <= marges['disque'] + bruit
+
+
+def sans(disque, bord, laisses=()):
+    """Les ecarts qui restent a regler : ceux que l'utilisateur a choisi de passer ('BC', 'support', 'A') comptent pour zero.
+    Les vraies mesures restent affichees."""
+    if not laisses or disque is None or bord is None:
+        return disque, bord
+    return ((0. if 'support' in laisses else disque[0], 0. if 'A' in laisses else disque[1], *disque[2:]),
+            (0. if 'BC' in laisses else bord[0], *bord[1:]))
+
+
+def bilan_laisses(disque, bord, laisses, marges):
+    """« Rotation laissée à 6,1 px (max 5). » : reglages passes et encore hors tolerance. Vide sinon."""
+    if not laisses or disque is None or bord is None:
+        return ''
+    v = par_vis(disque, bord)
+    return ' '.join('%s à %s px (max %s).' % (nom, px(v[n]), px(marges[m])) for cle, nom, n, m in (
+        ('BC', 'Vis B et C laissées', 'B', 'position'), ('support', 'Rotation laissée', 'support', 'disque'),
+        ('A', 'Vis A laissée', 'A', 'disque'))
+        if cle in laisses and v[n] > marges[m])
 
 
 def marges_fines(disque, bord, fin):

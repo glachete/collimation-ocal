@@ -378,9 +378,10 @@ def lignes_abc(vis, gestes, fini, ecarts, marges, haut=None, tous=None):
     for n in ('B', 'C', 'support', 'A'):
         tol, sens = marges['position' if n in 'BC' else 'disque'], gestes[n][1] if n in gestes else 0
         texte = _carte(n, ecarts[n], tol, sens)
-        if not sens and not fini and (tous or {}).get(n):
+        fait = fini and ecarts[n] <= tol             # un reglage passe reste neutre
+        if not sens and not fait and (tous or {}).get(n):
             texte += '   (%s %s)' % (FLECHE[tous[n]], SENS[tous[n]])
-        out.append((texte.replace('Vis support', 'Rotation'), True if fini else False if sens and ecarts[n] > tol else None))
+        out.append((texte.replace('Vis support', 'Rotation'), True if fait else False if sens and ecarts[n] > tol else None))
     if haut is not None:
         tol = marges['position']
         bon = abs(haut) <= tol

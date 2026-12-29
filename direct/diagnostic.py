@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-VERSION = '0.1.0-beta.26'
+VERSION = '0.1.0-beta.27'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Un réglage du secondaire trop difficile ? « Passer ce réglage » le laisse tel quel et passe au suivant. Déconseillé : l’écart restant est rappelé à la fin.',
+     'A secondary setting is too hard? “Skip this setting” leaves it as it is and moves on. Not recommended: the remaining offset is shown at the end.'),
     ('Secondaire : une case par geste, dans l’ordre du manuel OCAL : B, C, rotation, A, hauteur. Les autres cases donnent déjà leur sens, en gris.',
      'Secondary: one box per movement, in the OCAL manual order: B, C, rotation, A, height. The other boxes already show their direction, in grey.'),
     ('La hauteur du secondaire dit s’il doit monter ou descendre, en dernier, et tu choisis de la corriger ou de continuer.',
      'The secondary height says whether to raise or lower it, last, and you choose to correct it or continue.'),
     ('Le réglage ne bascule plus d’une vue à l’autre : il attend plusieurs images stables, et te prévient quand la mesure hésite.',
      'The adjustment no longer jumps between views: it waits for several stable images and tells you when the measurement keeps changing.'),
-    ('À l’ouverture, image en direct pour dégrossir le secondaire. La recherche part quand tu cliques.',
-     'At start-up, a live image to roughly set the secondary. The search starts when you click.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
