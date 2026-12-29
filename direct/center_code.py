@@ -73,3 +73,21 @@ def etat(camera, lu):
     if lu == a:
         return 'connu' if lu == c else 'saisi'
     return 'premier' if a is None else 'change'
+
+
+def ocals():
+    """[{'nom', 'modele', 'code'}] : les OCAL enregistres dans « Ton matériel » (utilisateur, 29/12)."""
+    l = donnees.lire(FICHIER.with_name('ocals.json'), [])
+    return [{'nom': str(x.get('nom', '')), 'modele': str(x.get('modele', 'auto')), 'code': _paire(x.get('code'))}
+            for x in l if isinstance(x, dict) and _paire(x.get('code'))] if isinstance(l, list) else []
+
+
+def garder_ocal(i, nom, modele, code):
+    """Corrige l'OCAL i de la liste, ou l'ajoute (i None). Un meme Center Code reste un seul OCAL."""
+    l = ocals()
+    p = verifier(*code)
+    if i is None or i >= len(l):
+        i = next((j for j, x in enumerate(l) if x['code'] == p), len(l))
+    ancien = l[i]['nom'] if i < len(l) else ''
+    l[i:i + 1] = [{'nom': ' '.join(nom.split())[:30] or ancien, 'modele': modele, 'code': p}]
+    donnees.ecrire(FICHIER.with_name('ocals.json'), l)

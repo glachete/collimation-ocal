@@ -21,7 +21,8 @@ from langue import tr
 
 VERT, ROUGE, BLEU, JAUNE = (122, 227, 75), (107, 107, 255), (255, 150, 90), (90, 220, 250)     # BGR
 ORANGE = 0, 150, 255                    # bord reel du secondaire, lu point par point (utilisateur, 27/12)
-MARGE, TROU, BARRE = 18, 14, 60
+MARGE, TROU = 18, 14
+REPOS = 2.5                     # s sans bouger la souris : les boutons poses sur l'image s'effacent (utilisateur, 29/12 : rien sous l'image)
 DEMI = 730                      # demi-champ montre au depart, avant la mesure du porte-oculaire (unites de l'OCAL 4)
 FIGE = 1.                       # au-dela, l'image affichee n'est plus « en direct » : le programme calcule
 PANNE = 2.                      # la vue en direct n'a plus d'image neuve : camera ou cable en cause
@@ -188,13 +189,14 @@ class Scene:
         self.panneau, self.source = panneau, source
         # le plein ecran du Mac range les autres fenetres dans un autre bureau : la, une grande fenetre au depart
         self.double, self.reperes, self.zoom, self.plein = True, True, 1., not SY.MAC
-        self.survol, self.touches, self.places, self.etat, self.etat_barre = None, [], [], None, None
+        self.survol, self.touches, self.places, self.etat, self.etat_barre, self.souris = None, [], [], None, None, 0.
         self.photos, self.etiquettes = {}, {}
         self.c = tk.Canvas(root, highlightthickness=0, bd=0, bg='#%02x%02x%02x' % P.HAUT)
         self.c.place(x=0, y=0, relwidth=1, relheight=1)
         tk.Misc.lower(self.c)
         self.c.bind('<Motion>', self.bouger)
-        self.c.bind('<Leave>', lambda e: self.survoler(None))
+        self.c.bind('<Leave>', self.sortir)
+        self.c.bind('<Double-Button-1>', self.recadrer)
         for bouton, ev in (('<ButtonPress-1>', cv2.EVENT_LBUTTONDOWN), ('<ButtonRelease-1>', cv2.EVENT_LBUTTONUP),
                            ('<ButtonPress-3>', cv2.EVENT_RBUTTONDOWN)):
             self.c.bind(bouton, lambda e, ev=ev: self.geste(ev, e.x, e.y))
@@ -324,7 +326,7 @@ class Scene:
         """Place des n vues, du panneau et de la barre dans la fenetre."""
         W, H = max(700, self.root.winfo_width()), max(400, self.root.winfo_height())
         p = round(min(P.L, max(360, W * .31)))
-        w, h = W - p - 2 * MARGE, H - MARGE - BARRE
+        w, h = W - p - 2 * MARGE, H - 2 * MARGE
         q = (w - TROU * (n - 1)) // max(1, n)
         return p, (w, h), [(MARGE + i * (q + TROU), MARGE, q, h) for i in range(max(1, n))]
 
@@ -376,40 +378,50 @@ class Scene:
                 self.c.create_text(x + w / 2, y + h / 2, text=tr('J’attends l’image de l’OCAL…'), fill='#a9b8dc',
                                    font=('Segoe UI', -24), tags='vue')
             self.photos['vues'], self.places = photos, neuves
-        self.barre(zone, bool(vues) and vues[0][3] is None)
+        self.barre(bool(vues) and vues[0][3] is None)
 
-    def barre(self, zone, direct):
-        """Boutons sous l'image : zoom, reperes, une ou deux vues, plein ecran."""
-        w = zone[0]
-        etat = w, zone[1], direct, self.survol, self.double, self.reperes, self.plein, P.langue.active()
+    def barre(self, direct):
+        """Boutons poses sur l'image en direct, seulement quand la souris y bouge. Jamais sur une image du guidage, ou l'on pointe."""
+        montre = direct and self.places and (self.survol or time.monotonic() - self.souris < REPOS)
+        coin = (self.places[-1][0] + self.places[-1][2], self.places[-1][1] + self.places[-1][3]) if montre else None
+        etat = coin, self.survol, self.zoom > 1, self.double, self.reperes, self.plein, P.langue.active()
         if etat == self.etat_barre:
+            self.c.tag_raise('barre')
             return
-        self.etat_barre, F = etat, P.F
-        im = Image.new('RGB', (w * F, 44 * F), P.HAUT)
-        d, self.touches = ImageDraw.Draw(im), []
-        y0 = MARGE + zone[1] + (BARRE - 44) // 2
-
-        def bouton(x, ev, texte, allume=False):
-            l = max(44, round(P.large(texte, 17, True)) + 30)
-            s = self.survol == ev
-            d.rounded_rectangle([x * F, 2 * F, (x + l) * F - 1, 42 * F], 20 * F, width=F,
-                                fill=P.SURVOL if s else P.CARTE, outline=P.CYAN if allume or s else P.BORD)
-            d.text(((x + l / 2) * F, 22 * F), tr(texte), font=P.police(17, True), fill=P.CYAN if allume else P.BLANC, anchor='mm')
-            self.touches.append((MARGE + x, y0, MARGE + x + l, y0 + 44, ev))
-            return x + l + 8
-        x = 0
-        if direct:
-            for ev, t, a in (('moins', '−', False), ('plus', '+', False), ('cadrage', 'Cadrage initial', False),
-                             ('reperes', 'Repères', self.reperes), ('double', 'Deux vues', self.double)):
-                x = bouton(x, ev, t, a)
-        t = 'Quitter le plein écran' if self.plein else 'Plein écran'
-        bouton(max(x, w - max(44, round(P.large(t, 17, True)) + 30)), 'plein', t)
-        self.photos['barre'] = ImageTk.PhotoImage(im.resize((w, 44), Image.LANCZOS), master=self.root)
+        self.etat_barre, self.touches, F = etat, [], P.F
         self.c.delete('barre')
-        self.c.create_image(MARGE, y0, anchor='nw', image=self.photos['barre'], tags='barre')
+        if not montre:
+            return
+        choix = [('cadrage', 'Cadrage initial', False)] * (self.zoom > 1) + [
+            ('reperes', 'Repères', self.reperes), ('double', 'Deux vues', self.double),
+            ('plein', 'Quitter le plein écran' if self.plein else 'Plein écran', False)]
+        larges = [round(P.large(t, 16, True)) + 28 for _, t, _ in choix]
+        w = sum(larges) + 6 * (len(larges) - 1)
+        im = Image.new('RGBA', (w * F, 38 * F))
+        d, x = ImageDraw.Draw(im), 0
+        x0, y0 = coin[0] - w - 14, coin[1] - 52
+        for (ev, texte, allume), l in zip(choix, larges):
+            s = self.survol == ev
+            d.rounded_rectangle([x * F, 0, (x + l) * F - 1, 38 * F - 1], 19 * F, width=F, fill=(*(P.SURVOL if s else P.HAUT), 225),
+                                outline=(*(P.CYAN if allume or s else P.BORD), 255))
+            d.text(((x + l / 2) * F, 19 * F), tr(texte), font=P.police(16, True), fill=P.CYAN if allume else P.BLANC, anchor='mm')
+            self.touches.append((x0 + x, y0, x0 + x + l, y0 + 38, ev))
+            x += l + 6
+        self.photos['barre'] = ImageTk.PhotoImage(im.resize((w, 38), Image.LANCZOS), master=self.root)
+        self.c.create_image(x0, y0, anchor='nw', image=self.photos['barre'], tags='barre')
 
     # -- Souris
+    def sortir(self, e):
+        self.souris = 0.
+        self.survoler(None)
+
+    def recadrer(self, e):
+        """Double-clic sur l'image en direct : cadrage initial."""
+        if not self.survol and any(p[4] is None and p[0] <= e.x < p[0] + p[2] and p[1] <= e.y < p[1] + p[3] for p in self.places):
+            self.basculer('cadrage')
+
     def bouger(self, e):
+        self.souris = time.monotonic()
         self.survoler(next((z[4] for z in self.touches if z[0] <= e.x <= z[2] and z[1] <= e.y <= z[3]), None))
         self.geste(cv2.EVENT_MOUSEMOVE, e.x, e.y)
 

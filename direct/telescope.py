@@ -49,7 +49,7 @@ def renseigne():
 
 def ecrire(focale, diametre):
     t = verifier(focale, diametre)
-    FICHIER.write_text(json.dumps(t), encoding='utf8')
+    donnees.ecrire(FICHIER, t)
     return t
 
 
@@ -70,8 +70,27 @@ def cle(t=None):
     return '%.0f-%.0f' % (t['diametre'], t['focale'])
 
 
-def connus():
-    """{cle: (diametre, focale)} des telescopes dont quelque chose a ete appris ici, et de celui en cours."""
+def _noms():
+    d = donnees.lire(FICHIER.with_name('telescopes.json'), {})
+    return {k: v for k, v in d.items() if re.fullmatch(r'\d+-\d+', k) and isinstance(v, str)} if isinstance(d, dict) else {}
+
+
+def nom(k=None):
+    """Nom donne par l'utilisateur, '' sinon. Jamais ecrit dans le journal ni dans un rapport."""
+    return _noms().get(k or cle(), '')
+
+
+def garder(k, texte, ancien=None):
+    """Range le telescope k dans la liste sous ce nom. ancien : cle corrigee, oubliee si rien n'a ete appris avec elle."""
+    d = _noms()
+    if ancien and ancien != k and ancien not in appris():
+        d.pop(ancien, None)
+    d[k] = ' '.join(texte.split())[:30] or d.get(k, '')
+    donnees.ecrire(FICHIER.with_name('telescopes.json'), d)
+
+
+def appris():
+    """{cle: (diametre, focale)} des telescopes dont quelque chose a ete appris ici."""
     out = {}
     for nom in ('tailles.json', 'vis_collimation.json'):
         d = donnees.lire(donnees.fichier(nom), {})
@@ -79,6 +98,13 @@ def connus():
             m = re.fullmatch(r'(\d+)-(\d+)(-ocal\d+)?', k)
             if m and int(m[1]) and int(m[2]) and d[k]:
                 out['%s-%s' % (m[1], m[2])] = float(m[1]), float(m[2])
+    return out
+
+
+def connus():
+    """Les telescopes de la liste : appris, enregistres, et celui en cours."""
+    out = {k: tuple(map(float, k.split('-'))) for k in _noms()}
+    out.update(appris())
     if renseigne():
         t = lire()
         out[cle(t)] = t['diametre'], t['focale']

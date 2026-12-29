@@ -38,8 +38,19 @@ PREMIER ESSAI
    Bord difficile à voir : place une feuille blanche derrière le secondaire, sans toucher au miroir ni aux vis.
 5. À « Prêt », vérifie les cercles, puis suis les étapes.
 
-Boutons sous l’image : zoom, « Repères » (réticule, cercles et lettres des vis),
-« Deux vues » (le bord agrandi à droite), plein écran.
+Molette sur l’image : zoom. Double-clic : retour au cadrage initial. Passe la souris
+sur l’image pour « Repères » (réticule, cercles et lettres des vis), « Deux vues »
+(le bord agrandi à droite) et plein écran (F11, Échap pour quitter).
 FR | EN en haut du panneau. « Signaler un problème », dans la page « i », n’envoie
 un rapport que si tu cliques.
+
+Bilans automatiques, si tu le veux bien
+Désactivés par défaut. La question est posée au premier lancement, et tu changes
+d’avis quand tu veux dans la page « i ». C’est une contribution volontaire :
+les réussites comme les échecs nous aident à améliorer le programme.
+Envoyé à la fin de la séance : version, système, modèle d’OCAL, F et D, durée
+des étapes, recherches des bords, lumière, écarts, boutons utilisés et résultat.
+Jamais d’image, de nom ni d’adresse. Sans Internet, le bilan est abandonné.
+Un bilan envoyé ne porte aucun nom : il ne peut pas être retrouvé pour l’effacer.
+
 Tes réglages restent dans le dossier donnees.

@@ -4,6 +4,8 @@ from pathlib import Path
 import sys
 import traceback
 
+import commun                           # noqa: F401  avant tout module du programme
+
 ICI = Path(__file__).resolve().parent
 
 

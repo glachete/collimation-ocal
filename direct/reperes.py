@@ -16,8 +16,7 @@ def charger():
     except (OSError,ValueError): return False,True
 
 def enregistrer(flip,known):
-    import json
-    CONFIG.write_text(json.dumps({'flip':flip,'known':known}),encoding='utf8')
+    __import__('donnees').ecrire(CONFIG,{'flip':flip,'known':known})
 
 def points(x,y,r,flip,angle):
     for name,degrees in [('A',0),('B',-120 if flip else 120),('C',120 if flip else -120)]:

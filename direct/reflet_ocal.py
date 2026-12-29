@@ -11,6 +11,7 @@ import numpy as np
 import tailles
 
 JAUNE, BLEU, VERT, ROUGE = (60, 220, 255), (255, 150, 60), (80, 220, 80), (80, 80, 255)
+FOND = 60, 52, 48
 
 
 def disque(im, centre):
@@ -84,7 +85,7 @@ def reflet(im, d):
 class Lissage:
     """Moyenne des dernieres images, pour l'affichage seulement : moins de grain et de carres de compression.
     Repart de l'image neuve des que le reflet bouge : aucune trainee pendant qu'on tourne une vis."""
-    def __init__(self, nombre=8, bouge=2.5):
+    def __init__(self, nombre=16, bouge=2.5):
         self.nombre, self.bouge, self.moyenne, self.n = nombre, bouge, None, 0
 
     def __call__(self, z):
@@ -98,24 +99,36 @@ class Lissage:
 
 
 def gros_plan(im, centre, d, rayon_bleu, taille=720, lissage=None):
-    """Disque sombre agrandi, contraste pousse, reticule jaune et cercle bleu sur le centre de la seance."""
+    """Disque sombre agrandi, contraste pousse, reticule jaune et cercle bleu sur le centre de la seance.
+    Le fond clair est efface : il ne sert pas ici. Affichage seul. Pas de cercle sur le reflet lu : essaye puis
+    refuse par utilisateur (29/12), les chiffres suffisent."""
     LOUPE = tailles.champs()[1]
     x0, y0 = round(centre[0]) - LOUPE, round(centre[1]) - LOUPE
     z = im[y0:y0 + 2*LOUPE, x0:x0 + 2*LOUPE].astype('f')
     if lissage:
         z = lissage(z)
-    # La camera compresse la couleur par carres de 16 px : couleur adoucie, details gardes dans la lumiere.
+    # La camera compresse la couleur par carres de 16 px : couleur adoucie dans le disque seul, details gardes dans la lumiere.
     y = cv2.cvtColor(np.clip(z, 0, 255) / 255, cv2.COLOR_BGR2YCrCb)
-    y[..., 1:] = cv2.GaussianBlur(y[..., 1:], (0, 0), 5)
+    j, i = np.mgrid[0:2*LOUPE, 0:2*LOUPE]
+    h = np.hypot(i + x0 - d[0], j + y0 - d[1]) if d else np.zeros(y.shape[:2])
+    m = (h < .93 * d[2]).astype('f') if d else np.ones(y.shape[:2], 'f')
+    poids = np.maximum(cv2.GaussianBlur(m, (0, 0), 9), 1e-3)
+    for k in (1, 2):
+        y[..., k] = np.where(m > 0, cv2.GaussianBlur(y[..., k] * m, (0, 0), 9) / poids, .5)
+    y[..., 0] = cv2.bilateralFilter(y[..., 0], 0, .012, 3)
     z = cv2.cvtColor(y, cv2.COLOR_YCrCb2BGR) * 255
     if d:
-        j, i = np.mgrid[0:2*LOUPE, 0:2*LOUPE]
-        dans = np.hypot(i + x0 - d[0], j + y0 - d[1]) < .85 * d[2]
+        dans = h < .85 * d[2]
         if dans.sum() > 50:
             bas, haut = np.percentile(z[dans], (1, 99), axis=0)
-            z = (z - bas) * 235 / np.maximum(haut - bas, 4)
+            z = (z - bas) * 215 / np.maximum(haut - bas, 4) + 8
     e = taille / (2 * LOUPE)
-    vue = np.clip(cv2.resize(z, (taille, taille), interpolation=cv2.INTER_CUBIC), 0, 255).astype('uint8')
+    vue = cv2.resize(np.clip(z, 0, 255), (taille, taille), interpolation=cv2.INTER_CUBIC)
+    if d:
+        v, u = np.mgrid[0:taille, 0:taille]
+        bord = np.clip((.91 * d[2] * e - np.hypot(u - (d[0] - x0 + .5) * e, v - (d[1] - y0 + .5) * e)) / 2, 0, 1)[..., None]
+        vue = vue * bord + np.array(FOND) * (1 - bord)
+    vue = np.clip(vue, 0, 255).astype('uint8')
     c = tuple(round((a - b + .5) * e) for a, b in zip(centre, (x0, y0)))
     cv2.line(vue, (c[0], 0), (c[0], taille), JAUNE, 1, cv2.LINE_AA)
     cv2.line(vue, (0, c[1]), (taille, c[1]), JAUNE, 1, cv2.LINE_AA)

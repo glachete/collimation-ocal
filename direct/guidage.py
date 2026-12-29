@@ -19,6 +19,7 @@ from contextlib import contextmanager
 import hashlib, json, queue, re, subprocess, sys, threading, time, traceback, webbrowser
 
 import numpy as np
+import bilan
 import donnees
 import langue
 import capture_ocal
@@ -188,9 +189,14 @@ def signaler(events, ev):
 
 
 def log(*a):
-    line = time.strftime('%H:%M:%S ') + ' '.join(str(x) for x in a)
-    with open(JOURNAL, 'a', encoding='utf8') as f:
-        f.write(line + '\n')
+    texte = ' '.join(str(x) for x in a)
+    line = time.strftime('%H:%M:%S ') + texte
+    bilan.noter(texte)
+    try:                        # disque plein ou fichier bloque : la collimation continue sans cette ligne
+        with open(JOURNAL, 'a', encoding='utf8') as f:
+            f.write(line + '\n')
+    except OSError:
+        pass
     try:
         print(line)
     except Exception:
@@ -429,7 +435,7 @@ class Panneau(threading.Thread):
         finally:
             # Libérer les références Tk depuis le thread qui a créé l'interface.
             import gc
-            self.root = self.page = self.page_maj = None
+            self.root = self.page = self.page_maj = self.page_bilans = None
             gc.collect()
 
     def run_visuel(self):
@@ -446,7 +452,7 @@ class Panneau(threading.Thread):
 
         def sous_titre():
             t = telescope.lire()
-            return 'F %g · D %g' % (t['focale'], t['diametre'])
+            return telescope.nom()[:18] or 'F %g · D %g' % (t['focale'], t['diametre'])
 
         def autre_langue():
             langue.basculer()
@@ -486,6 +492,8 @@ class Panneau(threading.Thread):
 
         panne = None
         afficher_aide = not self.demo and not info_masquee()
+        demander = not self.demo and bilan.accord() is None
+        ouverte = lambda p: p is not None and p.f.winfo_exists()
         if not self.demo:
             neuf = maj.a_presenter(telescope.FICHIER.exists() or tailles.FICHIER.exists())
             if neuf:
@@ -493,7 +501,7 @@ class Panneau(threading.Thread):
             maj.surveiller(lambda v: self.q.put(('maj', v)))
 
         def poll():
-            nonlocal afficher_aide
+            nonlocal afficher_aide, demander
             try:
                 while True:
                     genre, val = self.q.get_nowait()
@@ -516,7 +524,10 @@ class Panneau(threading.Thread):
             except queue.Empty:
                 pass
             f.dessiner()
-            if afficher_aide and 'abc' in f.boutons:
+            if demander and not ouverte(getattr(self, 'page_nouveautes', None)):       # une fenetre a la fois
+                demander = False
+                self.bilans(root)
+            if afficher_aide and 'abc' in f.boutons and not ouverte(self.page_bilans):
                 afficher_aide = False
                 self.info(root)
             root.after(100, poll)
@@ -616,7 +627,15 @@ class Panneau(threading.Thread):
         self.pret.set()
         root.mainloop()
 
-    page = None
+    page = page_bilans = None
+
+    def bilans(self, root):
+        """Question des bilans automatiques : au premier lancement, puis depuis la page « i ». Fermer la fenetre vaut « Non »."""
+        import panneau_ocal
+        if self.page_bilans and self.page_bilans.f.winfo_exists():
+            self.page_bilans.f.lift()
+            return
+        self.page_bilans = panneau_ocal.Accord(root, bilan.accord, bilan.choisir)
 
     def agir(self, ev):
         """Un bouton de la collimation ferme le mode d'emploi, qui cachait l'image d'OcalQt (17/12)."""
@@ -692,6 +711,8 @@ class Panneau(threading.Thread):
         def clic(ev):
             if ev == 'signaler':
                 return self.signaler()
+            if ev == 'bilans':
+                return self.bilans(root)
             if ev == 'telescope':
                 d = self.telescope(root)[0]
                 def retour(e):
@@ -700,7 +721,7 @@ class Panneau(threading.Thread):
                 d.bind('<Destroy>', retour, add='+')
             else:
                 masquer_info(not info_masquee())
-        self.page = panneau_ocal.Info(root, lambda: materiel(*vue[0]), info_masquee, clic)
+        self.page = panneau_ocal.Info(root, lambda: materiel(*vue[0]), info_masquee, clic, bilan.ligne)
         root.aide_ocal = self.page.f
         return self.page
 
@@ -725,26 +746,36 @@ class Panneau(threading.Thread):
         d.attributes('-topmost', True)
         champs = {}
         for i, (nom, k) in enumerate((('Focale F (mm)', 'focale'), ('Diamètre D (mm)', 'diametre'))):
-            tk.Label(d, text=tr(nom), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=i + 1, column=0, sticky='w', pady=7)
+            tk.Label(d, text=tr(nom), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=i + 2, column=0, sticky='w', pady=7)
             champs[k] = tk.StringVar(value='%g' % t[k] if telescope.renseigne() else '')      # jamais le telescope d'un autre
             tk.Entry(d, textvariable=champs[k], width=7, font=('Segoe UI Semibold', -23), justify='center', bg='#1c2a4e', fg='#eef3ff',
                      insertbackground='#63e6ff', relief='flat', highlightthickness=2, highlightbackground='#3a5082',
-                     highlightcolor='#63e6ff').grid(row=i + 1, column=1, padx=(18, 0), ipady=5)
+                     highlightcolor='#63e6ff').grid(row=i + 2, column=1, padx=(18, 0), pady=4, ipady=5, sticky='w')
         bilan = tk.Label(d, fg='#a9b8dc', bg=bg, justify='left', font=('Segoe UI', -20))
-        bilan.grid(row=5, column=0, columnspan=2, sticky='w', pady=6)
+        bilan.grid(row=8, column=0, columnspan=3, sticky='w', pady=6)
         bouton = tk.Button(d, text=tr('Enregistrer'), relief='flat', bd=0, bg='#63e6ff', activebackground='#9aeeff', fg='#090f22',
                            font=('Segoe UI Semibold', -20), padx=24, pady=8, cursor='hand2')
-        bouton.grid(row=6, column=0, columnspan=2)
+        bouton.grid(row=9, column=0, columnspan=3)
         vues = MO.detecter()[0]
         # Center Code : lu dans OcalQt, saisi ici seulement si on change d'OCAL (utilisateur, 18/12)
         camera, code = vues or MO.nom, CC.attendu(vues or MO.nom)
-        tk.Label(d, text='Center Code', fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=4, column=0, sticky='w', pady=7)
-        champs['code'] = tk.StringVar(value='%.12g / %.12g' % code if code else '')
+        famille = MO.NOMS.get(camera.strip().lower(), '4')
+        ocals = CC.ocals()
+        # OCAL en service : celui du Center Code ; aucun code encore, le seul enregistre de ce modele est propose
+        meme = [i for i, x in enumerate(ocals) if (x['code'] == code if code else x['modele'] == famille)]
+        choisi = {'ocal': meme[0] if meme and (code or len(meme) == 1) else None, 'neuf': False}
+        implicite = None
+        if code and choisi['ocal'] is None:         # Center Code deja connu, pas encore dans la liste
+            ocals.append({'nom': '', 'modele': MO.choix(), 'code': code})
+            implicite = choisi['ocal'] = len(ocals) - 1
+        depart = ocals[choisi['ocal']] if choisi['ocal'] is not None else {'nom': '', 'modele': MO.choix(), 'code': code}
+        tk.Label(d, text='Center Code', fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=7, column=0, sticky='w', pady=7)
+        champs['code'] = tk.StringVar(value='%.12g / %.12g' % depart['code'] if depart['code'] else '')
         tk.Entry(d, textvariable=champs['code'], width=21, font=('Segoe UI Semibold', -21), justify='center', bg='#1c2a4e',
                  fg='#eef3ff', insertbackground='#63e6ff', relief='flat', highlightthickness=2, highlightbackground='#3a5082',
-                 highlightcolor='#63e6ff').grid(row=4, column=1, padx=(18, 0), ipady=5)
-        modele = tk.StringVar(value=MO.CHOIX[MO.choix()])
-        tk.Label(d, text=tr('Modèle d’OCAL'), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=3, column=0, sticky='w', pady=7)
+                 highlightcolor='#63e6ff').grid(row=7, column=1, padx=(18, 0), pady=4, ipady=5, sticky='w')
+        modele = tk.StringVar(value=MO.CHOIX.get(depart['modele'], MO.CHOIX['auto']))
+        tk.Label(d, text=tr('Modèle d’OCAL'), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=6, column=0, sticky='w', pady=7)
         affiche = tk.StringVar(value=tr(modele.get()) + '   ▾')
         modele.trace_add('write', lambda *_: affiche.set(tr(modele.get()) + '   ▾'))
         liste = tk.Menubutton(d, textvariable=affiche, relief='flat', bd=0, bg='#1c2a4e', fg='#eef3ff', activebackground='#26345a',
@@ -755,32 +786,74 @@ class Panneau(threading.Thread):
         for texte in MO.CHOIX.values():
             menu.add_command(label=tr(texte), command=lambda t=texte: modele.set(t))
         liste['menu'] = menu
-        liste.grid(row=3, column=1, padx=(18, 0))
-        tubes = telescope.connus()
-        if len(tubes) > 1:              # plusieurs telescopes : on rappelle celui voulu, sans rien reapprendre (utilisateur, 27/12)
-            tk.Label(d, text=tr('Mes tubes'), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=0, column=0, sticky='w', pady=7)
-            choix_tube = tk.StringVar(value=tr('Choisir') + '   ▾')
-            mt = tk.Menubutton(d, textvariable=choix_tube, relief='flat', bd=0, bg='#1c2a4e', fg='#eef3ff', activebackground='#26345a',
-                               activeforeground='#63e6ff', font=('Segoe UI Semibold', -19), padx=14, pady=8, cursor='hand2',
-                               highlightthickness=2, highlightbackground='#3a5082', width=25)
-            mm = tk.Menu(mt, tearoff=0, bg='#1c2a4e', fg='#eef3ff', activebackground='#63e6ff', activeforeground='#090f22',
+        liste.grid(row=6, column=1, padx=(18, 0), sticky='w')
+        # Deux listes, telescopes et OCAL : choisir rappelle tout, « Ajouter » vide les champs (utilisateur, 29/12)
+        tubes, ajout = telescope.connus(), {'telescope': False, 'cle': None}
+        libelle = lambda k: 'F %g · D %g' % tubes[k][::-1]
+
+        def rangee(ligne, titre, texte_ajout, ajouter, entrees):
+            tk.Label(d, text=tr(titre), fg='#63e6ff', bg=bg, font=('Segoe UI Semibold', -22)).grid(row=ligne, column=0, sticky='w', pady=(14, 7))
+            montre = tk.StringVar()
+            b = tk.Menubutton(d, textvariable=montre, relief='flat', bd=0, bg='#1c2a4e', fg='#eef3ff', activebackground='#26345a',
+                              activeforeground='#63e6ff', font=('Segoe UI Semibold', -19), padx=14, pady=8, cursor='hand2',
+                              highlightthickness=2, highlightbackground='#3a5082', width=25)
+            mm = tk.Menu(b, tearoff=0, bg='#1c2a4e', fg='#eef3ff', activebackground='#63e6ff', activeforeground='#090f22',
                          relief='flat', bd=0, font=('Segoe UI', -19))
+            for texte, action in entrees:
+                mm.add_command(label=texte, command=action)
+            b['menu'] = mm
+            b.grid(row=ligne, column=1, padx=(18, 0), pady=(14, 7), sticky='w')
+            tk.Button(d, text=tr(texte_ajout), command=ajouter, relief='flat', bd=0, bg='#26345a', fg='#63e6ff', activebackground='#3a5082',
+                      activeforeground='#9aeeff', font=('Segoe UI Semibold', -18), padx=14, pady=8, cursor='hand2'
+                      ).grid(row=ligne, column=2, padx=(14, 0), pady=(14, 7), sticky='we')
+            champ = tk.StringVar()
+            tk.Label(d, text=tr('Nom'), fg='#eef3ff', bg=bg, font=('Segoe UI', -21)).grid(row=ligne + 1, column=0, sticky='w', pady=7)
+            e = tk.Entry(d, textvariable=champ, width=21, font=('Segoe UI Semibold', -21), justify='center', bg='#1c2a4e', fg='#eef3ff',
+                         insertbackground='#63e6ff', relief='flat', highlightthickness=2, highlightbackground='#3a5082', highlightcolor='#63e6ff')
+            e.grid(row=ligne + 1, column=1, padx=(18, 0), pady=4, ipady=5, sticky='w')
+            return montre, champ, e, mm
 
-            def prendre(diametre, focale):
-                champs['focale'].set('%g' % focale)
-                champs['diametre'].set('%g' % diametre)
-            for dt, ft in tubes.values():
-                mm.add_command(label='F %g · D %g' % (ft, dt), command=lambda a=dt, b=ft: prendre(a, b))
-            mt['menu'] = mm
-            mt.grid(row=0, column=1, padx=(18, 0))
-            d.tubes_ocal = mm
+        def prendre_telescope(k):
+            ajout.update(telescope=False, cle=k)
+            champs['focale'].set('%g' % tubes[k][1])
+            champs['diametre'].set('%g' % tubes[k][0])
+            champs['nom'].set(telescope.nom(k))
+            montre_t.set((telescope.nom(k) or libelle(k)) + '   ▾')
 
-            def nommer_tube(*_):
-                v, lisibles = valeurs()
-                choix_tube.set(('F %g · D %g' % (v['focale'], v['diametre']) if lisibles and telescope.cle(v) in tubes else tr('Choisir')) + '   ▾')
-            for k in ('focale', 'diametre'):
-                champs[k].trace_add('write', nommer_tube)
-            d.after_idle(nommer_tube)
+        def ajouter_telescope():
+            ajout.update(telescope=True, cle=None)
+            for k in ('nom', 'focale', 'diametre'):
+                champs[k].set('')
+            montre_t.set(tr('Nouveau télescope') + '   ▾')
+            saisie_t.focus_set()
+
+        def nom_ocal(x):
+            return x['nom'] or 'OCAL  ·  %.12g / %.12g' % x['code']
+
+        def prendre_ocal(i):
+            choisi.update(ocal=i, neuf=False)
+            champs['nom_ocal'].set(ocals[i]['nom'])
+            champs['code'].set('%.12g / %.12g' % ocals[i]['code'])
+            modele.set(MO.CHOIX.get(ocals[i]['modele'], MO.CHOIX['auto']))
+            montre_o.set(nom_ocal(ocals[i]) + '   ▾')
+
+        def ajouter_ocal():
+            choisi.update(ocal=None, neuf=True)
+            champs['nom_ocal'].set('')
+            champs['code'].set('')
+            modele.set(MO.CHOIX['auto'])
+            montre_o.set(tr('Nouvel OCAL') + '   ▾')
+            saisie_o.focus_set()
+
+        montre_t, champs['nom'], saisie_t, d.tubes_ocal = rangee(0, 'Télescope', 'Ajouter un télescope', ajouter_telescope, [
+            (telescope.nom(k) + '  ·  ' + libelle(k) if telescope.nom(k) else libelle(k), lambda k=k: prendre_telescope(k)) for k in tubes])
+        montre_o, champs['nom_ocal'], saisie_o, d.ocals_ocal = rangee(4, 'OCAL', 'Ajouter un OCAL', ajouter_ocal, [
+            (x['nom'] + '  ·  %.12g / %.12g' % x['code'] if x['nom'] else nom_ocal(x), lambda i=i: prendre_ocal(i)) for i, x in enumerate(ocals)])
+        en_cours = ajout['cle'] = telescope.cle(t) if telescope.renseigne() else None
+        champs['nom'].set(telescope.nom(en_cours) if en_cours else '')
+        champs['nom_ocal'].set(depart['nom'])
+        montre_t.set((telescope.nom(en_cours) or libelle(en_cours) if en_cours else tr('Nouveau télescope')) + '   ▾')
+        montre_o.set((nom_ocal(depart) if depart['code'] else tr('Nouvel OCAL')) + '   ▾')
 
         def voulu():
             return next(k for k, t in MO.CHOIX.items() if t == modele.get())
@@ -811,7 +884,9 @@ class Panneau(threading.Thread):
             f = MO.reconnaitre([vues] if vues else [], voulu())[1]
             texte = ('F/D = %.1f\nVis 1 2 3 : %.1f px\nVis A : %.1f px\nVis B C : %.0f px'
                      % (v['focale'] / v['diametre'], m['primaire'], m['disque'], m['position'])).replace('.', ',')
-            texte += '\nImage : %d × %d px' % MO.TAILLES[f]
+            if not lisibles and (ajout['telescope'] or not telescope.renseigne()):
+                texte = ''                      # rien de l'ancien telescope
+            texte = (texte + '\nImage : %d × %d px' % MO.TAILLES[f]).lstrip()
             if vues:
                 texte += '\nOCAL branché reconnu : %s' % vues
                 if voulu() not in ('auto', f):
@@ -820,7 +895,7 @@ class Panneau(threading.Thread):
                 texte += '\nCenter Code comparé à OcalQt à la prochaine ouverture.'
             alertes = []
             if not lisibles:
-                alertes.append('Focale ou diamètre illisible : l’ancienne valeur est gardée.' if telescope.renseigne() else
+                alertes.append('Focale ou diamètre illisible : l’ancienne valeur est gardée.' if telescope.renseigne() and not ajout['telescope'] else
                                'Écris la focale et le diamètre de ton télescope, en millimètres.')
             elif not telescope.plausible(v):
                 alertes.append('La focale ou le diamètre paraît incohérent. Vérifie les millimètres.')
@@ -830,7 +905,7 @@ class Panneau(threading.Thread):
                 alertes.append('Center Code illisible : écris les deux nombres d’OcalQt.')
             elif c and not CC.plausible(c, MO.TAILLES[f]):
                 alertes.append('Ce Center Code paraît incohérent pour cet OCAL.')
-            if alertes:
+            if alertes and (lisibles or telescope.renseigne() and not ajout['telescope']):
                 alertes.append('Tu peux enregistrer quand même.')
             texte = TV.nommer(texte, telescope.cle(v))
             if telescope.cle(v) in telescope.connus() and telescope.cle(v) != telescope.cle(t):
@@ -844,15 +919,22 @@ class Panneau(threading.Thread):
                 bilan.config(text=tr("Center Code requis. Exemple de format : X Y"), fg="#ffc861")
                 return
             v, lisibles = valeurs()
-            if not lisibles and not telescope.renseigne():
-                return                          # premiere saisie vide : rien a garder
+            if not lisibles and (ajout['telescope'] or not telescope.renseigne()):
+                return                          # nouveau telescope sans F ou D : rien a garder
+            if en_cours and ajout['cle'] != en_cours:        # celui en service reste dans la liste quand on en choisit un autre
+                telescope.garder(en_cours, '')
+            if implicite is not None and choisi['ocal'] != implicite:
+                CC.garder_ocal(None, '', ocals[implicite]['modele'], code)
             telescope.ecrire(v['focale'], v['diametre'])
+            telescope.garder(telescope.cle(v), champs['nom'].get(), ajout['cle'])
             MO.choisir(voulu())
             try:
                 c = code_saisi()
             except ValueError:
                 c = None
-            if c and c != code:
+            if c:
+                CC.garder_ocal(choisi['ocal'], champs['nom_ocal'].get(), voulu(), c)
+            if c and c != code and voulu() in ('auto', famille):       # OCAL d'un autre modele : son code attend qu'il soit branche
                 CC.saisir(camera, *c)
             log('Telescope', v, telescope.marges(v))
             noter_materiel()
@@ -1025,14 +1107,21 @@ class Guide:
 
     def ouvrir_camera(self):
         MO.actualiser()
+        self.code_seance = CC.attendu(MO.nom)
+        self.reperes_du_telescope()
+        if self.r['Camera/Close'].IsEnabled:
+            return
+        self.brancher_camera()
+
+    def reperes_du_telescope(self, change=False):
         self.cle_seance = telescope.cle()
-        if tailles.suffixe():                   # reperes propres a ce telescope et a cet OCAL, jamais melanges
+        if tailles.suffixe() or change:         # reperes propres a ce telescope et a cet OCAL, jamais melanges
             import auto_po
             global HAUTEUR
             auto_po.CACHE = donnees.fichier('dernier_centrage%s.json' % tailles.suffixe())
             HAUTEUR = donnees.fichier('hauteur_secondaire%s.json' % tailles.suffixe())
-        if self.r['Camera/Close'].IsEnabled:
-            return
+
+    def brancher_camera(self):
         o.regler('Camera/Open', None, self.r, attente=3)
         for _ in range(24):
             if self.r['Camera/Close'].IsEnabled:
@@ -1375,7 +1464,6 @@ class Guide:
             self.ombre_depuis = self.dernier_point = None
 
     composante = staticmethod(EO.composante)
-    vis_seules = False
     rotation_manuelle = False
 
     def _suivre_geste(self, g, sens, v0, intro, tol=EO.TOL):
@@ -1384,7 +1472,7 @@ class Guide:
         'sens' (mauvais sens non corrige : stop et remesure), 'perdu' (bord cache), 'temps' (aucun mouvement),
         'mesure' (utilisateur demande une mesure), 'deja' (bord deja bon ou deplace) ; sens et depart du
         dernier essai, pour apprendre."""
-        secondaire = not self.vis_seules and g in ('B', 'C')
+        secondaire = g in ('B', 'C')
         for phrases in (intro, ()):             # avant l'introduction, puis juste avant le depart
             m = self.etapes_rapide(1.5)
             v = None if m is None else self.composante(m, g)
@@ -1452,12 +1540,6 @@ class Guide:
                 continue
             verdict, reste = suivi.ajouter(now, v)
             self.ui.dist('%.1f px' % reste)
-            if self.vis_seules:
-                if verdict == 'sens':
-                    return 'sens', sens, depart
-                limite = 1.5 if g not in self.vis.confirmees else 4.
-                if abs(depart) - reste >= limite:
-                    verdict = 'ok'
             if verdict == 'sens':
                 if inverse_fait:
                     log('Mauvais sens apres inversion', g)
@@ -1739,8 +1821,7 @@ class Guide:
             self.dire(PHRASES['hauteur_bouge'])
             if self.attendre(('ok', 'non', 'stop')) != 'ok':
                 return False
-        HAUTEUR.write_text(json.dumps({'hauteur_px': round(h, 2), 'date': time.strftime('%Y-%m-%d %H:%M')}),
-                           encoding='utf8')
+        donnees.ecrire(HAUTEUR, {'hauteur_px': round(h, 2), 'date': time.strftime('%Y-%m-%d %H:%M')})
         return True
 
     def dans_marge(self, cible, m, tol):
@@ -1884,8 +1965,8 @@ class Guide:
             doute = '' if CC.plausible(lu, MO.TAILLES[MO.famille]) else 'Il paraît incohérent pour cet OCAL, mais tu peux continuer. '
             self.ui.msg('Center Code local : %.12g / %.12g. ' % lu + doute + (
                 'C’est bien celui de ton OCAL ?' if etat == 'premier' else
-                ('Avant, c’était %d / %d. As-tu changé d’OCAL ?' if CC.attendu(MO.nom) == CC.confirme(MO.nom) else
-                 'Tu avais saisi %d / %d. Lequel est le bon ? « C’est le bon » garde celui d’OcalQt.') % CC.attendu(MO.nom)))
+                ('Avant, c’était %.12g / %.12g. As-tu changé d’OCAL ?' if CC.attendu(MO.nom) == CC.confirme(MO.nom) else
+                 'Tu avais saisi %.12g / %.12g. Lequel est le bon ? « C’est le bon » garde celui affiché ici.') % CC.attendu(MO.nom)))
             rep = self.attendre(('ok', 'non', 'stop'), rappel=float('inf'))
             log('Center Code', etat, lu, rep)
             if rep == 'stop':
@@ -1895,7 +1976,8 @@ class Guide:
         if etat != 'connu':
             if CC.confirme(MO.nom) is not None:     # autre code : X/Y et la hauteur valides ne correspondent plus
                 import auto_po
-                for f in (auto_po.CACHE, HAUTEUR):
+                autres = [f for g in ('dernier_centrage*.json', 'hauteur_secondaire*.json') for f in auto_po.CACHE.parent.glob(g)]
+                for f in {auto_po.CACHE, HAUTEUR, *autres}:         # tous les telescopes : X/Y depend de l'OCAL
                     if f.exists():
                         f.replace(f.with_suffix('.ancien'))
             CC.confirmer(MO.nom, lu)
@@ -1951,6 +2033,25 @@ class Guide:
         if resultat[2]:
             self._reflet_seance = repere, *resultat
         return resultat
+
+    def reflet_au_depart(self):
+        """Nettete du reflet cherchee avec les trois mises au point (utilisateur, 29/12) : 50 s d'attente en moins au milieu du
+        reglage. L'etape 4 relit ce focus avant de s'en servir. Reflet absent (tube deregle) : cherche a l'etape 4, comme avant."""
+        if not self.en_direct_flux() or 'primaire' not in getattr(self, '_pics_ocal', {}) or not hasattr(self, 'pose_primaire'):
+            return
+        focus, pose = self._pics_ocal['primaire'][1], self.pose_primaire
+        centre = self.flux.centre_image()
+        for k, v in zip((F, E, GAIN, LUM), (focus, *pose)):
+            self.put(k, v)
+        if not any(RO.disque(self.flux.image(), centre) for _ in range(3)):
+            log('Reflet au depart : disque non vu, cherche a l\'etape 4')
+            return
+        self.ui.msg('Je cherche la netteté du reflet de l’OCAL. Ne bouge pas le télescope.')
+        log('Reflet au depart : recherche')
+        rayon = self.reflet_seance(pose)[2]
+        log('Reflet au depart', 'pret' if rayon else 'non vu, cherche a l\'etape 4')
+        for k, v in zip((F, E, GAIN, LUM), (focus, *pose)):     # l'accueil montre l'image du primaire
+            self.put(k, v)
 
     def regler_reflet(self, pose, garder=None):
         """garder=(focus, rayon) : seule la lumiere a change, la pose est refaite sans rechercher le focus.
@@ -2070,6 +2171,19 @@ class Guide:
         self.dire(PHRASES['lecon_%d' % (1 + lecon.vis.noms.index(lecon.nom))])
         return lecon
 
+    def repere_reflet(self):
+        """Lumiere du disque a la pose et au focus retenus : trois images d'accord a 15 %, celle du milieu. Une seule image,
+        prise avant la mise au point, pouvait fausser le repere (Codex, 29/12). En cas de doute, l'ancien repere reste."""
+        n = []
+        for _ in range(3):
+            im = self.flux.image()
+            d = RO.disque(im, self.flux.centre_image())
+            n.append(RO.niveau(im, d) if d else 0.)
+        n.sort()
+        if n[0] > 0 and n[2] <= 1.15 * n[0]:
+            self._niveau_reflet = n[1]
+        return getattr(self, '_niveau_reflet', None)
+
     def regler_primaire(self, test=False):
         """Etape 4, dans « OCAL en direct » : a gauche l'araignee et le reticule, a droite le reflet de l'OCAL en gros
         plan avec le cercle bleu. Le gros plan est en direct ; l'araignee a sa propre pose, elle est reprise
@@ -2124,7 +2238,7 @@ class Guide:
         self.reticule_force = None
         # Repere pris pendant le reglage, jamais sur la premiere image : elle peut encore porter la pose sombre de l'araignee
         # (29/12 : 36 au lieu de 114, l'image etait reglee de nouveau sans fin).
-        niv0, hors, essais, dernier = getattr(self, '_niveau_reflet', None), 0, 0, horloge()
+        niv0, hors, essais, dernier = self.repere_reflet() if vis else None, 0, 0, horloge()
 
         def reprendre_araignee(juger=False):
             """Vue de gauche refaite a sa propre pose. Le reticule y est tourne pour coller a l'araignee (utilisateur, 29/12) ;
@@ -2157,8 +2271,8 @@ class Guide:
                 else:
                     self._reflet_seance = None
                 poser(focus, pose)
-            niv0, hors, dernier = self._niveau_reflet, 0, horloge()
-            t = dernier - 9                             # la vue de l'araignee est reprise aussitot
+            niv0, hors, dernier = self.repere_reflet(), 0, horloge()
+            t = dernier - 9                             # sans guidage par vis : vue de l'araignee reprise aussitot
 
         def consigne(texte='Centre le reflet de l’OCAL dans le bleu.'):
             """Remet la consigne en cours ; pendant le test des vis, celle du test et ses boutons."""
@@ -2250,7 +2364,9 @@ class Guide:
                     return ev
             except queue.Empty:
                 pass
-            if horloge() - t > 8 and not (pret or confirme):       # jamais pendant la question : elle s'effacait (29/12)
+            # Guidage par vis : jamais, chaque reprise figeait le chiffre pres de 4 s (29/12). L'araignee est relue une fois
+            # le reflet centre et stable, juste avant de valider.
+            if not vis and horloge() - t > 8:
                 reprendre_araignee()
             im = fx.image()
             d = RO.disque(im, centre)
@@ -2262,7 +2378,7 @@ class Guide:
                 niv = RO.niveau(im, d) if d else None
                 if niv0 is None:
                     niv0 = niv
-                change = niv is None or niv > 220 or (niv0 and not .5 < niv / niv0 < 1.8)
+                change = niv is None or niv > 220 or (niv0 and (not .5 < niv / niv0 < 1.8 or niv < 55 and niv0 >= 80))
                 hors = hors + 1 if change else 0
                 if hors >= 5 and horloge() - dernier > 4:
                     log('Reflet : lumiere changee', niv0, niv)
@@ -2456,11 +2572,6 @@ class Guide:
             try:
                 mesures = tailles.apprendre(self.flux, centre, stop, log, lambda p: self.ui.msg('%s %d %%' % (texte, 100 * p)))
                 break
-            except tailles.PrimaireCache as exc:
-                if isinstance(self, GuideOeil) and self.decouvrir_primaire(exc):
-                    continue
-                log('Primaire reste cache, centrage sans lui')
-                return False
             except tailles.ApprentissageIncomplet as exc:
                 if refaire or not isinstance(self, GuideOeil):
                     raise
@@ -2497,57 +2608,6 @@ class Guide:
         f.focus_po = getattr(f, 'focus_net_po', None) or self.get(F)
         log('Porte-oculaire pointe a la main', [round(v, 1) for v in p])
         return True
-
-    def decouvrir_primaire(self, cache):
-        """Primaire en partie cache par la tranche du secondaire (254/1200, 23/12) : image en direct jusqu'a le voir en entier.
-        Rend True pour reprendre la mesure, False pour passer."""
-        import cv2
-        fx, (sx, sy, sr) = self.flux, cache.secondaire
-        texte = ('Le secondaire est vu, à %d px du centre. Le primaire est caché %s : règle l’inclinaison du secondaire par '
-                 'petits quarts de tour, sans la vis centrale, jusqu’à voir un liseré sombre tout autour.'
-                 % (round(cache.ecart), cache.cote))
-        self.ui.msg(texte)
-        self.actions(ok='Mesurer', non='Passer')
-        fx.put(F, cache.focus)
-        fx.put(E, min(fx.base() + 1, fx.plages[E]['max']))
-        nom, vues, placee = tr('OCAL en direct'), 0, False
-        try:
-            while True:
-                if ARRET.is_set():
-                    raise Arret()
-                try:
-                    ev = self.events.get_nowait()
-                except queue.Empty:
-                    ev = None
-                if ev == 'stop':
-                    raise Arret()
-                if ev in ('ok', 'non'):
-                    log('Primaire cache', 'mesurer' if ev == 'ok' else 'passer')
-                    return ev == 'ok'
-                im = fx.brute()
-                vu = tailles.primaire_entier(im, cache.rayon, cache.po)
-                vues = vues + 1 if vu else 0
-                if vues >= 2:
-                    log('Primaire vu en entier', [round(v) for v in vu])
-                    return True
-                demi = int(1.5 * sr)
-                vue = cv2.copyMakeBorder(im, demi, demi, demi, demi, cv2.BORDER_CONSTANT)
-                vue = vue[int(sy):int(sy) + 2 * demi, int(sx):int(sx) + 2 * demi]
-                vx, vy, cote = bureau().vue()
-                k = cote / (2 * demi)
-                vue = cv2.resize(vue, (cote, cote), interpolation=cv2.INTER_AREA)
-                cv2.circle(vue, (cote // 2, cote // 2), round(sr * k), (80, 220, 80), 1, cv2.LINE_AA)
-                cv2.imshow(nom, vue)
-                if not placee:
-                    cv2.moveWindow(nom, vx, vy)
-                    placee = True
-                cv2.waitKey(1)
-        finally:
-            self.actions()
-            try:
-                cv2.destroyWindow(nom)
-            except cv2.error:
-                pass
 
     def controle_rotation(self):
         return False
@@ -2630,6 +2690,7 @@ class Guide:
             with self.scan_sans_micro():
                 if not self.references():
                     return
+                self.reflet_au_depart()
             self.en_preparation = False
             choix = self.accueil()
             if choix == 'stop' or not self.tests_vis(choix):
@@ -2698,75 +2759,6 @@ class Guide:
     def fermer(self):
         self.oreille.fermer()
         self.voix.fermer()
-
-
-class GuideVis(Guide):
-    """Mode simple, uniquement les trois vis. Le second bord reste un controle independant."""
-    vis_seules = True
-
-    def composante(self, m, g):
-        return self.vis.projection(m['primaire'][:2], g)
-
-    def etapes_1_a_3(self, strat):
-        from inclinaison import Vis
-        if not hasattr(self, 'vis'):
-            self.vis = Vis(json.loads(donnees.fichier('vis_secondaire.json').read_text(encoding='utf-8-sig'))['directions_observees'])
-        if not self.preparer('primaire'):
-            return False
-        m = self.etapes_stable()
-        historique = []
-        for n in range(13):
-            xy = np.array(m['primaire'][:2])
-            geste = self.vis.choisir(xy, strat.tol)
-            if geste is None:
-                break
-            historique.append(float(np.linalg.norm(xy)))
-            if n == 12 or (n >= 4 and min(historique[-4:]) >= min(historique[:-4]) - .3):
-                self.dire(PHRASES['trop'], garder=False)
-                return False
-            g, sens, v = geste
-            log('ABC', g, 'sens', sens, 'avant', xy.round(2), 'projection', round(v, 2))
-            intro = [EO.ETAPE[1]] if not n else []
-            if g in strat.lent:
-                intro.append(EO.LENT)
-            revision = getattr(self, 'revision_pose', 0)
-            try:
-                fin, sens, depart = self.suivre_geste(g, sens, v, intro, .35)
-            except LumiereChangee:
-                fin = 'lumiere'
-            if fin in ('deja', 'mesure'):
-                m = self.etapes_stable()
-                continue
-            self.court(EO.stop_phrase(g))
-            if fin in ('temps', 'perdu'):
-                self.dire(PHRASES[fin], garder=False)
-                return False
-            if not self.attendre_lache(None):
-                return False
-            m = self.etapes_stable()
-            apres = np.array(m['primaire'][:2])
-            if fin != 'ok' or getattr(self, 'revision_pose', 0) != revision:
-                log('ABC interrompu', fin, apres)
-                self.ui.msg('Controle interrompu. Verifier les appuis avant de reprendre.')
-                return False
-            bilan = self.vis.observer(g, sens, xy, apres)
-            log('ABC apres', g, apres.round(2), 'delta', (apres-xy).round(2), bilan)
-            if bilan == 'incoherent':
-                self.ui.msg('Direction inattendue. Verifier la vis et les appuis.')
-                return False
-            if v * self.composante(m, g) < 0:
-                strat.lent.add(g)
-        self.dire(PHRASES['bon_primaire'], garder=False)
-        if not self.preparer('secondaire'):
-            return False
-        dx, self.hauteur = self.etapes_stable()['secondaire'][:2]
-        if abs(dx) > strat.tol:
-            log('ABC primaire centre, secondaire hors tolerance', dx, self.hauteur)
-            self.ui.msg('Primaire centre. Position du secondaire a verifier avant de poursuivre.')
-            self.dire(PHRASES['arret'], garder=False)
-            return False
-        self.dire(PHRASES['bon_secondaire'], garder=False)
-        return True
 
 
 class GuideRotation(Guide):
@@ -2918,6 +2910,7 @@ class GuideOeil(Guide):
         while not self.events.empty():
             log('Evenement ancien ignore', self.events.get_nowait())
         self.actions(**ACCUEIL, pret=True)
+        log('Accueil ouvert')                   # etape « attente » du bilan
         if SCENE.active and self.flux:          # cercles du manuel p. 17 sur la derniere image (utilisateur, 28/12) ; bleu a l'etape 4
             SCENE.reperer(tr('OCAL en direct'), self.virtuel[R], self.virtuel[R2])
             log('Prêt, cercles vert et rouge', self.virtuel[R], self.virtuel[R2])
@@ -2987,7 +2980,7 @@ class GuideOeil(Guide):
             log('Evenement ancien ignore', self.events.get_nowait())
         self.ui.msg('Tourne le secondaire vers le porte-oculaire, puis joue sur A, B et C par petits gestes, jusqu’à voir '
                     'le primaire en entier. Ne touche pas à la vis centrale. Ensuite, clique sur Rechercher.')
-        self.actions(ok='Rechercher')
+        self.actions(ok='Rechercher', materiel=True)
         log('Degrossir a l\'oeil : image en direct')
         garde = tailles.lire_bords((0., 0.)).get('secondaire')
         lumiere, repere = 0., None
@@ -3009,6 +3002,13 @@ class GuideOeil(Guide):
             if ev == 'stop':
                 raise Arret()
             if ev == 'ok':
+                if MO.detecter()[1] != MO.famille or CC.attendu(MO.nom) != getattr(self, 'code_seance', CC.attendu(MO.nom)):
+                    self.ui.msg('OCAL changé : ferme avec Stop et relance Collimation.')
+                    continue
+                if telescope.cle() != getattr(self, 'cle_seance', telescope.cle()):     # choisi en haut a droite : rien n'est encore mesure
+                    self.reperes_du_telescope(change=True)
+                    fx.regler_tailles()
+                    log('Telescope choisi a l\'ouverture')
                 break
             im = fx.brute()                         # la fenetre montre chaque image lue
             if cherche:
@@ -3967,6 +3967,7 @@ def main():
     lock = SY.verrou()
     if lock is None:
         sys.exit(2)
+    bilan.ouvrir()
     log('=' * 20, time.strftime('%Y-%m-%d'))
     log('Systeme', SY.version())
     noter_materiel()
@@ -4027,6 +4028,7 @@ def seance(events, ui, vivante):
                 ui.fin()
                 if not SY.MAC:
                     ui.join(timeout=2.)
+                bilan.finir(ARRET.is_set())
         if not SY.AUTONOME and g and getattr(g, 'w', None) is not None and not ARRET.is_set() and g.par_vis:
             try:
                 g.w.Maximize()

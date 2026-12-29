@@ -109,7 +109,7 @@ class TroisVis:
             tout = {}
         tout.setdefault(self.scope, {})[self.miroir] = {'pas': pas, 'axes': {n: [round(float(c), 4) for c in a] for n, a in axes.items()},
                              'date': time.strftime('%Y-%m-%d %H:%M')}
-        self.fichier.write_text(json.dumps(tout, indent=1), encoding='utf8')
+        donnees.ecrire(self.fichier, tout)
         return True
 
 
@@ -388,25 +388,3 @@ def lignes_abc(vis, gestes, fini, ecarts, marges, haut=None, tous=None):
         out.append(('Hauteur · max %s   %s px' % (PO.px(tol), PO.px(haut)) + ('' if bon else '   ' + PO.sens_hauteur(haut)),
                     bon if fini else None))
     return out
-
-
-def lignes_secondaire(vis, disque, bord, marges):
-    """Panneau du secondaire, a lire de haut en bas : on corrige la premiere ligne rouge.
-    disque = (x, y) du reflet du primaire ; bord = (x, y) du bord du secondaire ; None si illisible."""
-    def ligne(nom, v, tol, sens):
-        bon = abs(v) <= tol
-        return '%s   %.0f px' % (nom, abs(v)) + ('' if bon else '   ' + sens[v < 0]), bon
-
-    if bord is None:
-        out = [('Position   —', None), ('Hauteur   —', None)]
-    else:
-        out = [ligne('Position', bord[0], marges['position'], ('trop à droite', 'trop à gauche'))]
-        texte, bon = ligne('Hauteur', bord[1], marges['position'], ('trop haut', 'trop bas'))
-        out.append((texte, bon or None))        # gris : a surveiller, la vis centrale n'est jamais demandee
-    if disque is None or bord is None:
-        out.append(('Rotation   —', None))
-    elif not out[0][1]:
-        out.append(('Rotation   après la position', None))      # B et C deplacent aussi le disque
-    else:
-        out.append(ligne('Rotation', disque[0], marges['disque'], ('↺ antihoraire', '↻ horaire')))
-    return out + lignes(vis, disque, marges['disque'])

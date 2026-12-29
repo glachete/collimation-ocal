@@ -38,8 +38,19 @@ FIRST TRY
    Edge hard to see: place a sheet of white paper behind the secondary, without touching the mirror or the screws.
 5. At "Ready", check the circles, then follow the steps.
 
-Buttons under the image: zoom, "Overlays" (crosshair, circles and screw letters),
-"Two views" (enlarged edge on the right), full screen.
+Mouse wheel over the image: zoom. Double-click: back to the initial view. Move the
+mouse over the image for "Overlays" (crosshair, circles and screw letters), "Two
+views" (enlarged edge on the right) and full screen (F11, Esc to leave).
 FR | EN at the top of the panel. "Report a problem", on the "i" page, sends a report
 only when you click.
+
+Automatic reports, if you agree
+Off by default. The question is asked at first launch, and you can change your
+mind at any time on the "i" page. It is a voluntary contribution: successes and
+failures both help us improve the program.
+Sent at the end of the session: version, system, OCAL model, F and D, time per
+step, edge searches, light, offsets, buttons used and result.
+Never pictures, names or addresses. Without Internet the report is discarded.
+A sent report carries no name, so it cannot be found and deleted.
+
 Your settings stay in the donnees folder.

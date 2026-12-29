@@ -1,4 +1,4 @@
-"""Etape 4 : lire les branches de l'araignee pour y poser le reticule (demande de l'utilisateur, 29/12).
+"""Etape 4 : lire les branches de l'araignee pour y poser le reticule (demande de utilisateur, 29/12).
 
 Manuel p. 21-22 : le reticule doit suivre l'araignee. Le reticule tourne seul autour du centre valide, qui ne bouge
 jamais ; seule la vue change. Aucune taille de telescope ici : tout est rapporte au disque sombre et au primaire.
