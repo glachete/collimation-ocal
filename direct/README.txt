@@ -1,7 +1,7 @@
 ﻿OCAL Collimation, direct version EXP4: Windows, Linux and Mac
 ==============================================================
 Test version. It reads the OCAL without OcalQt.
-It has not run with a real OCAL yet: always check that the circles follow the edges
+Tried on Windows with a single OCAL (4.1), no full adjustment yet: always check that the circles follow the edges
 before you touch a screw.
 The usual version, with OcalQt, is still available. Keep it.
 Close OcalQt and any software using the camera. Never point at the Sun.

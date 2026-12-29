@@ -12,12 +12,14 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageTk
 
+import contour_direct
 import disposition
 import systeme as SY
 import panneau_ocal as P
 from langue import tr
 
 VERT, ROUGE, BLEU, JAUNE = (122, 227, 75), (107, 107, 255), (255, 150, 90), (90, 220, 250)     # BGR
+ORANGE = 0, 150, 255                    # bord reel du secondaire, lu point par point (utilisateur, 27/12)
 MARGE, TROU, BARRE = 18, 14, 60
 DEMI = 730                      # demi-champ montre au depart, avant la mesure du porte-oculaire (unites de l'OCAL 4)
 FIGE = 1.                       # au-dela, l'image affichee n'est plus « en direct » : le programme calcule
@@ -49,18 +51,25 @@ def cercle(vue, x, y, r, couleur, e=1):
     cv2.polylines(vue, [np.round(np.c_[x + r * np.cos(a), y + r * np.sin(a)] * 16).astype('i4')], True, couleur, e, cv2.LINE_AA, 4)
 
 
-def ensemble(im, centre, s, taille, cercles=(), reticule=True):
+def contour(vue, x, y, s, morceaux):
+    """Bord lu, en morceaux de points autour du centre pose en x, y."""
+    for m in morceaux:
+        cv2.polylines(vue, [np.round((np.array([x, y]) + m * s) * 16).astype('i4')], False, ORANGE, 2, cv2.LINE_AA, 4)
+
+
+def ensemble(im, centre, s, taille, cercles=(), reticule=True, bord=()):
     vue = cadrer(im, centre, s, taille)
     w, h = taille
     for r, couleur in cercles:
         cercle(vue, w / 2, h / 2, r * s, couleur, 2 if h > 700 else 1)
+    contour(vue, w / 2, h / 2, s, bord)
     if reticule:
         cv2.line(vue, (0, h // 2), (w, h // 2), JAUNE, 1, cv2.LINE_AA)
         cv2.line(vue, (w // 2, 0), (w // 2, h), JAUNE, 1, cv2.LINE_AA)
     return vue
 
 
-def bords(im, centre, s, taille, rayon, couleur):
+def bords(im, centre, s, taille, rayon, couleur, bord=()):
     """Quatre morceaux du bord vise, agrandis, chacun dans son coin : entre les branches de l'araignee."""
     w, h = taille
     t, vue = 6, np.full((h, w, 3), (30, 20, 14), np.uint8)
@@ -70,6 +79,7 @@ def bords(im, centre, s, taille, rayon, couleur):
         for j, v in enumerate((-1, 1)):
             p = cadrer(im, centre, s, (a, b), (centre[0] + u * d, centre[1] + v * d))
             cercle(p, a / 2 - u * d * s, b / 2 - v * d * s, rayon * s, couleur, 2)
+            contour(p, a / 2 - u * d * s, b / 2 - v * d * s, s, bord)
             vue[j * (b + t):j * (b + t) + b, i * (a + t):i * (a + t) + a] = p
     return vue
 
@@ -85,13 +95,21 @@ def etiquette(texte, couleur):
     return im.resize((l, 36), Image.LANCZOS)
 
 
+GARDE = 10.             # s : cercles gardes quand la camera change de main
+TENIR = 3.              # s : avant d'agrandir l'autre bord
+
+
 class Scene:
+    ovale = False           # ovale orange : eteint, utilisateur prefere sans apres essai reel (28/12). Seul essais/direct.py l'allume
+
     def __init__(self):
         self.verrou, self.root = threading.RLock(), None
         self.fenetres, self.legendes = OrderedDict(), {}
         self.trame = self.rayons = None
+        self.gardes = self.cercle = self.autre = None   # derniers cercles, bord agrandi, bord qui veut prendre sa place
         self.origine = {}
         self.prise = None
+        self.suivi = contour_direct.Suivi()
 
     @property
     def active(self):
@@ -183,7 +201,9 @@ class Scene:
             setattr(cv2, nom, f)
         self.origine, self.root, disposition.SCENE = {}, None, None
         self.fenetres.clear()
+        self.suivi.oublier()
         self.trame = self.rayons = self.panneau = self.c = None
+        self.gardes = self.cercle = self.autre = None
         self.source, self.photos, self.etiquettes = (lambda: None), {}, {}      # aucune image de Tk gardee par un autre fil
 
     def agrandir(self):
@@ -204,6 +224,26 @@ class Scene:
     def titre(self, nom, i):
         t = self.legendes.get(nom, ())
         return t[i] if i < len(t) else nom if i == 0 else ''
+
+    def tenir_cercles(self, rayons, demi, maintenant):
+        """Pendant un controle, la camera change de main et les cercles manquent un instant : les derniers restent, sinon la
+        fenetre passe de deux vues a une et revient (28/12). Gardes en part de la vue, dont l'echelle change."""
+        if rayons and max(rayons) > 0:
+            self.gardes = tuple(r / demi for r in rayons), maintenant
+        elif self.gardes and maintenant - self.gardes[1] < GARDE:
+            return tuple(r * demi for r in self.gardes[0])
+        return rayons or (0, 0)
+
+    def anneau_stable(self, maintenant):
+        """anneau(), mais un autre bord n'est agrandi que s'il est demande TENIR secondes de suite."""
+        quel = self.anneau()
+        if self.cercle is None or quel == self.cercle:
+            self.cercle, self.autre = quel, None
+        elif self.autre is None or self.autre[0] != quel:
+            self.autre = quel, maintenant
+        elif maintenant - self.autre[1] >= TENIR:
+            self.cercle, self.autre = quel, None
+        return self.cercle
 
     def anneau(self):
         """Cercle de l'etape a corriger : le rouge pour le disque, le vert sinon."""
@@ -241,24 +281,28 @@ class Scene:
         else:
             return ('vide',), []
         prepare = bool(self.panneau.boutons.get('gris'))
-        rayons = (0, 0) if prepare or not rayons else rayons
+        rayons = (0, 0) if prepare else self.tenir_cercles(rayons, demi, maintenant)
+        bord = ()
+        if self.ovale and abc and self.reperes and not prepare and rayons[0] > 0:      # reglage du secondaire a l'oeil : son vrai bord
+            bord, vert = self.suivi.demander(im, d[1], d[2], centre, rayons[0])
+            rayons = vert or rayons[0], rayons[1]
         bleu = v.v['Circle 3 Settings/Radius'] if v is not None and numero[0] == 'vue' and v.v['Circle 3 Settings/Enable'] else 0
         traces = [(r, c) for r, c in zip((*rayons, bleu), (VERT, ROUGE, BLEU)) if r > 0] if self.reperes else []
-        quel = self.anneau()
+        quel = self.anneau_stable(maintenant)
         rayon, couleur = (rayons[1], ROUGE) if quel == 'rouge' and rayons[1] > 0 else (rayons[0], VERT)
 
         def dessin(taille):
             s = min(taille) / (2 * demi * 1.02) * self.zoom
-            vue = ensemble(im, centre, s, taille, traces, self.reperes and not prepare)
+            vue = ensemble(im, centre, s, taille, traces, self.reperes and not prepare, bord)
             if abc and self.reperes and not prepare:
                 v.lettres(vue, s)
             return vue
-        attente = 'Image figée' if numero[0] == 'vue' else 'Calcul en cours'
+        attente = 'Image figée' if numero[0] == 'vue' else 'Dernière image' if self.panneau.boutons.get('pret') else 'Calcul en cours'
         vues = [('L’OCAL en direct' if vif else attente, vif, dessin, None, 0)]
         if self.double and rayon > 0:
             vues.append(('Bord du cercle rouge' if couleur == ROUGE else 'Bord du cercle vert', vif,
-                         lambda taille: bords(im, centre, min(taille) / (2 * demi) * 4, taille, rayon, couleur), None, 0))
-        return (numero, centre, rayons, prepare, quel, vif), vues
+                         lambda taille: bords(im, centre, min(taille) / (2 * demi) * 4, taille, rayon, couleur, bord), None, 0))
+        return (numero, centre, rayons, prepare, quel, vif, id(bord)), vues
 
     def zones(self, n):
         """Place des n vues, du panneau et de la barre dans la fenetre."""

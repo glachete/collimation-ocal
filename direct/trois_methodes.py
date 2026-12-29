@@ -82,7 +82,13 @@ class Recherche:
         if s and (o and s[2] > .93 * o[2] or p and s[2] < 1.01 * p[2]):
             self.log('Secondaire pas entre les deux autres bords : écarté', s, p, o)
             t['secondaire'] = None
-        petit, s = p or self.proposes.get('primaire'), t['secondaire']
+        s = t['secondaire']
+        if not po and o and o[3] and max((b[3] for b in (p, s) if b), default=0) >= o[3]:
+            # Le plus proche, donc net au focus le plus haut (essai réel du 28/12 : 636 px au focus 255, vrai bord 674 px à 535).
+            self.log('Porte-oculaire net plus bas que les miroirs : écarté', o, p, s)
+            t['po'] = o = None
+            self.proposes.pop('po', None)
+        petit = p or self.proposes.get('primaire')
         if not po and s and o and petit and s[2] > M.SEPARATION * petit[2]:     # OCAL 2 sur un 150/600 : anneau exterieur pris pour le bord
             self.log('Secondaire trop grand pour ce primaire : c’est peut-être le porte-oculaire, à montrer', petit, s, o)
             self.proposes['po'], t['po'], t['secondaire'], self.doute = s, None, None, True

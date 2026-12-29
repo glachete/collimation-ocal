@@ -293,8 +293,16 @@ def _mesurer_connu(im, ctx):
     centre = ctx.x+ctx.pointe[0], ctx.y+ctx.pointe[1]
     valide = ctx.rayon_mesure is not None
     rayon = ctx.rayon_montre if ctx.montre else (ctx.rayon_mesure or tailles.REFERENCE[ctx.cible])*q
-    (x,y,r), appui, nettete, signe, ovale = BC.lire(im, centre, rayon*s, secondaire, ctx.signe,
-        BC.LOIN if valide else BC.PRES, BC.RAYON*(.6 if valide else 1))
+    try:
+        lu = BC.lire(im, centre, rayon*s, secondaire, ctx.signe, BC.LOIN if valide else BC.PRES, BC.RAYON*(.6 if valide else 1))
+    except ValueError:
+        if secondaire and not valide:
+            raise
+        # Primaire : la vis A l'a envoye loin (28/12 : 138 px). Secondaire : mesure pendant que le primaire touchait son
+        # bord, il parait 7 px plus petit ; une fois le primaire revenu, il ne doit pas etre refuse.
+        lu = (BC.lire(im, centre, rayon*s, True, ctx.signe, BC.LOIN) if secondaire
+              else BC.primaire_loin(im, centre, rayon*s, axe=(ctx.x, ctx.y)))
+    (x,y,r), appui, nettete, signe, ovale = lu
     r /= s
     if ctx.plafond and r >= ctx.plafond:
         raise ValueError('Contour hors de la référence')
@@ -826,6 +834,8 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
         if rapide:
             premier = next(tours,None)
             tours = itertools.chain([premier]*2,tours) if premier else ()
+        if po and getattr(guide,'passes_po',None):      # taille gardée peut-être fausse : le dire vite (8 min 30 perdues le 28/12)
+            tours = itertools.islice(tours,guide.passes_po)
         if aide and precedent is None:
             ancien_ctx, apres = ctx, tours
 
@@ -921,6 +931,8 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
                 changer(R if cible=='secondaire' else R2,r)
             stop()
             G.log('Étapes OCAL',cible,'focus',pic,'expo',expo,'GD HB R',np.median(points,axis=0))
+            if not po:
+                guide._bords_mesures = {**getattr(guide,'_bords_mesures',{}),cible:tuple(map(float,np.median(points,axis=0)))}
             ctx=replace(ctx,focus=int(pic),exposition=int(expo),gain=get(gain),luminosite=get(lum) if flux else 32,
                         rayon_mesure=None if po else float(np.median(points[:,2]))/q)
             if flux and cible=='primaire':

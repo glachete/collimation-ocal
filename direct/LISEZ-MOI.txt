@@ -1,7 +1,7 @@
 ﻿Collimation OCAL, version directe EXP4 : Windows, Linux et Mac
 ===============================================================
 Version à l’essai. Elle lit l’OCAL sans passer par OcalQt.
-Elle n’a pas encore tourné avec un vrai OCAL : vérifie toujours que les cercles
+Essayée sous Windows avec un seul OCAL (4.1), sans réglage complet : vérifie toujours que les cercles
 suivent les bords avant de toucher une vis.
 La version habituelle, avec OcalQt, reste disponible. Garde-la.
 Ferme OcalQt et tout logiciel qui utilise la caméra. Jamais vers le Soleil.
