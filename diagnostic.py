@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.16'
-VERSION = '0.1.0-beta.25'
+ANDROID = '0.9.18'
+VERSION = '0.1.0-beta.26'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Secondaire : une case par geste, dans l’ordre du manuel OCAL : B, C, rotation, A, hauteur. Les autres cases donnent déjà leur sens, en gris.',
+     'Secondary: one box per movement, in the OCAL manual order: B, C, rotation, A, height. The other boxes already show their direction, in grey.'),
+    ('La hauteur du secondaire dit s’il doit monter ou descendre, en dernier, et tu choisis de la corriger ou de continuer.',
+     'The secondary height says whether to raise or lower it, last, and you choose to correct it or continue.'),
     ('Le réglage ne bascule plus d’une vue à l’autre : il attend plusieurs images stables, et te prévient quand la mesure hésite.',
      'The adjustment no longer jumps between views: it waits for several stable images and tells you when the measurement keeps changing.'),
     ('Un bord ne se lit pas ? La mesure de l’autre est gardée, et le programme dit lequel pose problème.',
      'One edge cannot be read? The other measurement is kept, and the program says which one is the problem.'),
-    ('Secondaire dans l’ordre du manuel OCAL : B et C, puis la rotation, puis A. Un primaire parti loin est retrouvé et suivi.',
-     'Secondary in the OCAL manual order: B and C, then the rotation, then A. A primary that moved far away is found and followed.'),
-    ('Rapport plus utile : il montre le bord qui échoue et de combien sa lecture bouge.',
-     'More useful report: it shows the edge that fails and how much its reading moves.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

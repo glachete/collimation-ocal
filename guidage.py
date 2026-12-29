@@ -151,8 +151,8 @@ PHRASES = {
     'etape4_vis': "Au primaire. Suis la petite fenêtre : la tache rouge va au centre du cercle bleu. "
                   "Quand tout est vert, clique OK.",
     'controle': "Contrôle final, sans geste.",
-    'derive_primaire': "Le bord du primaire n'est plus centré. On reprend les étapes 1 à 3.",
-    'derive_secondaire': "Le bord du secondaire n'est plus centré. On reprend les étapes 1 à 3.",
+    'derive_primaire': "Le bord du primaire n'est plus centré. On reprend les étapes 1 et 2.",
+    'derive_secondaire': "Le bord du secondaire n'est plus centré. On reprend les étapes 1 et 2.",
     'fin': "Les deux bords sont dans la tolérance. Le contrôle est terminé. Bonne séance !",
     'abandon': "Les bords ne restent pas centrés. On s'arrête là pour cette fois.",
     'impossible': "Je n'arrive pas à mesurer. Ne touche plus aux vis, et regarde le message sur le panneau.",
@@ -3335,6 +3335,8 @@ class GuideOeil(Guide):
             self.finition = False
             if revoir and len(m) == 2:                            # deja dans la tolerance, mais le reticule ne suit pas l'araignee
                 phrase, self.finition = 'oeil_encore', True
+            elif PO.bords_ok(d, b, telescope.marges()) and self.corriger_hauteur(d, b):
+                phrase = 'oeil_encore'
             elif PO.bords_ok(d, b, telescope.marges()) and self.affiner(d, b):
                 phrase = 'oeil_encore'
             elif PO.bords_ok(d, b, telescope.marges()):
@@ -3345,6 +3347,24 @@ class GuideOeil(Guide):
                 return False
             phrase = 'oeil_encore'
 
+    def corriger_hauteur(self, d, b):
+        """Manuel p. 20 : une fois B, C, la rotation et A bons, la hauteur, puis on recommence. Au choix (29/12)."""
+        limite = telescope.marges()['position']
+        conseil = PO.conseil_hauteur(b, limite)
+        self.hauteur_en_cours = False
+        if conseil is None or getattr(self, 'hauteur_laissee', False):
+            return False
+        self.montrer_vis(TV.lignes_abc(TV.TroisVis('secondaire'), {}, True, PO.par_vis(d, b), telescope.marges(), b[1]))
+        self.ui.msg('Reste la hauteur. %s' % conseil)
+        self.actions(ok='Corriger', non='Continuer')
+        rep = self.attendre(('ok', 'non', 'stop'), rappel=float('inf'))
+        self.montrer_vis([])
+        if rep == 'stop':
+            raise Arret()
+        log('Hauteur a corriger', round(float(b[1]), 1), rep)
+        self.hauteur_en_cours, self.hauteur_laissee = rep == 'ok', rep == 'non'
+        return self.hauteur_en_cours
+
     def affiner(self, d, b):
         """Dans la tolerance mais perfectible : le sens reste affiche et utilisateur choisit (19/12). True s'il affine."""
         vis = TV.TroisVis('secondaire')
@@ -3353,7 +3373,7 @@ class GuideOeil(Guide):
         conseil = PO.conseil(d, b, fines, sens)
         if not conseil or 'incertain' in conseil:
             return False
-        self.montrer_vis(TV.lignes_abc(vis, PO.gestes(d, b, fines, sens), True, PO.par_vis(d, b), telescope.marges()))
+        self.montrer_vis(TV.lignes_abc(vis, PO.gestes(d, b, fines, sens), True, PO.par_vis(d, b), telescope.marges(), b[1]))
         self.ui.msg('C’est bon. Pour affiner : %s' % conseil)
         self.actions(ok='Affiner', non='Continuer')
         rep = self.attendre(('ok', 'non', 'stop'), rappel=float('inf'))
@@ -3650,8 +3670,9 @@ class GuideOeil(Guide):
                 self.montrer_vis([])
             else:
                 g = (not dedans and PO.gestes(xy, bord, marges, sens, geste)) or PO.gestes(xy, bord, fines, sens)
-                cartes = TV.lignes_abc(vis, g, dedans, PO.par_vis(xy, bord), telescope.marges())
-                self.montrer_vis(cartes[:1] if perime else cartes)      # seul A est encore lu
+                cartes = TV.lignes_abc(vis, g, dedans, PO.par_vis(xy, bord), telescope.marges(), bord[1],
+                                       PO.sens_tous(xy, bord, sens))
+                self.montrer_vis(cartes[2:4] if perime else cartes)     # seuls la rotation et A sont encore lus
             conseil = PO.conseil(xy, bord, marges, sens, geste)
             if xy is not None and bord is not None:
                 geste = tuple(PO.gestes(xy, bord, marges, sens, geste))
@@ -3670,6 +3691,10 @@ class GuideOeil(Guide):
             conseil = conseil or ('Garde le tube immobile.' if auto else 'Clique sur Contrôler après correction.')
             if fige and not auto and not PO.bords_ok(xy, bord, marges):
                 conseil += ' Puis clique sur Contrôler.'
+            if getattr(self, 'hauteur_en_cours', False) and not perime and bord is not None:
+                haut = PO.conseil_hauteur(bord, telescope.marges()['position'])
+                self.hauteur_en_cours = haut is not None        # dans la tolerance : B, C, rotation et A reprennent
+                conseil = haut or conseil
             self.ui.msg(conseil)
             if stable and auto:
                 log("Bords stables à l'écran, vérification sur capteur")

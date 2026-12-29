@@ -369,13 +369,23 @@ def sens_abc(vis):
     return {n: s for n, s in out.items() if s != 1}
 
 
-def lignes_abc(vis, gestes, fini, ecarts, marges):
+def lignes_abc(vis, gestes, fini, ecarts, marges, haut=None, tous=None):
     """Secondaire : ecart et tolerance de chaque vis. Rouge : vis du geste en cours, hors tolerance. Vert avec un sens :
-    tout est dans la tolerance, on peut affiner. Les autres restent neutres tant que tout n'est pas bon."""
+    tout est dans la tolerance, on peut affiner. Les autres restent neutres tant que tout n'est pas bon.
+    Ordre du manuel (p. 19 et 20) : B et C, rotation, A, hauteur (29/12). haut : ecart signe de la hauteur ; rouge seulement
+    quand son tour vient, sans sens pour la vis centrale. tous : sens des autres cases, entre parentheses, affiche en gris."""
     out = []
-    for n in vis.noms:
-        tol, sens = marges['disque' if n == 'A' else 'position'], gestes[n][1] if n in gestes else 0
-        out.append((_carte(n, ecarts[n], tol, sens), True if fini else False if sens and ecarts[n] > tol else None))
+    for n in ('B', 'C', 'support', 'A'):
+        tol, sens = marges['position' if n in 'BC' else 'disque'], gestes[n][1] if n in gestes else 0
+        texte = _carte(n, ecarts[n], tol, sens)
+        if not sens and not fini and (tous or {}).get(n):
+            texte += '   (%s %s)' % (FLECHE[tous[n]], SENS[tous[n]])
+        out.append((texte.replace('Vis support', 'Rotation'), True if fini else False if sens and ecarts[n] > tol else None))
+    if haut is not None:
+        tol = marges['position']
+        bon = abs(haut) <= tol
+        out.append(('Hauteur · max %s   %s px' % (PO.px(tol), PO.px(haut)) + ('' if bon else '   ' + PO.sens_hauteur(haut)),
+                    bon if fini else None))
     return out
 
 
