@@ -45,14 +45,30 @@ class Stabilite:
 
 def tremblement(points):
     """Saut typique d'une image a l'autre (px), sans compter un deplacement regulier : la vis qui tourne n'y change rien.
-    0 tant qu'il n'y a pas assez d'images. Guirlandes du 16/12 : 4 a 8 px ; reglage possible sous 2,5."""
+    0 tant qu'il n'y a pas assez d'images. Guirlandes du 16/12 : 4 a 8 px."""
     p = np.asarray(points, float)
-    if len(p) < 8:
+    if len(p) < 12:
         return 0.
     return float(np.median(np.hypot(*(p[2:]-2*p[1:-1]+p[:-2]).T)))
 
 
-BRUIT_REFLET = 2.5
+# Limite sur les images brutes. L'OCAL 4.1 s'ouvre au hasard avec un rendu voile (noir a 36 au lieu de 10, aucun curseur
+# n'y change rien) : le reflet immobile y saute de 1,2 a 4 px (mesure du 29/12, telescope intact). position() moyenne
+# les images au repos. Avec 2,5 et 12 images, ce reflet immobile donnait l'alarme a chaque fois en moins d'une minute ;
+# avec 5 et 20 images, rarement, et un vrai tremblement (2,5 px sur chaque axe) est toujours vu.
+BRUIT_REFLET = 5.
+IMAGES_REFLET = 20
+SAUTS_REFLET = (2, 3.), (5, 1.8)        # (images de suite, ecart en px) : la vis a tourne
+
+
+def position(points):
+    """Place du reflet (px) : moyenne de toutes les images prises depuis le dernier mouvement, 20 au plus.
+    Au repos le chiffre ne saute plus (0,2 px d'une image a l'autre) ; une vis tournee est lue en 1 a 3 s."""
+    p = np.asarray(points, float)
+    while len(p) > 2 and any(len(p) > n and np.hypot(*(p[-n:].mean(axis=0) - p[:-n].mean(axis=0))) > saut
+                             for n, saut in SAUTS_REFLET):
+        p = p[1:]
+    return tuple(p.mean(axis=0))
 
 
 def px(v):

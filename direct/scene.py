@@ -6,6 +6,7 @@ Sans fenetre du guidage, la derniere image de l'OCAL est montree telle quelle, m
 Aucune mesure ici. Seul le fil de Tk dessine ; les clics sont rendus au guidage dans son propre fil (waitKey)."""
 import threading
 import time
+from contextlib import contextmanager
 from collections import OrderedDict, deque
 
 import cv2
@@ -109,6 +110,7 @@ class Scene:
         self.gardes = self.cercle = self.autre = None   # derniers cercles, bord agrandi, bord qui veut prendre sa place
         self.origine = {}
         self.prise = None
+        self.tenue = False      # la vue du guidage reste affichee pendant un detour de la camera
         self.suivi = contour_direct.Suivi()
 
     @property
@@ -136,6 +138,20 @@ class Scene:
             f = self.fenetres.setdefault(nom, {'n': 0, 'rappel': None, 'file': deque(maxlen=200)})
             f['im'], f['n'], f['t'] = im, f['n'] + 1, time.monotonic()
             self.fenetres.move_to_end(nom)
+
+    @contextmanager
+    def tenir(self):
+        """Garde la vue du guidage pendant qu'il lit d'autres images (araignee reprise a l'etape 4).
+        Sans cela l'ecran passait a l'image brute apres 1,5 s, puis revenait, toutes les 8 s (29/12)."""
+        self.tenue = True
+        try:
+            yield
+        finally:
+            with self.verrou:
+                nom = next(reversed(self.fenetres), None)
+                if nom:
+                    self.fenetres[nom]['t'] = time.monotonic()
+                self.tenue = False
 
     def rappel(self, nom, fonction, param=None):
         with self.verrou:
@@ -259,7 +275,7 @@ class Scene:
             f = dict(self.fenetres[nom]) if nom else None
             trame, rayons = self.trame, self.rayons
         maintenant = time.monotonic()
-        if f and trame and trame[3] - f['t'] > 1.5:         # le guidage lit de nouvelles images sans les montrer
+        if f and trame and not self.tenue and trame[3] - f['t'] > 1.5:         # le guidage lit de nouvelles images sans les montrer
             f = None
         if f:
             im = f['im'] if f['im'].ndim == 3 else cv2.cvtColor(f['im'], cv2.COLOR_GRAY2BGR)

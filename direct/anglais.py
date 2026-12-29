@@ -114,8 +114,8 @@ TEXTES = [
      'Test A B C une fois par télescope, en deux gestes : desserre d’abord, resserre ensuite.',
      'Red: follow the instruction. Green: leave it alone. Name your screws as you like and keep those names. '
      'Run Test A B C once per telescope, in two movements: loosen first, then tighten.'),
-    ('Reflet dans le cercle bleu, puis « Réticule aligné ». Molette : zoom. Test 1 2 3 facultatif, vis par vis si besoin.',
-     'Reflection inside the blue circle, then “Reticle aligned”. Mouse wheel: zoom. '
+    ('Reflet dans le cercle bleu, le réticule se place seul. Molette : zoom. Test 1 2 3 facultatif, vis par vis si besoin.',
+     'Reflection inside the blue circle, the reticle aligns itself. Mouse wheel: zoom. '
      'Test 1 2 3 is optional, screw by screw if needed.'),
     ('Signaler un problème', 'Report a problem'),
     ('Crée un fichier à envoyer. Rien ne part tout seul.', 'Creates a file to send. Nothing is sent by itself.'),
@@ -278,7 +278,17 @@ TEXTES = [
     ('Lâche la vis, puis clique OK.', 'Let go of the screw, then click Resume.'),
     ('Contrôle final, sans geste.', 'Final check, hands off.'),
     ('Réglage validé, contrôle final réussi.', 'Alignment confirmed, final check passed.'),
+    ('La collimation à l’OCAL est terminée. Fais maintenant la collimation sur étoile. Tu peux cliquer sur Stop.',
+     'Collimation with the OCAL is finished. Now do the star collimation. You can click Stop.'),
     ('Passer ce réglage', 'Skip this setting'), ('Réglage terminé.', 'Alignment finished.'),
+    ('Attention, étapes passées sans validation.', 'Warning, some steps were passed without validation.'),
+    ('Réticule laissé à {n} px (max {n}).', 'Reticle left at {} px (max {}).'),
+    ('Réticule aligné sur l’araignée. Je vérifie que le reflet est stable.',
+     'Reticle aligned with the spider. Checking that the reflection is stable.'),
+    ('Valider quand même', 'Accept anyway'),
+    ('Reflet centré, mais le réticule est à {n} px de l’araignée (max {n}).',
+     'Reflection centered, but the reticle is {} px off the spider (max {}).'),
+    ('Corriger : reprends le secondaire, pas les vis 1 2 3.', 'Correct: redo the secondary, not screws 1 2 3.'),
     ('Rotation laissée à {n} px (max {n}).', 'Rotation left at {} px (max {}).'),
     ('Vis {v} laissée à {n} px (max {n}).', 'Screw {} left at {} px (max {}).'),
     ('Vis {v} et {v} laissées à {n} px (max {n}).', 'Screws {} and {} left at {} px (max {}).'),
