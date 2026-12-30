@@ -119,7 +119,7 @@ def facteur_seance(guide, cible):
 def prevues(po=None):
     """Avant l'apprentissage : primaire calcule avec F et D, secondaire a mi-chemin du porte-oculaire mesure.
     Simple depart de recherche, jamais une limite."""
-    t = telescope.lire()
+    t = telescope.pour_calcul()
     p = t['diametre'] / 2 / (t['focale'] * telescope.RAD_PX)
     return {'primaire': p, 'secondaire': (p * po) ** .5 if po and po > p else p * 1.2}
 
@@ -128,7 +128,7 @@ def champs():
     """Demi-cotes des vues du reflet de l'OCAL (recherche, gros plan) et rayon maximal du disque sombre, en px.
     Le disque suit l'obstruction (40 % au plus), le reflet de l'OCAL grossit quand la focale raccourcit."""
     p = REFERENCE['primaire'] * facteur('primaire')
-    return round(.62 * p), max(70, round(REFLET / telescope.lire()['focale'])), .48 * p
+    return round(.62 * p), max(70, round(REFLET / telescope.pour_calcul()['focale'])), .48 * p
 
 
 def _cercles(im, maxi, n=3):
@@ -346,6 +346,8 @@ class Recherche:
         """Le bord clair le plus franc. F et D ne departagent que deux bords presque aussi nets : la mesure fait foi."""
         haut = self.po * MIROIR_MAXI if self.po else 1e9
         a = self.meilleur('primaire', 0., haut)
+        if not telescope.plausible(telescope.lire()):
+            return a                    # F ou D faux : la mesure seule
         b = self.meilleur('primaire', self.p * (1 - ECART_FD), min(haut, self.p * (1 + ECART_FD)))
         return b if b and b[1] >= .75 * a[1] else a
 

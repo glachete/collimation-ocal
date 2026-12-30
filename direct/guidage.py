@@ -755,7 +755,11 @@ class Panneau(threading.Thread):
         bilan.grid(row=8, column=0, columnspan=3, sticky='w', pady=6)
         bouton = tk.Button(d, text=tr('Enregistrer'), relief='flat', bd=0, bg='#63e6ff', activebackground='#9aeeff', fg='#090f22',
                            font=('Segoe UI Semibold', -20), padx=24, pady=8, cursor='hand2')
-        bouton.grid(row=9, column=0, columnspan=3)
+        bouton.grid(row=10, column=0, columnspan=3)
+        tk.Label(d, text=tr('En millimètres, sans Barlow ni réducteur.'), fg='#a9b8dc', bg=bg, justify='left', wraplength=210,
+                 font=('Segoe UI', -18)).grid(row=2, column=2, rowspan=2, padx=(14, 0), sticky='w')
+        aides = tk.Frame(d, bg=bg)              # corrections proposees : elles remplissent les cases, rien n'est enregistre
+        aides.grid(row=9, column=0, columnspan=3, sticky='w')
         vues = MO.detecter()[0]
         # Center Code : lu dans OcalQt, saisi ici seulement si on change d'OCAL (utilisateur, 18/12)
         camera, code = vues or MO.nom, CC.attendu(vues or MO.nom)
@@ -860,18 +864,24 @@ class Panneau(threading.Thread):
 
         def valeurs():
             """(valeurs, lisibles) ; un champ illisible garde son ancienne valeur : rien n'empeche d'enregistrer."""
-            def nombre(k):
-                try:
-                    return telescope.verifier(*[float(re.sub(r'[^\d.]', '', champs[k].get().replace(',', '.')))] * 2)[k]
-                except ValueError:
-                    return None
-            n = {k: nombre(k) for k in ('focale', 'diametre')}
+            n = {k: telescope.nombre(champs[k].get()) for k in ('focale', 'diametre')}
             return {k: t[k] if v is None else v for k, v in n.items()}, None not in n.values()
 
         def code_saisi():
             if not champs['code'].get().strip():
                 return None                     # vide : celui d'OcalQt sera demande a l'ouverture
             return CC.verifier(*CC.lire(champs['code'].get()))
+
+        def proposer(liste):
+            for b in aides.winfo_children():
+                b.destroy()
+            for i, (texte, valeurs_justes) in enumerate(liste):
+                def remplir(v=valeurs_justes):
+                    for k, x in v.items():
+                        champs[k].set(x)
+                tk.Button(aides, text=tr(texte), command=remplir, relief='flat', bd=0, bg='#26345a', fg='#ffc861', activebackground='#3a5082',
+                          activeforeground='#ffdb96', font=('Segoe UI Semibold', -18), padx=14, pady=7, cursor='hand2'
+                          ).grid(row=i // 2, column=i % 2, sticky='w', padx=(0, 10), pady=(0, 8))
 
         def maj(*_):
             # Des alertes, jamais de blocage : « Enregistrer » reste toujours actif (utilisateur, 20/12)
@@ -884,8 +894,8 @@ class Panneau(threading.Thread):
             f = MO.reconnaitre([vues] if vues else [], voulu())[1]
             texte = ('F/D = %.1f\nVis 1 2 3 : %.1f px\nVis A : %.1f px\nVis B C : %.0f px'
                      % (v['focale'] / v['diametre'], m['primaire'], m['disque'], m['position'])).replace('.', ',')
-            if not lisibles and (ajout['telescope'] or not telescope.renseigne()):
-                texte = ''                      # rien de l'ancien telescope
+            if not lisibles and (ajout['telescope'] or not telescope.renseigne()) or not telescope.plausible(v):
+                texte = ''                      # rien de l'ancien telescope, ni tolerance tiree de valeurs fausses
             texte = (texte + '\nImage : %d × %d px' % MO.TAILLES[f]).lstrip()
             if vues:
                 texte += '\nOCAL branché reconnu : %s' % vues
@@ -893,18 +903,27 @@ class Panneau(threading.Thread):
                     texte += '\nCe n’est pas le modèle choisi : le programme garde celui branché.'
             if c and c != code and not SY.AUTONOME:
                 texte += '\nCenter Code comparé à OcalQt à la prochaine ouverture.'
-            alertes = []
+            alertes, corrige = [], []
             if not lisibles:
                 alertes.append('Focale ou diamètre illisible : l’ancienne valeur est gardée.' if telescope.renseigne() and not ajout['telescope'] else
                                'Écris la focale et le diamètre de ton télescope, en millimètres.')
             elif not telescope.plausible(v):
-                alertes.append('La focale ou le diamètre paraît incohérent. Vérifie les millimètres.')
+                justes = telescope.corrections(v)
+                alertes.append('F et D semblent inversés.' if justes and justes[0][0] == 'F et D inversés' else
+                               'La focale ou le diamètre paraît incohérent. Vérifie les millimètres.')
+                if not justes:
+                    alertes.append('D est le diamètre du miroir primaire.')
+                corrige += [('%s : F %g · D %g' % (r, a, b), {'focale': '%g' % a, 'diametre': '%g' % b}) for r, a, b in justes]
             if SY.AUTONOME and (refus or not champs['code'].get().strip()):
                 alertes.append('Saisis le code constructeur de ton exemplaire.')
             elif refus:
                 alertes.append('Center Code illisible : écris les deux nombres d’OcalQt.')
-            elif c and not CC.plausible(c, MO.TAILLES[f]):
-                alertes.append('Ce Center Code paraît incohérent pour cet OCAL.')
+            elif c and CC.conseil(c, f, MO.TAILLES):
+                phrase, juste = CC.conseil(c, f, MO.TAILLES)
+                alertes.append(phrase)
+                if juste:
+                    corrige.append(('Center Code : %.12g / %.12g' % juste, {'code': '%.12g / %.12g' % juste}))
+            proposer(corrige)
             if alertes and (lisibles or telescope.renseigne() and not ajout['telescope']):
                 alertes.append('Tu peux enregistrer quand même.')
             texte = TV.nommer(texte, telescope.cle(v))

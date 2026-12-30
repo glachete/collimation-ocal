@@ -26,7 +26,7 @@ def _paire(v):
 
 def lire(texte):
     """Les deux nombres ecrits par l'utilisateur, avec ou sans decimales : « 2012 / 1521 », « 2012,0 1521,0 », « 2012,1521 »."""
-    m = re.fullmatch(r"\s*(?:0\s+0\s+)?(\d{3,4}(?:[.,]\d{1,8})?)(?:\s*[/;,]\s*|\s+)(\d{3,4}(?:[.,]\d{1,8})?)\s*", texte)
+    m = re.fullmatch(r"\s*(?:0\s+0\s+)?(?:[Xx]\s*[:=]?\s*)?(\d{3,4}(?:[.,]\d{1,8})?)(?:\s*[/;,]\s*|\s+)(?:[Yy]\s*[:=]?\s*)?(\d{3,4}(?:[.,]\d{1,8})?)\s*", texte)
     if not m:
         raise ValueError("Center Code incomplet")
     return verifier(*(v.replace(",",".") for v in m.groups()))
@@ -34,6 +34,17 @@ def lire(texte):
 def plausible(code, taille=(4000, 3000)):
     """Pres du milieu de l'image. Sert a prevenir, jamais a bloquer (utilisateur, 20/12)."""
     return all(abs(v - t / 2) <= t / 10 for v, t in zip(code, taille))
+
+
+def conseil(code, modele, tailles):
+    """(phrase, code corrige ou None) pour un code incoherent avec ce modele d'OCAL ; None si tout va bien. Jamais bloquant."""
+    if plausible(code, tailles[modele]):
+        return None
+    if plausible(code[::-1], tailles[modele]):
+        return 'X et Y du Center Code semblent inversés.', tuple(code[::-1])
+    if any(plausible(code, t) for t in tailles.values()):
+        return 'Ce Center Code va avec un autre modèle d’OCAL. Vérifie le modèle choisi.', None
+    return 'Ce Center Code paraît incohérent pour cet OCAL.', None
 
 
 def verifier(x, y):

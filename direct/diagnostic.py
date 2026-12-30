@@ -8,18 +8,18 @@ from pathlib import Path
 import commun
 import langue
 
-VERSION = '0.1.0-beta.30'
+VERSION = '0.1.0-beta.31'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('F et D inversés, en pouces, ou rapport F/D écrit à la place du diamètre : le programme le voit et propose la bonne valeur, un clic la remplit.',
+     'F and D swapped, in inches, or the focal ratio typed instead of the diameter: the program notices and suggests the right value, one click fills it in.'),
+    ('Une mauvaise valeur de F ou de D ne fait plus arrêter le programme au départ.',
+     'A wrong F or D value no longer stops the program at startup.'),
     ('Menu du matériel, en haut à droite : tes télescopes et tes OCAL, chacun avec son nom. Choisis dans la liste ou ajoute-en un, ses réglages reviennent seuls.',
      'Equipment menu, top right: your telescopes and OCALs, each with its name. Pick from the list or add one, its settings come back by themselves.'),
     ('Bilans automatiques, seulement si tu dis oui : un résumé anonyme de chaque séance pour améliorer le programme. Jamais d’image ni de nom. Modifiable dans la page i.',
      'Automatic reports, only if you say yes: an anonymous summary of each session to improve the program. Never pictures or names. Change it on the i page.'),
-    ('Reflet de l’OCAL : sa mise au point se fait au départ avec les trois autres, et son image est plus propre.',
-     'OCAL reflection: it is focused at startup with the other three, and its image is cleaner.'),
-    ('Réglage du primaire : l’écran ne bascule plus, l’écart affiché reste stable, et le réticule s’aligne et se valide seul.',
-     'Primary adjustment: the screen no longer switches, the offset shown is steady, and the reticle aligns and validates itself.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
