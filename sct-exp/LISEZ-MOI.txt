@@ -1,0 +1,46 @@
+﻿Collimation OCAL, SCT EXP : Windows, Linux et Mac
+=================================================
+Version d’essai pour Schmidt-Cassegrain (SCT). JAMAIS ESSAYÉE SUR UN VRAI SCT.
+Elle suit les étapes montrées par OCAL dans sa vidéo sur SCT. Pour un Newton, garde l’autre version.
+Vérifie toujours à l’œil que les cercles suivent les bords avant de toucher une vis.
+Ferme OcalQt et tout logiciel qui utilise la caméra. Jamais vers le Soleil.
+
+WINDOWS 10 ou 11
+Il faut Python 3.11 ou plus récent, 64 bits (python.org).
+Décompresse tout le ZIP, puis double-clique Lancer-Autonome.cmd.
+Installer-Autonome.cmd crée un raccourci sur le bureau.
+
+LINUX (Ubuntu, Debian)
+Décompresse tout le ZIP, ouvre un terminal dans le dossier et tape :
+    bash installer-linux.sh
+    bash lancer-collimation.sh
+
+MAC
+Il faut Python 3.11 ou plus récent (python.org, installeur macOS).
+Décompresse tout le ZIP. Ouvre le Terminal, tape bash suivi d’un espace, fais glisser
+le fichier « Collimation OCAL Mac.command » dans la fenêtre, puis appuie sur Entrée.
+
+ESSAI
+1. OCAL directement à l’arrière du tube, bien serré, sans jeu, sans renvoi coudé ni réducteur.
+   Tube vers un fond clair uniforme.
+2. Écris la focale, le diamètre et le Center Code de ton OCAL.
+3. Tu dois voir un disque clair entouré d’un tour sombre. Clique sur Rechercher,
+   puis ne touche à rien : le programme cherche ces deux bords.
+   Bord non trouvé : tu le montres en quatre clics.
+4. Le cercle vert doit suivre le tour sombre. C’est la référence, tu la valides.
+5. Test A B C, une fois par télescope : le programme apprend tes trois vis du secondaire.
+6. Lancer la collimation. Le disque va dans le rouge, puis le reflet de l’OCAL dans le bleu.
+   Petits gestes, sans jamais forcer. Si une vis bloque, desserre un peu les deux autres.
+   Ne dévisse jamais une vis complètement : elles tiennent le miroir secondaire.
+7. Resserre, laisse le programme vérifier, puis finis sur une étoile. C’est elle qui a le dernier mot.
+La tolérance de 5 px est un choix du programme : OCAL n’en donne pas pour un SCT.
+
+TES PHOTOS
+Le programme garde sur ton ordinateur quelques images de l’OCAL, dans donnees/photos-sct.
+Elles ne partent que si tu cliques sur « Envoyer les photos » (bouton « Photos » à « Prêt »,
+et question à la fin). Envoyé à l’auteur, dans un formulaire Google : ces images, les mesures
+et le déroulé de la séance, les erreurs, la version, le système, le modèle d’OCAL, F et D. Jamais de nom, d’adresse,
+de capture d’écran ni d’autre fichier. Même sans aller au bout du réglage, tes photos sont utiles.
+
+Tes réglages restent dans le dossier donnees.
+Licence PolyForm Noncommercial 1.0.0, voir LICENSE.
