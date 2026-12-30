@@ -37,6 +37,17 @@ def plausible(code, taille=(4000, 3000)):
     return all(abs(v - t / 2) <= t / 10 for v, t in zip(code, taille))
 
 
+def conseil(code, modele, tailles):
+    """(phrase, code corrige ou None) pour un code incoherent avec ce modele d'OCAL ; None si tout va bien. Jamais bloquant."""
+    if plausible(code, tailles[modele]):
+        return None
+    if plausible(code[::-1], tailles[modele]):
+        return 'X et Y du Center Code semblent inversés.', tuple(code[::-1])
+    if any(plausible(code, t) for t in tailles.values()):
+        return 'Ce Center Code va avec un autre modèle d’OCAL. Vérifie le modèle choisi.', None
+    return 'Ce Center Code paraît incohérent pour cet OCAL.', None
+
+
 def verifier(x, y):
     p = _paire((x, y))
     if p is None:

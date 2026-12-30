@@ -35,12 +35,49 @@ def plausible(t):
     return 50 <= d <= 1500 and 200 <= f <= 10000 and 2.5 <= f / d <= 15
 
 
+def nombre(texte):
+    """Le nombre ecrit par l'utilisateur, None s'il n'y en a pas exactement un. « 1 200 », « 1.200 » et « 1200 mm » valent 1200 :
+    aucune cote en millimetres n'a trois decimales."""
+    t = re.sub(r"(?<=\d)[\s\u00a0\u202f'’](?=\d{3}(?!\d))", '', texte)
+    n = re.findall(r'\d+(?:[.,]\d+)?', t)
+    if len(n) != 1:
+        return None
+    v = re.sub(r'[.,]', '', n[0]) if re.fullmatch(r'[1-9]\d{0,2}[.,]\d{3}', n[0]) else n[0].replace(',', '.')
+    return float(v) if 0 < float(v) < 1e5 else None
+
+
+def corrections(t):
+    """[(raison, focale, diametre)] : ce que l'utilisateur a pu vouloir ecrire quand F et D paraissent incoherents, trois au plus.
+    Rien n'est corrige sans son clic (rapports du 30/12 : F et D inverses, F/D ecrit dans D)."""
+    f, d = t['focale'], t['diametre']
+    if plausible(t) or f == d:
+        return []
+    if plausible({'focale': d, 'diametre': f}):
+        return [('F et D inversés', d, f)]
+    essais = [('D est le rapport F/D', f, f / d, 2.5 <= d <= 15), ('F est le rapport F/D', f * d, d, 2.5 <= f <= 15 and d <= 600),
+              ('D est en pouces', f, d * 25.4, d <= 50), ('D est en centimètres', f, d * 10, 15 < d <= 150),
+              ('F est en centimètres', f * 10, d, True), ('F et D sont en centimètres', f * 10, d * 10, True),
+              ('Un zéro en trop dans F', f / 10, d, True), ('Un zéro en trop dans D', f, d / 10, True)]
+    out = []
+    for raison, a, b, possible in essais:
+        a, b = float(round(a)), float(round(b))
+        if possible and plausible({'focale': a, 'diametre': b}) and (a, b) not in [v[1:] for v in out]:
+            out.append((raison, a, b))
+    return out[:3]
+
+
 def lire():
     try:
         t = json.loads(FICHIER.read_text(encoding='utf8'))
         return verifier(t['focale'], t['diametre'])
     except (OSError, ValueError, KeyError, TypeError):
         return dict(NEUTRE)
+
+
+def pour_calcul():
+    """F et D pour les tailles de depart. Incoherents, ils feraient chercher hors de l'image (plantages du 30/12) : valeurs neutres."""
+    t = lire()
+    return t if plausible(t) else dict(NEUTRE)
 
 
 def renseigne():
