@@ -1107,7 +1107,10 @@ class Guide:
             if SY.LINUX and self.w.erreur:
                 raise self.w.erreur
             time.sleep(.5)
-        raise RuntimeError("La caméra de l'OCAL ne s'ouvre pas : vérifie le câble USB.")
+        exc, absent = RuntimeError("La caméra de l'OCAL ne s'ouvre pas : vérifie le câble USB."), MO.absent()
+        if absent:                              # affiche a la place de l'erreur ; le journal garde la phrase sans nom
+            exc.affiche = absent + ' Ferme avec Stop, puis relance.'
+        raise exc
 
     def verifier(self):
         if not self.flux or self.flux.centre is None:
@@ -3861,12 +3864,16 @@ def main():
         g.deroule()
     except Exception as exc:
         log(traceback.format_exc())
-        ui.msg('Erreur : %s' % exc)
+        ui.msg(getattr(exc, 'affiche', None) or 'Erreur : %s' % exc)
         try:
             (g.voix if g else Voix()).jouer(tr(PHRASES['probleme']))
         except Exception:
             pass
-        time.sleep(8)
+        if getattr(exc, 'affiche', None):       # le temps de lire : la fenetre attend Stop
+            ui.actions()
+            ARRET.wait()
+        else:
+            time.sleep(8)
     finally:
         if g:
             g.fermer()

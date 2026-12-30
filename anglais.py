@@ -482,6 +482,12 @@ TEXTES = [
     # --- Erreurs
     ('Erreur : {}', 'Error: {}'),
     ('Réglage refusé : {}', 'Setting rejected: {}'), ('Réglage refusé par la caméra : {}', 'Setting rejected by the camera: {}'),
+    ('OCAL non détecté.', 'OCAL not detected.'),
+    ('Caméras vues par l’ordinateur : {}.', 'Cameras seen by the computer: {}.'),
+    ('L’ordinateur ne voit aucune caméra.', 'The computer sees no camera.'),
+    ('Branche l’OCAL directement sur l’ordinateur.', 'Plug the OCAL directly into the computer.'),
+    ('S’il l’est déjà, essaie un autre câble USB, qui transmet les données.', 'If it already is, try another USB cable, one that carries data.'),
+    ('Ferme avec Stop, puis relance.', 'Close with Stop, then start again.'),
     ("La caméra de l'OCAL ne s'ouvre pas : vérifie le câble USB.", 'The OCAL camera does not open: check the USB cable.'),
     ("La caméra de l'OCAL ne répond pas en direct : vérifie le câble USB.", 'The OCAL camera is not responding: check the USB cable.'),
     ("Le porte-oculaire n'a pas été mesuré", 'The focuser has not been measured'),

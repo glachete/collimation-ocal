@@ -60,6 +60,19 @@ def detecter():
         return reconnaitre([], choix())
 
 
+def absent():
+    """Phrases a afficher quand aucun OCAL n'est reconnu, None s'il y en a un ou si la liste est illisible.
+    Les noms des cameras restent a l'ecran : ni journal ni rapport (30/12)."""
+    try:
+        vues = [str(c) for c in cameras()]
+    except Exception:
+        return None
+    if reconnaitre(vues)[0]:
+        return None
+    return ('OCAL non détecté.\n' + ('Caméras vues par l’ordinateur : %s.\n' % ', '.join(vues) if vues else 'L’ordinateur ne voit aucune caméra.\n') +
+            'Branche l’OCAL directement sur l’ordinateur. S’il l’est déjà, essaie un autre câble USB, qui transmet les données.')
+
+
 def actualiser():
     global nom, famille
     n, famille = detecter()
