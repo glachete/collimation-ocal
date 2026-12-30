@@ -2968,7 +2968,9 @@ class GuideOeil(Guide):
         while not ARRET.is_set():
             nom, famille = MO.detecter()
             if nom is None:
-                texte = 'Branche un seul OCAL et ferme les autres applications caméra. Détection en cours…'
+                absent = MO.absent()
+                texte = (absent + ' La recherche continue.' if absent else
+                         'Branche un seul OCAL et ferme les autres applications caméra. Détection en cours…')
             elif telescope.renseigne() and CC.attendu(nom) is not None:
                 MO.nom, MO.famille = nom, famille
                 return True
