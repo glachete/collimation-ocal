@@ -129,11 +129,17 @@ class Fenetre:
             self._liberer()
 
     def _tourner(self, cap):
+        manquees, depuis = 0, time.monotonic()
         try:
             while self.ouverte and self.cap is cap:
                 ok, im = cap.read()
                 if not ok or im is None or im.shape != (self.natif[1], self.natif[0], 3):
-                    raise RuntimeError('Image du capteur absente ou incomplète')
+                    manquees += 1
+                    if manquees >= 3 and time.monotonic() - depuis > 3:      # une image manquee n'est pas une panne (31/12)
+                        raise RuntimeError('Image du capteur absente ou incomplète')
+                    time.sleep(.05)
+                    continue
+                manquees, depuis = 0, time.monotonic()
                 with self.neuf:
                     if not self.ouverte or getattr(cap, 'saut', 0) > 0:
                         continue

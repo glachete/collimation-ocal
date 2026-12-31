@@ -201,19 +201,26 @@ class Flux:
     def brute(self, delai=3.0):
         """Prochaine trame vraiment nouvelle : le pilote ressert la derniere tant que la pose suivante dure.
         Le bruit du capteur suffit a distinguer deux poses."""
-        t = time.monotonic()
-        while time.monotonic() - t < delai:
+        t, manquees = time.monotonic(), 0
+        # Une image manquee ne finit plus la seance (31/12, OCAL 2) : on attend la suivante, sans jamais resservir l'ancienne.
+        while (passe := time.monotonic() - t) < delai or 0 < manquees < 3 and passe < 3 * delai:
             ok, im = self.cap.read()
             if not ok or im is None or im.shape != (self.natif[1], self.natif[0], 3):
-                raise RuntimeError('Image du capteur absente ou incomplète')
+                manquees += 1
+                time.sleep(.05)
+                continue
             temoin = im[800:2200:20, 1300:2700:5].copy()
             if self.temoin is None or not np.array_equal(temoin, self.temoin):
                 self.temoin = temoin
+                if manquees:
+                    self.log('Images manquees', manquees)
                 if self.famille != '4':
                     im = cv2.resize(im, (LARGEUR, self.hauteur), interpolation=cv2.INTER_LINEAR)
                 SCENE.poser(im, self.centre if self.centre is not None else depart(), self.demi)
                 return im
             time.sleep(.004)
+        if manquees:
+            raise RuntimeError('Image du capteur absente ou incomplète')
         raise RuntimeError('Image du capteur figée')
 
     def origine(self):

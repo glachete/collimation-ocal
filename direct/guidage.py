@@ -28,6 +28,7 @@ import center_code as CC
 import systeme as SY        # avant ocalqt : sous Linux il le remplace
 import ocalvue as o
 from disposition import bureau
+import echecs as ECH
 import etapes_ocal as EO
 import flux_ocal as FX
 import araignee_ocal as AR
@@ -517,6 +518,9 @@ class Panneau(threading.Thread):
                         f.message = val
                     elif genre == 'actions':
                         f.boutons = {**val, 'stop': 'Stop'} if val.get('ok') != 'Fermer' else dict(val)
+                    elif genre == 'signaler':
+                        self.info(root)
+                        self.page.cliquer('signaler')
                     elif genre == 'maj':
                         self.page_maj = panneau_ocal.Maj(root, val, maj.VERSION, lambda ev: webbrowser.open(maj.PAGE), maj.en_ligne)
                         log('Nouvelle version disponible', val)
@@ -2579,7 +2583,7 @@ class Guide:
     def apprendre_tailles(self, refaire=False):
         """Premiere fois avec ce telescope : tailles des trois bords, gardees ensuite (utilisateur, 18/12).
         refaire : le porte-oculaire a change de place, quelle que soit la course (utilisateur, 20/12). Une fois par lancement."""
-        if not isinstance(self.flux, FX.Flux) or getattr(self, 'tailles_neuves', False) or tailles.lire() and not refaire:
+        if not isinstance(self.flux, FX.Flux) or getattr(self, 'tailles_neuves', False) or tailles.lire() and not refaire and not tailles.douteux():
             return False
         self.tailles_neuves = True
         log('Premiere fois avec ce telescope', tailles.cle(), 'tailles prevues', tailles.prevues())
@@ -2742,8 +2746,10 @@ class Guide:
                     self.dire(PHRASES['fin'], garder=False)
                     return
             self.dire(PHRASES['abandon'], garder=False)
+            self.en_echec, self.echec = True, ValueError(PHRASES['abandon'])
         except ValueError as exc:
             log('Arret', exc)
+            self.echec = exc
             self.en_preparation = False
             self.en_echec = True
             self.actions() if self.par_vis else None
@@ -2896,32 +2902,74 @@ class GuideOeil(Guide):
                                    'Vérifie la sortie du porte-oculaire.' % abs(ecart))
         return True
 
+    MONTRER = True          # apres un bord mal lu, l'essai suivant demande de montrer les deux miroirs
+
     def deroule(self):
         """Le dernier message reste a l'ecran jusqu'a « Stop » : la fenetre ne se ferme jamais seule (29/12).
-        Apres un echec, elle propose « Fermer » ou de recommencer (254/1200, 24/12)."""
+        Apres un echec : la cause, quoi changer, « Réessayer » et « Signaler un problème » (utilisateur, 31/12)."""
         while True:
-            self.en_echec = False
-            super().deroule()
+            self.en_echec, self.echec = False, None
+            try:
+                super().deroule()
+            except Exception as exc:            # camera perdue ou panne : avant, la seance etait finie
+                if ARRET.is_set() or not hasattr(self.ui, 'actions'):
+                    raise
+                log(traceback.format_exc())
+                self.en_preparation, self.en_echec, self.echec = False, True, exc
+                self.montrer_vis([])
+                self.dire(PHRASES['impossible'], garder=False)
             if ARRET.is_set() or not hasattr(self.ui, 'actions'):
                 return
             echec = self.en_echec
             while not self.events.empty():          # un clic en trop sur « Reticule aligne » fermait la fenetre (29/12)
                 log('Evenement ancien ignore', self.events.get_nowait())
-            self.actions(**({'ok': 'Fermer', 'mesure': 'Recommencer'} if echec else {}))
+            if echec and self.echec is not None:
+                texte = self.message_echec(self.echec)
+                self.ui.msg(texte)
+                log('Panneau', texte)
+            self.actions(**({'ok': 'Réessayer', 'non': 'Signaler un problème'} if echec else {}))
             rep = None
             while rep is None and not ARRET.is_set():
                 try:
                     ev = self.events.get(timeout=1)
                 except queue.Empty:
                     continue
-                if ev == 'stop' or ev in ('ok', 'mesure') and echec:
+                if ev == 'stop' or ev == 'ok' and echec:
                     rep = ev
-            if rep != 'mesure':
+                elif ev == 'non' and echec:
+                    self.demander_rapport()
+            if rep != 'ok':
                 return
             log('Recommencer')
-            for nom in ('tailles_neuves', '_contextes_ocal', '_pics_ocal', '_bases_ocal', '_rayons_pointes',
-                        '_amorces_points', '_vue_pointage', '_centre_po', '_xy_seance', 'a_montrer'):
-                self.__dict__.pop(nom, None)
+            self.recommencer()
+
+    def message_echec(self, exc):
+        absent = MO.absent() if ECH.genre(exc) == 'camera' else None      # noms des cameras : a l'ecran seulement
+        return ECH.message(exc, absent, self.MONTRER)
+
+    def demander_rapport(self):
+        """Ouvre la page « i » sur l'envoi du rapport, comme son bouton. L'image reste une question."""
+        if hasattr(self.ui, 'q'):
+            self.ui.q.put(('signaler', None))
+
+    def recommencer(self):
+        """Tout est refait, avec un nouveau flux et un centre libre ; apres une panne, la camera est rouverte."""
+        exc, w = self.echec, getattr(self, 'w', None)
+        for nom in ('tailles_neuves', '_contextes_ocal', '_pics_ocal', '_bases_ocal', '_bords_mesures', '_rayons_pointes',
+                    '_amorces_points', '_vue_pointage', '_centre_po', '_xy_seance', 'a_montrer', 'source', 'laisses', 'reflet_valide'):
+            self.__dict__.pop(nom, None)
+        self.montrer_bords = self.MONTRER and exc is not None and ECH.genre(exc) == 'bords'
+        if hasattr(w, 'centre_fixe'):
+            w.centre_fixe = None
+        if exc is None or isinstance(exc, ValueError):
+            return
+        try:
+            if hasattr(w, 'fermer_camera'):
+                w.fermer_camera()
+            elif w is not None and not w.Exists(.5):    # OcalQt ferme entre-temps : il est relance
+                self.w = None
+        except Exception as erreur:
+            log('Camera non refermee', type(erreur).__name__)
 
     def attendre(self, *args, **kw):
         try:
@@ -3434,6 +3482,8 @@ class GuideOeil(Guide):
         return ok
 
     def references(self):
+        if self.__dict__.pop('montrer_bords', False) and isinstance(self.flux, FX.Flux):       # nouvel essai apres un bord mal lu
+            self.a_montrer = ['secondaire', 'primaire']
         self.recherche_courte = True            # d'abord 40 s au plus, puis toute la plage apres le coup d'oeil
         anciennes, relues = tailles.lire(), False
         if isinstance(self.flux, FX.Flux) and not getattr(self.flux, 'bords_connus', None):
@@ -3446,6 +3496,11 @@ class GuideOeil(Guide):
                 self.pose_oeil = self.get(F), self.get(E), self.get(GAIN), self.get(LUM)
                 if not self.montrer_a_la_main('primaire') or not self.preparer('primaire'):
                     return False
+                rep = self.verifier_distincts()
+                if rep == 'stop':
+                    return False
+                if rep == 'remontrer':
+                    continue
                 self.garder_bords()
                 return True
             except (FX.ContourIllisible, FX.BordAbsent) as exc:       # tube remonte : bords trop loin pour etre mesures
@@ -3469,6 +3524,40 @@ class GuideOeil(Guide):
                     continue
                 if self.regler_a_l_oeil('oeil_loin') == 'stop':
                     return False
+
+    def verifier_distincts(self):
+        """Secondaire et primaire lus a la meme place et a la meme taille (F800 du 30/12) : dit avant tout reglage, sans consigne
+        de vis. Deux bords vraiment superposes existent (manuel p. 7-8) : l'utilisateur peut valider."""
+        if not isinstance(self.flux, FX.Flux):
+            return 'ok'
+        cles, v = {'secondaire': 'secondaire_tissu', 'primaire': 'primaire'}, []
+        for cible, cle in cles.items():
+            ctx = getattr(self, '_contextes_ocal', {}).get(cle)
+            m = (*ctx.pointe[:2], ctx.rayon_montre) if getattr(ctx, 'montre', False) is True else getattr(self, '_bords_mesures', {}).get(cible)
+            if not m or len(m) < 3:
+                return 'ok'
+            v.append(m)
+        if not ECH.meme_bord(*v):
+            return 'ok'
+        log('Meme bord lu deux fois', *[np.round(m[:3], 1).tolist() for m in v])
+        self.ui.msg('Le secondaire et le primaire sont lus à la même place et à la même taille : c’est sans doute un seul bord, lu deux fois. '
+                    'Ne tourne aucune vis et montre les deux bords. Valide seulement si tu vois bien deux cercles superposés.')
+        while True:
+            self.actions(ok='Montrer les bords', non='Valider quand même', mesure='Signaler')
+            rep = self.attendre(('ok', 'non', 'mesure', 'stop'), rappel=float('inf'))
+            log('Meme bord', rep)
+            if rep != 'mesure':
+                break
+            self.demander_rapport()
+        if rep != 'ok':
+            return 'stop' if rep == 'stop' else 'ok'
+        tailles.douter()                        # tailles relues au prochain lancement
+        for nom in ('_contextes_ocal', '_pics_ocal', '_bases_ocal', '_bords_mesures', '_rayons_pointes', '_amorces_points'):
+            garde = getattr(self, nom, {})
+            setattr(self, nom, {k: x for k, x in garde.items() if k not in ('secondaire', 'secondaire_tissu', 'primaire')})
+        self.focus_fait -= {'secondaire', 'primaire'}
+        self.a_montrer = ['secondaire', 'primaire']
+        return 'remontrer'
 
     def garder_bords(self, mesures=None):
         """Place des deux miroirs, pour commencer au bon endroit au prochain lancement. Un cercle montre n'est pas une mesure."""
@@ -4029,7 +4118,7 @@ def seance(events, ui, vivante):
         g.deroule()
     except Exception as exc:
         log(traceback.format_exc())
-        ui.msg('Erreur : %s' % exc)
+        ui.msg(ECH.message(exc, relance=False))
         try:
             if g is not None and not g.par_vis:
                 g.voix.jouer(tr(PHRASES['probleme']))

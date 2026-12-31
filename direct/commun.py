@@ -6,7 +6,7 @@ from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 PARTAGES = ('affichage_ocal', 'araignee_ocal', 'bilan', 'bord_connu', 'bord_partiel', 'camera_linux', 'capture_ocal',
-            'cercle_bleu', 'deroule', 'envoi', 'etapes_ocal', 'focus_ocal', 'maj',
+            'cercle_bleu', 'deroule', 'echecs', 'envoi', 'etapes_ocal', 'focus_ocal', 'maj',
             'mesure_ocal', 'methodes', 'ocal_modele', 'parcours_ocal', 'proprietes', 'reflet_ocal',
             'rotation_ocal', 'secondaire', 'tailles', 'telescope', 'trois_methodes', 'trois_vis',
             'vue_vis')
