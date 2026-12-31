@@ -48,7 +48,7 @@ Off by default. The question is asked at first launch, and you can change your
 mind at any time on the "i" page. It is a voluntary contribution: successes and
 failures both help us improve the program.
 Sent at the end of the session: version, system, OCAL model, F and D, time per
-step, edge searches, light, offsets, buttons used and result.
+step, edge searches, light, offsets, “same edge” alerts, buttons used and result.
 Never pictures, names or addresses. Without Internet the report is discarded.
 A sent report carries no name, so it cannot be found and deleted.
 

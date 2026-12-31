@@ -42,7 +42,7 @@ import maj
 import diagnostic
 import envoi
 import parcours_ocal as PO
-from scene import SCENE
+from scene import SCENE, deux_bords
 
 BASE = Path(__file__).resolve().parent
 JOURNAL = donnees.fichier('guidage.log')
@@ -3543,13 +3543,15 @@ class GuideOeil(Guide):
         log('Meme bord lu deux fois', *[np.round(m[:3], 1).tolist() for m in v])
         self.ui.msg('Le secondaire et le primaire sont lus à la même place et à la même taille : c’est sans doute un seul bord, lu deux fois. '
                     'Ne tourne aucune vis et montre les deux bords. Valide seulement si tu vois bien deux cercles superposés.')
+        self.montrer_deux_bords(v)
         while True:
             self.actions(ok='Montrer les bords', non='Valider quand même', mesure='Signaler')
             rep = self.attendre(('ok', 'non', 'mesure', 'stop'), rappel=float('inf'))
-            log('Meme bord', rep)
+            log('Meme bord', {'ok': 'remontre', 'non': 'valide'}.get(rep, rep))
             if rep != 'mesure':
                 break
             self.demander_rapport()
+        SCENE.fermer(tr('Les deux bords'))
         if rep == 'stop':
             return 'stop'
         tailles.douter()                        # valide ou non : tailles relues au prochain lancement
@@ -3562,6 +3564,29 @@ class GuideOeil(Guide):
         self.focus_fait -= {'secondaire', 'primaire'}
         self.a_montrer = ['secondaire', 'primaire']
         return 'remontrer'
+
+    def montrer_deux_bords(self, mesures):
+        """Une image par bord, chacune a sa mise au point, avec le cercle lu : l'utilisateur voit s'il y a un bord ou deux (31/12).
+        Affichage seul ; sans image, la question reste posee."""
+        if not SCENE.active:
+            return
+        reglages = F, E, GAIN, LUM
+        avant = [self.get(k) for k in reglages]
+        try:
+            images = []
+            for cle in ('secondaire_tissu', 'primaire'):
+                ctx = self._contextes_ocal[cle]
+                for k, x in zip(reglages, (ctx.focus, ctx.exposition, ctx.gain, ctx.luminosite)):
+                    if x is not None:
+                        self.put(k, x)
+                images.append(self.flux.image())
+            for k, x in zip(reglages, avant):
+                self.put(k, x)
+            nom = tr('Les deux bords')
+            SCENE.legender(nom, 'Secondaire, cercle vert', 'Primaire, cercle rouge')
+            SCENE.imshow(nom, deux_bords(images, self.flux.centre_image(), mesures, bureau().vue(2)[2]))
+        except (AttributeError, KeyError, RuntimeError, ValueError) as exc:
+            log('Deux bords non montres', exc)
 
     def garder_bords(self, mesures=None):
         """Place des deux miroirs, pour commencer au bon endroit au prochain lancement. Un cercle montre n'est pas une mesure."""

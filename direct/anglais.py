@@ -39,6 +39,7 @@ TEXTES = [
     ('Quitter le plein écran', 'Exit full screen'), ('Plein écran', 'Full screen'),
     ('L’OCAL en direct', 'OCAL live'), ('Calcul en cours', 'Processing'), ('Dernière image', 'Last image'), ('J’attends l’image de l’OCAL…', 'Waiting for the OCAL image…'),
     ('Bord du cercle vert', 'Edge of the green circle'), ('Bord du cercle rouge', 'Edge of the red circle'),
+    ('Les deux bords', 'Both edges'), ('Secondaire, cercle vert', 'Secondary, green circle'), ('Primaire, cercle rouge', 'Primary, red circle'),
     ('Araignée et réticule', 'Spider and reticle'), ('Reflet de l’OCAL', 'OCAL reflection'), ('Loupe sous la souris', 'Magnifier under the pointer'),
     ('Mise à jour de la version publique', 'Public release update'),
     ('Version publique {} (base actuelle {}). Elle utilise OcalQt sous Windows. Garde Autonome séparé.',
@@ -136,9 +137,9 @@ TEXTES = [
      'At the end of each session, whether it succeeds, is stopped or fails, the program can send a report to its author through a '
      'Google form. It is a voluntary contribution to improving the software. Your successes and your failures both help us.'),
     ('Envoyé : version, système, modèle d’OCAL, F et D du télescope, durée de chaque étape, recherches des bords, réglages de '
-     'lumière, écarts mesurés, boutons utilisés et résultat.',
+     'lumière, écarts mesurés, alertes « même bord », boutons utilisés et résultat.',
      'Sent: version, system, OCAL model, telescope F and D, time spent on each step, edge searches, light settings, measured '
-     'offsets, buttons used and result.'),
+     'offsets, “same edge” alerts, buttons used and result.'),
     ('Jamais envoyé : image, nom, adresse, fichier de l’ordinateur. Le numéro du bilan est tiré au hasard à chaque séance.',
      'Never sent: pictures, names, addresses, files from the computer. The report number is random and changes every session.'),
     ('Sans Internet, le bilan est abandonné, rien n’est gardé pour plus tard. Tu peux changer d’avis à tout moment dans la page « i ».',

@@ -86,6 +86,17 @@ def bords(im, centre, s, taille, rayon, couleur, bord=()):
     return vue
 
 
+def deux_bords(images, centre, cercles, cote):
+    """Secondaire puis primaire, cote a cote, chacun avec son cercle (x, y, rayon) lu autour du centre."""
+    s = cote / (2.3 * max(np.hypot(x, y) + r for x, y, r in (c[:3] for c in cercles)))
+    vues = []
+    for im, (x, y, r), couleur in zip(images, (c[:3] for c in cercles), (VERT, ROUGE)):
+        vue = cadrer(im, centre, s, (cote, cote))
+        cercle(vue, cote / 2 + x * s, cote / 2 + y * s, r * s, couleur, 2)
+        vues.append(vue)
+    return np.hstack(vues)
+
+
 def etiquette(texte, couleur):
     l = round(P.large(texte, 17, True)) + 52
     F = P.F
