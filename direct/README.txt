@@ -39,8 +39,7 @@ FIRST TRY
 5. At "Ready", check the circles, then follow the steps.
 
 Mouse wheel over the image: zoom. Double-click: back to the initial view. Move the
-mouse over the image for "Overlays" (crosshair, circles and screw letters), "Two
-views" (enlarged edge on the right) and full screen (F11, Esc to leave).
+mouse over the image for the full screen button (F11, Esc to leave).
 FR | EN at the top of the panel. "Report a problem", on the "i" page, sends a report
 only when you click.
 

@@ -2072,6 +2072,10 @@ class Guide:
         for k, v in zip((F, E, GAIN, LUM), (focus, *pose)):     # l'accueil montre l'image du primaire
             self.put(k, v)
 
+    manque_lumiere = False      # reflet non vu alors que la pose et le gain sont au maximum (30/12)
+    ECLAIRER = ('Reflet de l’OCAL non vu : trop peu de lumière. Place une grande source douce devant le tube : '
+                'mur bien éclairé ou écran d’ordinateur.')       # manuel p. 22
+
     def regler_reflet(self, pose, garder=None):
         """garder=(focus, rayon) : seule la lumiere a change, la pose est refaite sans rechercher le focus.
         Pose (exposition, gain, luminosite) et focus qui montrent le mieux le reflet de l'OCAL dans le primaire.
@@ -2147,6 +2151,7 @@ class Guide:
                         notes[v] = note(v)
         f = max(notes, key=notes.get) if any(notes.values()) else prim
         log('Reflet : focus', f, 'nettete', {k: round(v, 3) for k, v in sorted(notes.items())}, 'rayon', rayons.get(f))
+        self.manque_lumiere = not rayons.get(f) and ech[i][:2] == ech[-1][:2]
         return ech[i], f, rayons.get(f)
 
     par_vis = False         # True : ecarts affiches selon les trois vis (GuideOeil)
@@ -2238,7 +2243,7 @@ class Guide:
             pret = confirme = False
             self.tableau(self.disque, self.bord)
             if not rayon:
-                self.ui.msg('Reflet non détecté. Vérifie le champ et relance la mesure.')
+                self.ui.msg(self.ECLAIRER if self.manque_lumiere else 'Reflet non détecté. Vérifie le champ et relance la mesure.')
                 self.actions(ok='Réessayer')
                 return 'stop' if self.attendre() == 'stop' else 'reessai'
         if vis:
@@ -2943,7 +2948,7 @@ class GuideOeil(Guide):
                 ecart = telescope.ecart_dimensions((tailles.lire() or {}).get('primaire'), MO.famille)
                 if ecart:
                     log(ecart)
-                self.ui.msg('Prêt. ' + ecart + (bilan or ('Tu peux lancer la collimation.' if faits[0] else
+                self.ui.msg('Prêt. ' + ecart + (self.ECLAIRER + ' ' if self.manque_lumiere and not bilan else '') + (bilan or ('Tu peux lancer la collimation.' if faits[0] else
                             'Fais d’abord le test A B C, une fois pour ce télescope.')))
             try:
                 ev = self.events.get(timeout=.2)
@@ -3183,7 +3188,8 @@ class GuideOeil(Guide):
             with self.scan_sans_micro():
                 pose, focus, rayon = self.reflet_seance(pose)
             if not rayon:
-                self.ui.msg('Reflet de l’OCAL non détecté. Vérifie la lumière, puis refais le test.')
+                self.ui.msg(self.ECLAIRER if self.manque_lumiere else
+                            'Reflet de l’OCAL non détecté. Vérifie la lumière, puis refais le test.')
                 self.actions(ok='Retour')
                 return 'stop' if self.attendre() == 'stop' else 'annule'
             poser()

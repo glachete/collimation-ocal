@@ -39,8 +39,7 @@ PREMIER ESSAI
 5. À « Prêt », vérifie les cercles, puis suis les étapes.
 
 Molette sur l’image : zoom. Double-clic : retour au cadrage initial. Passe la souris
-sur l’image pour « Repères » (réticule, cercles et lettres des vis), « Deux vues »
-(le bord agrandi à droite) et plein écran (F11, Échap pour quitter).
+sur l’image pour le bouton plein écran (F11, Échap pour quitter).
 FR | EN en haut du panneau. « Signaler un problème », dans la page « i », n’envoie
 un rapport que si tu cliques.
 

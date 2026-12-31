@@ -8,18 +8,18 @@ from pathlib import Path
 import commun
 import langue
 
-VERSION = '0.1.0-beta.32'
+VERSION = '0.1.0-beta.33'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Trop peu de lumière pour voir le reflet de l’OCAL ? Le programme le dit dès « Prêt » et demande d’éclairer devant le tube.',
+     'Too little light to see the OCAL reflection? The program says so at "Ready" and asks for a light in front of the tube.'),
+    ('Android : le bord du secondaire est lu au même endroit que sur PC, et n’est plus confondu avec le primaire quand il fait sombre.',
+     'Android: the secondary edge is read at the same place as on PC, and is no longer mistaken for the primary in low light.'),
     ('OCAL non détecté : le programme le dit tout de suite, nomme les caméras vues par l’ordinateur et te dit quoi vérifier.',
      'OCAL not detected: the program says so right away, names the cameras the computer sees and tells you what to check.'),
     ('F et D inversés, en pouces, ou rapport F/D écrit à la place du diamètre : le programme le voit et propose la bonne valeur, un clic la remplit.',
      'F and D swapped, in inches, or the focal ratio typed instead of the diameter: the program notices and suggests the right value, one click fills it in.'),
-    ('Une mauvaise valeur de F ou de D ne fait plus arrêter le programme au départ.',
-     'A wrong F or D value no longer stops the program at startup.'),
-    ('Menu du matériel, en haut à droite : tes télescopes et tes OCAL, chacun avec son nom. Choisis dans la liste ou ajoute-en un, ses réglages reviennent seuls.',
-     'Equipment menu, top right: your telescopes and OCALs, each with its name. Pick from the list or add one, its settings come back by themselves.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

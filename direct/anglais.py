@@ -35,7 +35,7 @@ TEXTES = [
     ('Branche un seul OCAL et ferme les autres applications caméra. Détection en cours…', 'Connect one OCAL and close other camera apps. Detecting…'),
     ('Lecture USB bloquée. Fermer la séance.', 'USB capture stalled. Close the session.'),
     ('Transition caméra impossible', 'Cannot switch camera mode'),
-    ('Cadrage initial', 'Reset view'), ('Repères', 'Overlays'), ('Deux vues', 'Two views'),
+    ('Cadrage initial', 'Reset view'), ('Repères', 'Overlays'),
     ('Quitter le plein écran', 'Exit full screen'), ('Plein écran', 'Full screen'),
     ('L’OCAL en direct', 'OCAL live'), ('Calcul en cours', 'Processing'), ('Dernière image', 'Last image'), ('J’attends l’image de l’OCAL…', 'Waiting for the OCAL image…'),
     ('Bord du cercle vert', 'Edge of the green circle'), ('Bord du cercle rouge', 'Edge of the red circle'),
@@ -425,6 +425,9 @@ TEXTES = [
     ('à gauche', 'left'), ('en bas à gauche', 'down and left'), ('en bas', 'down'), ('en bas à droite', 'down and right'),
     # --- Primaire
     ('Je vérifie le reflet de l’OCAL. Ne touche à rien.', 'Checking the OCAL reflection. Do not touch anything.'),
+    ('Reflet de l’OCAL non vu : trop peu de lumière.', 'OCAL reflection not seen: too little light.'),
+    ('Place une grande source douce devant le tube : mur bien éclairé ou écran d’ordinateur.',
+     'Put a large, soft light source in front of the tube: a brightly lit wall or a computer screen.'),
     ('Reflet de l’OCAL non détecté. Vérifie la lumière, puis refais le test.',
      'OCAL reflection not detected. Check the light, then redo the test.'),
     ('Reflet de l’OCAL · Recherche de netteté au focus {n}. Ne touche à rien.',

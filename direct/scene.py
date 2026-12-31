@@ -188,7 +188,7 @@ class Scene:
         import tkinter as tk
         self.panneau, self.source = panneau, source
         # le plein ecran du Mac range les autres fenetres dans un autre bureau : la, une grande fenetre au depart
-        self.double, self.reperes, self.zoom, self.plein = True, True, 1., not SY.MAC
+        self.zoom, self.plein = 1., not SY.MAC
         self.survol, self.touches, self.places, self.etat, self.etat_barre, self.souris = None, [], [], None, None, 0.
         self.photos, self.etiquettes = {}, {}
         self.c = tk.Canvas(root, highlightthickness=0, bd=0, bg='#%02x%02x%02x' % P.HAUT)
@@ -301,23 +301,23 @@ class Scene:
         prepare = bool(self.panneau.boutons.get('gris'))
         rayons = (0, 0) if prepare else self.tenir_cercles(rayons, demi, maintenant)
         bord = ()
-        if self.ovale and abc and self.reperes and not prepare and rayons[0] > 0:      # reglage du secondaire a l'oeil : son vrai bord
+        if self.ovale and abc and not prepare and rayons[0] > 0:      # reglage du secondaire a l'oeil : son vrai bord
             bord, vert = self.suivi.demander(im, d[1], d[2], centre, rayons[0])
             rayons = vert or rayons[0], rayons[1]
         bleu = v.v['Circle 3 Settings/Radius'] if v is not None and numero[0] == 'vue' and v.v['Circle 3 Settings/Enable'] else 0
-        traces = [(r, c) for r, c in zip((*rayons, bleu), (VERT, ROUGE, BLEU)) if r > 0] if self.reperes else []
+        traces = [(r, c) for r, c in zip((*rayons, bleu), (VERT, ROUGE, BLEU)) if r > 0]
         quel = self.anneau_stable(maintenant)
         rayon, couleur = (rayons[1], ROUGE) if quel == 'rouge' and rayons[1] > 0 else (rayons[0], VERT)
 
         def dessin(taille):
             s = min(taille) / (2 * demi * 1.02) * self.zoom
-            vue = ensemble(im, centre, s, taille, traces, self.reperes and not prepare, bord)
-            if abc and self.reperes and not prepare:
+            vue = ensemble(im, centre, s, taille, traces, not prepare, bord)
+            if abc and not prepare:
                 v.lettres(vue, s)
             return vue
         attente = 'Image figée' if numero[0] == 'vue' else 'Dernière image' if self.panneau.boutons.get('pret') else 'Calcul en cours'
         vues = [('L’OCAL en direct' if vif else attente, vif, dessin, None, 0)]
-        if self.double and rayon > 0:
+        if rayon > 0:
             vues.append(('Bord du cercle rouge' if couleur == ROUGE else 'Bord du cercle vert', vif,
                          lambda taille: bords(im, centre, min(taille) / (2 * demi) * 4, taille, rayon, couleur, bord), None, 0))
         return (numero, centre, rayons, prepare, quel, vif, id(bord)), vues
@@ -355,7 +355,7 @@ class Scene:
         self.panneau.cadrer(p, self.root.winfo_height())
         cle, vues = self.contenu(*zone)
         _, _, places = self.zones(len(vues))
-        etat = cle, tuple(places), self.zoom, self.reperes, self.double, P.langue.active()
+        etat = cle, tuple(places), self.zoom, P.langue.active()
         if etat != self.etat:
             self.etat = etat
             self.c.delete('vue')
@@ -384,7 +384,7 @@ class Scene:
         """Boutons poses sur l'image en direct, seulement quand la souris y bouge. Jamais sur une image du guidage, ou l'on pointe."""
         montre = direct and self.places and (self.survol or time.monotonic() - self.souris < REPOS)
         coin = (self.places[-1][0] + self.places[-1][2], self.places[-1][1] + self.places[-1][3]) if montre else None
-        etat = coin, self.survol, self.zoom > 1, self.double, self.reperes, self.plein, P.langue.active()
+        etat = coin, self.survol, self.zoom > 1, self.plein, P.langue.active()
         if etat == self.etat_barre:
             self.c.tag_raise('barre')
             return
@@ -393,7 +393,6 @@ class Scene:
         if not montre:
             return
         choix = [('cadrage', 'Cadrage initial', False)] * (self.zoom > 1) + [
-            ('reperes', 'Repères', self.reperes), ('double', 'Deux vues', self.double),
             ('plein', 'Quitter le plein écran' if self.plein else 'Plein écran', False)]
         larges = [round(P.large(t, 16, True)) + 28 for _, t, _ in choix]
         w = sum(larges) + 6 * (len(larges) - 1)
@@ -438,8 +437,6 @@ class Scene:
         elif ev == 'plein':
             self.plein = not self.plein
             self.agrandir()
-        else:
-            setattr(self, ev, not getattr(self, ev))
 
     def geste(self, ev, x, y, cran=0):
         if ev == cv2.EVENT_LBUTTONDOWN:
