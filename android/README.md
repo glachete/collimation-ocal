@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.29 · bêta
+# Collimation OCAL · Android 0.9.30 · bêta
 
 [English below](#english)
 
@@ -6,7 +6,7 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.29 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.30 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
@@ -22,7 +22,7 @@ Nouveau, comme sur PC :
 - Le geste demandé ne saute plus d’une vis à l’autre. Au secondaire, l’ordre est celui du manuel OCAL : B et C, puis la rotation, puis A. Si la mesure hésite, l’application le dit.
 - Un primaire parti loin est retrouvé et suivi, même coupé par le bord du secondaire.
 - Le rapport montre le bord qui échoue et de combien sa lecture bouge.
-- Au test des vis, nomme tes vis comme tu veux : l’ordre n’a pas d’importance. Garde ces noms pour le réglage.
+- Au test des vis du secondaire, appelle A la vis côté porte-oculaire (manuel p. 16) ; B et C sont les deux autres, dans l’ordre que tu veux. Au primaire, 1, 2 et 3 sont libres. Garde ces noms pour le réglage.
 - Plusieurs télescopes ou plusieurs OCAL ? **Ajouter un télescope** et **Ajouter un OCAL**, avec un nom, puis choisis-les dans la liste. Rien n’est à réapprendre.
 - Un bord mal montré à la main ? **Remontrer** permet de le refaire pendant le réglage.
 - Chaque bord est cherché par trois méthodes. Deux d’accord : il est retenu. Une seule le voit : son cercle s’affiche, tu touches **C’est bon** ou tu le refais. Aucune : tu montres le bord.
@@ -47,7 +47,7 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.29 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.30 still needs testing on a phone.
 
 New, same as on PC:
 
@@ -63,7 +63,7 @@ New, same as on PC:
 - The requested movement no longer jumps between screws. The secondary follows the OCAL manual order: B and C, then the rotation, then A. If the measurement keeps changing, the app says so.
 - A primary that moved far away is found and followed, even when cut by the secondary edge.
 - The report shows the edge that fails and how much its reading moves.
-- In the screw test, name your screws as you like: the order does not matter. Keep those names for the adjustment.
+- In the secondary screw test, call A the screw on the focuser side (manual p. 16); B and C are the other two, in any order. On the primary, 1, 2 and 3 are free. Keep those names for the adjustment.
 - Several telescopes or several OCALs? **Add a telescope** and **Add an OCAL**, each with a name, then pick them from the list. Nothing to learn again.
 - Showed an edge badly by hand? **Show again** lets you redo it during the adjustment.
 - Each edge is searched by three methods. Two agree: it is kept. Only one sees it: its circle is shown, tap **Looks right** or redo it. None: you show the edge.
