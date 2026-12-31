@@ -3407,7 +3407,7 @@ class GuideOeil(Guide):
         while True:
             self.actions(ok='Montrer les bords', non='Valider quand même', mesure='Signaler')
             rep = self.attendre(('ok', 'non', 'mesure', 'stop'), rappel=float('inf'))
-            log('Meme bord', rep)
+            log('Meme bord', {'ok': 'remontre', 'non': 'valide'}.get(rep, rep))
             if rep != 'mesure':
                 break
             self.demander_rapport()

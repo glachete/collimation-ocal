@@ -5,7 +5,7 @@
 A free assistant for collimating a Newtonian telescope with the OCAL electronic collimator, on Windows. An Ubuntu version is being tested.
 You turn the screws. The program sets focus and exposure, measures the live OCAL image, and shows the error for each screw.
 
-**Version 0.1.0-beta.36 · public beta**
+**Version 0.1.0-beta.37 · public beta**
 
 | View through the OCAL | The program |
 |---|---|
@@ -32,7 +32,7 @@ You need Windows 10 or 11, 64-bit Python 3.11 or later (the installer offers to 
 
 **On Ubuntu:** same download. In the folder, run `bash installer-linux.sh`, then `./lancer-collimation.sh`. OcalQt is not needed. Read [README-UBUNTU.txt](README-UBUNTU.txt): it has only run with a simulated camera, never with a real OCAL.
 
-**On an Android phone:** install [the 0.9.27 app](android/Collimation-OCAL-Android-0.9.27.apk) (download button on the right of the page). You need Android 10 or later and a USB cable that carries data. This version is for testing: it has run in simulation, and the previous one was tried on a single phone. Read [android/README.md](android/README.md#english).
+**On an Android phone:** install [the 0.9.28 app](android/Collimation-OCAL-Android-0.9.28.apk) (download button on the right of the page). You need Android 10 or later and a USB cable that carries data. This version is for testing: it has run in simulation, and the previous one was tried on a single phone. Read [android/README.md](android/README.md#english).
 
 Read [README.txt](README.txt) before the first try.
 
@@ -47,7 +47,7 @@ Read [README.txt](README.txt) before the first try.
 
 In the program, click **i**, then **Report a problem**: the report is sent directly if you are online. It holds your OCAL model, your telescope, the measurements and where the error happened, without any name or address. This report is sent only on that click. You can also open an [issue](../../issues) and say which step caused trouble. Do not send the `donnees` folder or the raw log.
 
-You can also take part in **automatic reports**: a voluntary contribution to improving the program, off by default. A question offers it at first launch, and you can change your mind at any time on the **i** page. If you say yes, a report is sent at the end of each session, successful or not, because failures and successes both help us: version, system, OCAL model, F and D, time per step, edge searches, light, offsets, buttons used and result. Never pictures, names or addresses. Without Internet it is discarded. It goes to a Google form and carries no name, so a report already sent cannot be found and deleted.
+You can also take part in **automatic reports**: a voluntary contribution to improving the program, off by default. A question offers it at first launch, and you can change your mind at any time on the **i** page. If you say yes, a report is sent at the end of each session, successful or not, because failures and successes both help us: version, system, OCAL model, F and D, time per step, edge searches, light, offsets, “same edge” alerts, buttons used and result. Never pictures, names or addresses. Without Internet it is discarded. It goes to a Google form and carries no name, so a report already sent cannot be found and deleted.
 
 This is an independent project, not affiliated with the maker of the OCAL.
 

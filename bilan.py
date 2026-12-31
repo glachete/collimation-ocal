@@ -19,6 +19,7 @@ import telescope
 
 SCHEMA = 'ocal.bilan.1'
 FICHIER = donnees.fichier('bilans.json')
+TEXTE = 2                       # version du texte accepte : un « Oui » donne a un texte plus ancien est redemande (31/12)
 MODE = 'direct' if hasattr(diagnostic, 'EDITION') else 'ocalqt'
 ETAPES = 60                     # au-dela, celles du milieu deviennent « etapes_omises » : la derniere reste la vraie
 LISTE = 40                      # changements de lumiere, gestes : les premiers et les derniers
@@ -56,6 +57,7 @@ GESTES = tuple((re.compile(m), nom) for m, nom in (
 COMPTES = tuple((re.compile(m), nom) for m, nom in (
     (r'Reflet trop bruite', 'reflet_bruite'), (r'Bord du secondaire perdu', 'bord_perdu'), (r'Reference impossible', 'reference_impossible'),
     (r'Porte-oculaire pas vu au centre attendu', 'po_cherche_partout'), (r'Reflet au depart .*non vu', 'reflet_non_vu_au_depart'),
+    (r'Meme bord lu deux fois', 'meme_bord'), (r'Meme bord remontre$', 'meme_bord_remontre'), (r'Meme bord valide$', 'meme_bord_valide'),
     (r'Controle final des bords .* False$', 'controle_final_refuse'), (r'Controle rapide PO \d+ incertain', 'po_relu')))
 REFLET = re.compile(r'Etape 4 reflet stable \(%s, %s\) reticule (aligne|force|confirme)' % (F64, F64))
 FOCUS_REFLET = re.compile(r'Reflet : focus (\d{1,4}) .*rayon %s' % F64)
@@ -70,11 +72,13 @@ def accord():
     """True, False, ou None tant que la question n'a pas eu de reponse."""
     d = donnees.lire(FICHIER)
     v = d.get('accord') if isinstance(d, dict) else None
+    if v is True and d.get('texte') != TEXTE:
+        return None
     return v if isinstance(v, bool) else None
 
 
 def choisir(oui):
-    donnees.ecrire(FICHIER, {'accord': oui is True})
+    donnees.ecrire(FICHIER, {'accord': oui is True, 'texte': TEXTE})
     if oui is not True:
         fermer()
 

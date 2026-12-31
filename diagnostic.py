@@ -7,8 +7,8 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.27'
-VERSION = '0.1.0-beta.36'
+ANDROID = '0.9.28'
+VERSION = '0.1.0-beta.37'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
     ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',
