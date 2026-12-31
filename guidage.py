@@ -3003,7 +3003,7 @@ class GuideOeil(Guide):
                 centres, angles, vues, k, note = [], [], [], 0, ''
                 while k <= RT.TOURS:
                     if k:
-                        if not demander(note + 'Mesure %d sur %d. Tourne l’OCAL d’un quart de tour, toujours dans le même sens. '
+                        if not demander(note + 'Mesure %d sur %d. Tourne l’OCAL d’un quart de tour, toujours dans le sens horaire. '
                                         'Enfonce-le, serre-le, puis retire tes mains.' % (k + 1, RT.TOURS + 1), 'Mesurer', 'Annuler'):
                             log('Controle par rotation annule')
                             demander(normale, 'C’est fait')

@@ -227,8 +227,8 @@ TEXTES = [
     ('Nouveau télescope : je te propose de vérifier le centrage de l’OCAL, en le tournant de quart de tour en quart de tour '
      '(5 mesures).',
      'New telescope: would you like to check the OCAL centering, by rotating it a quarter turn at a time (5 measurements)?'),
-    ('Mesure {n} sur {n}. Tourne l’OCAL d’un quart de tour, toujours dans le même sens. Enfonce-le, serre-le, puis retire tes mains.',
-     'Measurement {} of {}. Rotate the OCAL a quarter turn, always in the same direction. '
+    ('Mesure {n} sur {n}. Tourne l’OCAL d’un quart de tour, toujours dans le sens horaire. Enfonce-le, serre-le, puis retire tes mains.',
+     'Measurement {} of {}. Rotate the OCAL a quarter turn, always clockwise. '
      'Insert it fully, tighten it, then take your hands away.'),
     ('Mesure {n} sur {n} en cours. Ne touche à rien.', 'Measurement {} of {} in progress. Do not touch anything.'),
     ('Remets l’OCAL dans sa position normale, bien enfoncé et serré.',
