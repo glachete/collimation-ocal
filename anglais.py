@@ -395,6 +395,9 @@ TEXTES = [
     ('à gauche', 'left'), ('en bas à gauche', 'down and left'), ('en bas', 'down'), ('en bas à droite', 'down and right'),
     # --- Primaire
     ('Je vérifie le reflet de l’OCAL. Ne touche à rien.', 'Checking the OCAL reflection. Do not touch anything.'),
+    ('Reflet de l’OCAL non vu : trop peu de lumière.', 'OCAL reflection not seen: too little light.'),
+    ('Place une grande source douce devant le tube : mur bien éclairé ou écran d’ordinateur.',
+     'Put a large, soft light source in front of the tube: a brightly lit wall or a computer screen.'),
     ('Reflet de l’OCAL non détecté. Vérifie la lumière, puis refais le test.',
      'OCAL reflection not detected. Check the light, then redo the test.'),
     ('Reflet de l’OCAL · Recherche de netteté au focus {n}. Ne touche à rien.',
