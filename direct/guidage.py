@@ -2894,7 +2894,7 @@ class GuideOeil(Guide):
         try:
             repere = float(json.loads(HAUTEUR.read_text(encoding='utf8'))['hauteur_px'])
         except (OSError, ValueError, KeyError, TypeError):
-            return super().verifier_hauteur()
+            return True if getattr(self, 'bords_superposes', False) else super().verifier_hauteur()
         ecart = self.hauteur - repere
         log('Hauteur du secondaire %+.2f px, repere %+.2f' % (self.hauteur, repere))
         if abs(ecart) > TOL_REPERE:
@@ -3537,6 +3537,7 @@ class GuideOeil(Guide):
             if not m or len(m) < 3:
                 return 'ok'
             v.append(m)
+        self.bords_superposes = False
         if not ECH.meme_bord(*v):
             return 'ok'
         log('Meme bord lu deux fois', *[np.round(m[:3], 1).tolist() for m in v])
@@ -3549,9 +3550,12 @@ class GuideOeil(Guide):
             if rep != 'mesure':
                 break
             self.demander_rapport()
+        if rep == 'stop':
+            return 'stop'
+        tailles.douter()                        # valide ou non : tailles relues au prochain lancement
         if rep != 'ok':
-            return 'stop' if rep == 'stop' else 'ok'
-        tailles.douter()                        # tailles relues au prochain lancement
+            self.bords_superposes = True        # aucun repere durable pris sur cette paire
+            return 'ok'
         for nom in ('_contextes_ocal', '_pics_ocal', '_bases_ocal', '_bords_mesures', '_rayons_pointes', '_amorces_points'):
             garde = getattr(self, nom, {})
             setattr(self, nom, {k: x for k, x in garde.items() if k not in ('secondaire', 'secondaire_tissu', 'primaire')})
