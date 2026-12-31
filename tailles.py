@@ -66,6 +66,20 @@ def ecrire(t):
     donnees.ecrire(FICHIER, tout)
 
 
+def douter():
+    """Miroirs lus sur un seul bord : les tailles servent encore a cette seance, puis sont reapprises au prochain lancement (31/12)."""
+    tout = donnees.lire(FICHIER, {})
+    if isinstance(tout, dict) and isinstance(tout.get(cle()), dict):
+        tout[cle()]['douteux'] = True
+        donnees.ecrire(FICHIER, tout)
+
+
+def douteux():
+    t = donnees.lire(FICHIER, {})
+    t = t.get(cle()) if isinstance(t, dict) else None
+    return isinstance(t, dict) and t.get('douteux') is True
+
+
 def corriger_po(rayon):
     """Le porte-oculaire mesuré remplace une taille gardée fausse ; sinon la même recherche perdue revient à chaque lancement (28/12)."""
     t = lire()

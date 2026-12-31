@@ -88,12 +88,17 @@ class Fenetre:
             self.fil = None
 
     def _tourner(self, cap):
+        manquees, depuis = 0, time.monotonic()
         while self.ouverte and self.cap is cap:
             ok, im = cap.read()
             if not ok:
-                if self.ouverte:
+                manquees += 1
+                if self.ouverte and manquees >= 3 and time.monotonic() - depuis > 3:    # une image manquee n'est pas une panne (31/12)
                     self.erreur = RuntimeError('Image du capteur absente ou incomplète')
-                break
+                    break
+                time.sleep(.05)
+                continue
+            manquees, depuis = 0, time.monotonic()
             with self.neuf:
                 self.brute = im
                 self.numero += 1
