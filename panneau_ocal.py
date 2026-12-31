@@ -352,7 +352,7 @@ class Fenetre:
 ETAPES_INFO = [     # pour un proprietaire d'OCAL qui connait la collimation : seulement ce qui est propre au programme (utilisateur, 18/12)
     ('Montage', 'OCAL toujours dans le même sens, branche d’araignée du porte-oculaire en haut de l’image.'),
     ('Ouverture', 'Centrage, mises au point et curseurs automatiques. Ne bouge pas le télescope avant « Prêt ».'),
-    ('Secondaire · A B C', 'Rouge : suis la consigne. Vert : n’y touche plus. Nomme tes vis comme tu veux et garde ces noms. '
+    ('Secondaire · A B C', 'Rouge : suis la consigne. Vert : n’y touche plus. A est la vis côté porte-oculaire (manuel p. 16). '
                            'Test A B C une fois par télescope, en deux gestes : desserre d’abord, resserre ensuite.'),
     ('Primaire · 1 2 3', 'Reflet dans le cercle bleu, le réticule se place seul. Molette : zoom. Test 1 2 3 facultatif, '
                          'vis par vis si besoin.'),

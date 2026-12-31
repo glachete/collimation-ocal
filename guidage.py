@@ -2732,8 +2732,11 @@ class GuideRotation(Guide):
     rotation_manuelle = True
 
 
-NOMMER = ('Nomme tes vis %s comme tu veux, l’ordre n’a pas d’importance. Garde ensuite les mêmes noms pour le réglage. '
-          'Ne tourne rien et clique sur Mesurer.')
+# Manuel p. 16 : A est la vis qui regarde le porte-oculaire. Un autre choix fausse l'angle entre les deux gestes (31/12).
+NOMMER_ABC = ('Appelle A la vis du secondaire côté porte-oculaire ; B et C sont les deux autres, dans l’ordre que tu veux. Garde ensuite ces noms pour le réglage. '
+              'Ne tourne rien et clique sur Mesurer.')
+NOMMER_123 = ('Nomme tes vis 1, 2 et 3 comme tu veux, l’ordre n’a pas d’importance. Garde ensuite les mêmes noms pour le réglage. '
+              'Ne tourne rien et clique sur Mesurer.')
 ACCUEIL = {'ok': 'Lancer la collimation', 'abc': 'Test A B C', '123': 'Test 1 2 3'}
 
 
@@ -3125,7 +3128,7 @@ class GuideOeil(Guide):
             if lecon.avant is None:
                 self.dire(PHRASES['lecon'])
                 if not lecon.seules:        # l'utilisateur nomme ses vis, l'ordre est libre (utilisateur, 27/12)
-                    self.ui.msg(NOMMER % ('A, B et C' if lecon.paires else '1, 2 et 3'))
+                    self.ui.msg(NOMMER_ABC if lecon.paires else NOMMER_123)
                 return
             if lecon.paires:
                 if lecon.revenir:

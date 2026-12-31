@@ -7,9 +7,9 @@ TEXTES = [
     ('Garder l’ancien cercle', 'Keep the old circle'),
     ('Ton ancien cercle est affiché. Pour le refaire, clique quatre points sur le bord : il disparaît au premier clic.',
      'Your old circle is shown. To redo it, click four points on the edge: it disappears at the first click.'),
-    ('Nomme tes vis A, B et C comme tu veux, l’ordre n’a pas d’importance. Garde ensuite les mêmes noms pour le réglage. '
+    ('Appelle A la vis du secondaire côté porte-oculaire ; B et C sont les deux autres, dans l’ordre que tu veux. Garde ensuite ces noms pour le réglage. '
      'Ne tourne rien et clique sur Mesurer.',
-     'Name your screws A, B and C as you like, the order does not matter. Then keep the same names for the adjustment. '
+     'Call A the secondary screw on the focuser side; B and C are the other two, in any order. Then keep these names for the adjustment. '
      'Do not turn anything and click Measure.'),
     ('Nomme tes vis 1, 2 et 3 comme tu veux, l’ordre n’a pas d’importance. Garde ensuite les mêmes noms pour le réglage. '
      'Ne tourne rien et clique sur Mesurer.',
@@ -90,9 +90,9 @@ TEXTES = [
      'Always mount the OCAL the same way round, with the spider vane nearest the focuser at the top of the image.'),
     ('Centrage, mises au point et curseurs automatiques. Ne bouge pas le télescope avant « Prêt ».',
      'Centering, focusing and sliders are automatic. Do not move the telescope until “Ready” appears.'),
-    ('Rouge : suis la consigne. Vert : n’y touche plus. Nomme tes vis comme tu veux et garde ces noms. '
+    ('Rouge : suis la consigne. Vert : n’y touche plus. A est la vis côté porte-oculaire (manuel p. 16). '
      'Test A B C une fois par télescope, en deux gestes : desserre d’abord, resserre ensuite.',
-     'Red: follow the instruction. Green: leave it alone. Name your screws as you like and keep those names. '
+     'Red: follow the instruction. Green: leave it alone. A is the screw on the focuser side (manual p. 16). '
      'Run Test A B C once per telescope, in two movements: loosen first, then tighten.'),
     ('Reflet dans le cercle bleu, le réticule se place seul. Molette : zoom. Test 1 2 3 facultatif, vis par vis si besoin.',
      'Reflection inside the blue circle, the reticle aligns itself. Mouse wheel: zoom. '
