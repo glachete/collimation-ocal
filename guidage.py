@@ -3428,6 +3428,8 @@ class GuideOeil(Guide):
         """Place des deux miroirs, pour commencer au bon endroit au prochain lancement. Un cercle montre n'est pas une mesure."""
         if not isinstance(self.flux, FX.Flux) or getattr(self, '_rayons_pointes', None):
             return
+        if getattr(self, 'bords_superposes', False):    # paire douteuse, validee quand meme : jamais gardee, quel que soit l'appel (31/12)
+            return
         try:
             m = mesures or self._bords_mesures
             (x, y, r), rs = m['primaire'][:3], m['secondaire'][2]

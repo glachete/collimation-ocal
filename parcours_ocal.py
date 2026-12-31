@@ -81,13 +81,8 @@ def par_vis(disque, bord):
     return {'A': abs(disque[1]), 'support': abs(disque[0]), 'B': abs(bord[0]), 'C': abs(bord[0])}
 
 
-def cote_hauteur(hb):
-    """Haut de l'image = ouverture du tube (manuel OCAL fig. 10, effet de la vis A, optique). Hauteur dite, jamais reglee."""
-    return 'vers l’ouverture du tube' if hb > 0 else 'vers le primaire'
-
-
 def sens_hauteur(hb):
-    """Ou doit aller le secondaire (29/12). Monter = vers l'ouverture du tube. Jamais de sens pour la vis centrale."""
+    """Ou doit aller le secondaire (29/12). Haut de l'image = ouverture du tube (manuel OCAL fig. 10). Monter = vers l'ouverture du tube. Jamais de sens pour la vis centrale."""
     return 'descends' if hb > 0 else 'monte'
 
 
@@ -100,10 +95,10 @@ def conseil_hauteur(bord, limite):
 
 
 def bilan_hauteur(hb, limite, fin=1.):
-    """Phrase de fin : de combien et de quel cote le secondaire reste decale (utilisateur, 19/12). Vide sous la precision."""
+    """Phrase de fin : de combien le secondaire reste a monter ou a descendre (utilisateur, 19/12 et 31/12). Vide sous la precision."""
     if hb is None or not np.isfinite(hb) or abs(hb) <= fin:
         return ''
-    return ' Hauteur du secondaire : %s px %s, %s.' % (px(hb), cote_hauteur(hb),
+    return ' Hauteur du secondaire : %s px %s, %s.' % (px(hb), 'à descendre' if hb > 0 else 'à monter',
                                                       'dans la tolérance' if abs(hb) <= limite else 'hors tolérance (max %s px)' % px(limite))
 
 

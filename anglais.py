@@ -265,7 +265,7 @@ TEXTES = [
     ('S’il est bloqué, desserre à peine A B C, puis resserre.', 'If it is stuck, barely loosen A B C, then retighten.'),
     ('Hauteur du secondaire : {n} px {}, dans la tolérance.', 'Secondary height: {} px {}, within tolerance.'),
     ('Hauteur du secondaire : {n} px {}, hors tolérance (max {n} px).', 'Secondary height: {} px {}, out of tolerance (max {} px).'),
-    ('vers l’ouverture du tube', 'towards the open end'), ('vers le primaire', 'towards the primary'),
+    ('à monter', 'to raise'), ('à descendre', 'to lower'),
     ('Vis {v}, sens {}.', 'Screw {}, {}.'),
     ('Desserre {v} (antihoraire), serre {v} (horaire).', 'Loosen {} (counterclockwise), tighten {} (clockwise).'),
     ('Serre {v} (horaire), serre {v} (horaire).', 'Tighten {} (clockwise), tighten {} (clockwise).'),

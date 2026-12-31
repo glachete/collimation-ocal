@@ -7,14 +7,14 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.28'
-VERSION = '0.1.0-beta.37'
+ANDROID = '0.9.29'
+VERSION = '0.1.0-beta.38'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
     ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',
      'Something went wrong during a session? The program gives the cause when it knows it, what to change, and offers “Try again” or “Report a problem”.'),
-    ('Une image manquée n’arrête plus la séance. Secondaire et primaire lus sur le même bord : c’est dit avant de toucher aux vis, sur Android aussi, et ces tailles ne sont pas gardées.',
-     'A missed image no longer ends the session. Secondary and primary read on the same edge: you are told before touching any screw, on Android too, and these sizes are not kept.'),
+    ('Une image manquée n’arrête plus la séance. Secondaire et primaire lus sur le même bord : c’est dit avant de toucher aux vis, sur Android aussi, et ces tailles ne sont pas gardées. Hauteur du secondaire : le résumé de fin dit « à monter » ou « à descendre ».',
+     'A missed image no longer ends the session. Secondary and primary read on the same edge: you are told before touching any screw, on Android too, and these sizes are not kept. Secondary height: the final summary now says “to raise” or “to lower”.'),
     ('La nuit, reflet de l’OCAL non vu : le programme monte la lumière au lieu de la baisser, puis demande d’éclairer devant le tube si ça ne suffit pas.',
      'At night, OCAL reflection not seen: the program now raises the light instead of lowering it, then asks for a light in front of the tube if that is not enough.'),
     ('Android : le bord du secondaire est lu au même endroit que sur PC, et n’est plus confondu avec le primaire quand il fait sombre.',
