@@ -296,7 +296,7 @@ TEXTES = [
     ('S’il est bloqué, desserre à peine A B C, puis resserre.', 'If it is stuck, barely loosen A B C, then retighten.'),
     ('Hauteur du secondaire : {n} px {}, dans la tolérance.', 'Secondary height: {} px {}, within tolerance.'),
     ('Hauteur du secondaire : {n} px {}, hors tolérance (max {n} px).', 'Secondary height: {} px {}, out of tolerance (max {} px).'),
-    ('vers l’ouverture du tube', 'towards the open end'), ('vers le primaire', 'towards the primary'),
+    ('à monter', 'to raise'), ('à descendre', 'to lower'),
     ('Vis {v}, sens {}.', 'Screw {}, {}.'),
     ('Desserre {v} (antihoraire), serre {v} (horaire).', 'Loosen {} (counterclockwise), tighten {} (clockwise).'),
     ('Serre {v} (horaire), serre {v} (horaire).', 'Tighten {} (clockwise), tighten {} (clockwise).'),
@@ -625,6 +625,8 @@ TEXTES = [
      'Ne tourne aucune vis et montre les deux bords. Valide seulement si tu vois bien deux cercles superposés.',
      'The secondary and the primary read at the same place and the same size: this is probably one edge, read twice. '
      'Do not turn any screw, and show both edges. Accept only if you really see two circles on top of each other.'),
+    ('Les images des deux bords n’ont pas pu être prises : dans le doute, montre-les.',
+     'The pictures of the two edges could not be taken: if in doubt, show the edges.'),
     ('Signale aussi le problème avec le bouton : ton rapport aide à trouver la cause et à la corriger.',
      'Please also report the problem with the button: your report helps find the cause and fix it.'),
     ('Au prochain essai, tu montreras toi-même les deux miroirs.', 'On the next try, you will show both mirrors yourself.'),

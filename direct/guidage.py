@@ -3541,9 +3541,11 @@ class GuideOeil(Guide):
         if not ECH.meme_bord(*v):
             return 'ok'
         log('Meme bord lu deux fois', *[np.round(m[:3], 1).tolist() for m in v])
-        self.ui.msg('Le secondaire et le primaire sont lus à la même place et à la même taille : c’est sans doute un seul bord, lu deux fois. '
-                    'Ne tourne aucune vis et montre les deux bords. Valide seulement si tu vois bien deux cercles superposés.')
-        self.montrer_deux_bords(v)
+        texte = ('Le secondaire et le primaire sont lus à la même place et à la même taille : c’est sans doute un seul bord, lu deux fois. '
+                 'Ne tourne aucune vis et montre les deux bords. Valide seulement si tu vois bien deux cercles superposés.')
+        self.ui.msg(texte)
+        if not self.montrer_deux_bords(v):
+            self.ui.msg(texte + ' Les images des deux bords n’ont pas pu être prises : dans le doute, montre-les.')
         while True:
             self.actions(ok='Montrer les bords', non='Valider quand même', mesure='Signaler')
             rep = self.attendre(('ok', 'non', 'mesure', 'stop'), rappel=float('inf'))
@@ -3567,30 +3569,42 @@ class GuideOeil(Guide):
 
     def montrer_deux_bords(self, mesures):
         """Une image par bord, chacune a sa mise au point, avec le cercle lu : l'utilisateur voit s'il y a un bord ou deux (31/12).
-        Affichage seul ; sans image, la question reste posee."""
+        Affichage seul ; sans image, la question reste posee. True si la vue est a l'ecran."""
         if not SCENE.active:
-            return
+            return False
         reglages = F, E, GAIN, LUM
         avant = [self.get(k) for k in reglages]
+        images = []
         try:
-            images = []
             for cle in ('secondaire_tissu', 'primaire'):
                 ctx = self._contextes_ocal[cle]
                 for k, x in zip(reglages, (ctx.focus, ctx.exposition, ctx.gain, ctx.luminosite)):
                     if x is not None:
                         self.put(k, x)
                 images.append(self.flux.image())
+        except (AttributeError, KeyError, RuntimeError, ValueError) as exc:
+            log('Deux bords non montres', exc)
+            return False
+        finally:                                # chaque curseur revient, meme si une image ou un autre curseur a manque (Codex, 31/12)
             for k, x in zip(reglages, avant):
-                self.put(k, x)
+                try:
+                    self.put(k, x)
+                except (RuntimeError, ValueError) as exc:
+                    log('Curseur non remis', k, x, exc)
+        try:
             nom = tr('Les deux bords')
             SCENE.legender(nom, 'Secondaire, cercle vert', 'Primaire, cercle rouge')
             SCENE.imshow(nom, deux_bords(images, self.flux.centre_image(), mesures, bureau().vue(2)[2]))
+            return True
         except (AttributeError, KeyError, RuntimeError, ValueError) as exc:
             log('Deux bords non montres', exc)
+            return False
 
     def garder_bords(self, mesures=None):
         """Place des deux miroirs, pour commencer au bon endroit au prochain lancement. Un cercle montre n'est pas une mesure."""
         if not isinstance(self.flux, FX.Flux) or getattr(self, '_rayons_pointes', None):
+            return
+        if getattr(self, 'bords_superposes', False):    # paire douteuse, validee quand meme : jamais gardee, quel que soit l'appel (31/12)
             return
         try:
             m = mesures or self._bords_mesures
