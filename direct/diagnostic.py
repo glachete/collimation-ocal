@@ -8,12 +8,12 @@ from pathlib import Path
 import commun
 import langue
 
-VERSION = '0.1.0-beta.33'
+VERSION = '0.1.0-beta.34'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Trop peu de lumière pour voir le reflet de l’OCAL ? Le programme le dit dès « Prêt » et demande d’éclairer devant le tube.',
-     'Too little light to see the OCAL reflection? The program says so at "Ready" and asks for a light in front of the tube.'),
+    ('La nuit, reflet de l’OCAL non vu : le programme monte la lumière au lieu de la baisser, puis demande d’éclairer devant le tube si ça ne suffit pas.',
+     'At night, OCAL reflection not seen: the program now raises the light instead of lowering it, then asks for a light in front of the tube if that is not enough.'),
     ('Android : le bord du secondaire est lu au même endroit que sur PC, et n’est plus confondu avec le primaire quand il fait sombre.',
      'Android: the secondary edge is read at the same place as on PC, and is no longer mistaken for the primary in low light.'),
     ('OCAL non détecté : le programme le dit tout de suite, nomme les caméras vues par l’ordinateur et te dit quoi vérifier.',
