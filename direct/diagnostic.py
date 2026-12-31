@@ -8,18 +8,18 @@ from pathlib import Path
 import commun
 import langue
 
-VERSION = '0.1.0-beta.39'
+VERSION = '0.1.0-beta.40'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Deux tutoriels animés, préparation puis collimation, au premier lancement et dans la page « i ». Tout suit le manuel OCAL.',
+     'Two animated tutorials, preparation then collimation, at first launch and on the “i” page. They follow the OCAL manual.'),
     ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',
      'Something went wrong during a session? The program gives the cause when it knows it, what to change, and offers “Try again” or “Report a problem”.'),
-    ('Une image manquée n’arrête plus la séance. Secondaire et primaire lus sur le même bord : c’est dit avant de toucher aux vis, sur Android aussi, avec une image de chacun, et ces tailles ne sont pas gardées. Hauteur du secondaire : le résumé de fin dit « à monter » ou « à descendre ». Test A B C : A est la vis du secondaire côté porte-oculaire.',
-     'A missed image no longer ends the session. Secondary and primary read on the same edge: you are told before touching any screw, on Android too, with a picture of each, and these sizes are not kept. Secondary height: the final summary now says “to raise” or “to lower”. Test A B C: A is the secondary screw on the focuser side.'),
+    ('Même bord lu pour le secondaire et le primaire : c’est dit avant de toucher aux vis. Hauteur : « à monter » ou « à descendre ». Test A B C : A est la vis côté porte-oculaire.',
+     'Same edge read for the secondary and the primary: you are told before touching any screw. Height: “to raise” or “to lower”. Test A B C: A is the screw on the focuser side.'),
     ('La nuit, reflet de l’OCAL non vu : le programme monte la lumière au lieu de la baisser, puis demande d’éclairer devant le tube si ça ne suffit pas.',
      'At night, OCAL reflection not seen: the program now raises the light instead of lowering it, then asks for a light in front of the tube if that is not enough.'),
-    ('Android : le bord du secondaire est lu au même endroit que sur PC, et n’est plus confondu avec le primaire quand il fait sombre.',
-     'Android: the secondary edge is read at the same place as on PC, and is no longer mistaken for the primary in low light.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

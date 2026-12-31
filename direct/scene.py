@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw, ImageTk
 import contour_direct
 import disposition
 import systeme as SY
+import tutoriel
 import panneau_ocal as P
 from langue import tr
 
@@ -124,6 +125,8 @@ class Scene:
         self.prise = None
         self.tenue = False      # la vue du guidage reste affichee pendant un detour de la camera
         self.suivi = contour_direct.Suivi()
+        self.photos = {}
+        self.etape, self.boucle = None, (None, None)        # scene du tutoriel rejouee en petit pendant une etape
 
     @property
     def active(self):
@@ -144,6 +147,10 @@ class Scene:
 
     def legender(self, nom, *titres):
         self.legendes[nom] = titres
+
+    def montrer_etape(self, etape):
+        """Scene du tutoriel a rejouer dans le coin de l'image (utilisateur, 31/12) ; None pour l'enlever."""
+        self.etape = etape
 
     def imshow(self, nom, im):
         with self.verrou:
@@ -232,6 +239,7 @@ class Scene:
         self.fenetres.clear()
         self.suivi.oublier()
         self.trame = self.rayons = self.panneau = self.c = None
+        self.etape, self.boucle = None, (None, None)
         self.gardes = self.cercle = self.autre = None
         self.source, self.photos, self.etiquettes = (lambda: None), {}, {}      # aucune image de Tk gardee par un autre fil
 
@@ -390,6 +398,39 @@ class Scene:
                                    font=('Segoe UI', -24), tags='vue')
             self.photos['vues'], self.places = photos, neuves
         self.barre(bool(vues) and vues[0][3] is None)
+        self.vignette(*zone)
+
+    def vignette(self, w, h):
+        """En bas a gauche. Un clic l'enleve pour l'etape en cours."""
+        etape, vue = 'feuille' if self.panneau.boutons.get('note') else self.etape, self.boucle       # feuille blanche demandee (manuel p. 9)
+        if etape != vue[0]:
+            if vue[1] and vue[1].lecteur:
+                vue[1].lecteur.fermer()
+            t = max(240, min(420, w * 2 // 5, h * 3 // 5))
+            self.boucle = vue = etape, tutoriel.Boucle(etape, t) if etape and tutoriel.disponible() else None
+        im = vue[1] and vue[1].image()
+        if not im:
+            self.c.delete('vignette')
+            self.photos.pop('vignette', None)
+            return
+        cle = etape, im[0], w, h
+        ancienne = self.photos.get('vignette')
+        if ancienne and ancienne[0] == cle:
+            self.c.tag_raise('vignette')
+            return
+        im = Image.fromarray(im[1])
+        g = ImageDraw.Draw(im)
+        L, H = im.size
+        g.rectangle([0, 0, L - 1, H - 1], outline=P.CYAN)
+        g.text((L - 18, 16), '×', font=P.police(11, True), fill=P.BLANC, anchor='mm')
+        photo = ImageTk.PhotoImage(im, master=self.root)
+        self.c.delete('vignette')
+        self.c.create_image(MARGE + 12, MARGE + h - 12, anchor='sw', image=photo, tags='vignette')
+        self.photos['vignette'] = cle, photo
+
+    def sur_vignette(self, x, y):
+        boite = self.c.bbox('vignette') if self.photos.get('vignette') else None
+        return bool(boite) and boite[0] <= x < boite[2] and boite[1] <= y < boite[3]
 
     def barre(self, direct):
         """Boutons poses sur l'image en direct, seulement quand la souris y bouge. Jamais sur une image du guidage, ou l'on pointe."""
@@ -454,6 +495,9 @@ class Scene:
             touche = next((z[4] for z in self.touches if z[0] <= x <= z[2] and z[1] <= y <= z[3]), None)
             if touche:
                 return self.basculer(touche)
+            if self.sur_vignette(x, y):
+                self.boucle = self.boucle[0], None
+                return
         tenue = self.prise if ev in (cv2.EVENT_MOUSEMOVE, cv2.EVENT_LBUTTONUP) else None      # bouton tenu : suivi hors de l'image
         if ev != cv2.EVENT_MOUSEMOVE:
             self.prise = None

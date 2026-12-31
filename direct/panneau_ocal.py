@@ -408,6 +408,13 @@ def rendre_info(materiel, masquer, survol=None, rapport='', bilans='désactivés
         return survol == ev
 
     c.texte(m, 38, 'L’essentiel', 30, BLANC, True)
+    x = L - m                                               # les deux tutoriels (utilisateur, 31/12)
+    for t, ev in (('Tuto collimation', 'tutoriel:6'), ('Tuto préparation', 'tutoriel:0')):
+        l = large(t, 17, True) + 34
+        s = zone(x - l, 17, x, 57, ev)
+        c.carte(x - l, 17, x, 57, melange(CARTE, CYAN, .3) if s else SURVOL, CYAN, 20)
+        c.texte(x - l / 2, 37, t, 17, CYAN, True, 'mm')
+        x -= l + 8
     y = 74
     for i, (titre, lignes) in enumerate(blocs):
         b = haut(len(lignes))

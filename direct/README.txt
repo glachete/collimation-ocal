@@ -24,6 +24,10 @@ On first launch, answer y to install the missing components, then allow Terminal
 use the camera when the Mac asks.
 If focus does not move, please send what the Terminal shows.
 
+TUTORIALS
+Two animations, Preparation then Collimation, play at first launch.
+Next, Previous or Skip. To see them again: "i" page, at the top.
+
 FIRST TRY
 1. OCAL at the focal plane, no corrector, tube toward an even bright background.
 2. Enter the focal length, the diameter and the Center Code of your OCAL.

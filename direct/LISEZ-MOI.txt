@@ -24,6 +24,10 @@ Au premier lancement, réponds o pour installer les éléments qui manquent, pui
 autorise le Terminal à utiliser la caméra quand le Mac le demande.
 Si la mise au point ne bouge pas, envoie ce que montre le Terminal.
 
+TUTORIELS
+Deux animations, Préparation puis Collimation, passent au premier lancement.
+Suivant, Précédent ou Passer. Pour les revoir : page « i », en haut.
+
 PREMIER ESSAI
 1. OCAL au foyer, sans correcteur, tube vers un fond clair uniforme.
 2. Écris la focale, le diamètre et le Center Code de ton OCAL.

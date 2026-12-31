@@ -36,6 +36,7 @@ import reflet_ocal as RO
 import telescope
 import ocal_modele as MO
 import trois_vis as TV
+import tutoriel
 import tailles
 import rotation_ocal as RT
 import maj
@@ -390,6 +391,12 @@ def masquer_info(oui):
     donnees.ecrire(PREFERENCES, {**(d if isinstance(d, dict) else {}), 'info_masquee': bool(oui)})
 
 
+def tutoriel_a_montrer():
+    """Une seule fois, et seulement si aucune vis n'est encore apprise (utilisateur, 31/12). Ensuite : page « i »."""
+    d = donnees.lire(PREFERENCES)
+    return tutoriel.disponible() and not (isinstance(d, dict) and d.get('tutoriel_vu')) and not TV.TroisVis('secondaire').appris
+
+
 def materiel(camera, famille):
     """Lignes « Ton matériel » du mode d'emploi."""
     t, m = telescope.lire(), telescope.marges()
@@ -436,7 +443,7 @@ class Panneau(threading.Thread):
         finally:
             # Libérer les références Tk depuis le thread qui a créé l'interface.
             import gc
-            self.root = self.page = self.page_maj = self.page_bilans = None
+            self.root = self.page = self.page_maj = self.page_bilans = self.page_tuto = None
             gc.collect()
 
     def run_visuel(self):
@@ -494,6 +501,7 @@ class Panneau(threading.Thread):
         panne = None
         afficher_aide = not self.demo and not info_masquee()
         demander = not self.demo and bilan.accord() is None
+        montrer_tuto = not self.demo and tutoriel_a_montrer()
         ouverte = lambda p: p is not None and p.f.winfo_exists()
         if not self.demo:
             neuf = maj.a_presenter(telescope.FICHIER.exists() or tailles.FICHIER.exists())
@@ -502,7 +510,7 @@ class Panneau(threading.Thread):
             maj.surveiller(lambda v: self.q.put(('maj', v)))
 
         def poll():
-            nonlocal afficher_aide, demander
+            nonlocal afficher_aide, demander, montrer_tuto
             try:
                 while True:
                     genre, val = self.q.get_nowait()
@@ -531,7 +539,10 @@ class Panneau(threading.Thread):
             if demander and not ouverte(getattr(self, 'page_nouveautes', None)):       # une fenetre a la fois
                 demander = False
                 self.bilans(root)
-            if afficher_aide and 'abc' in f.boutons and not ouverte(self.page_bilans):
+            if montrer_tuto and not demander and not ouverte(self.page_bilans) and not ouverte(getattr(self, 'page_nouveautes', None)):
+                montrer_tuto = False
+                self.tutoriel(root)
+            if afficher_aide and 'abc' in f.boutons and not ouverte(self.page_bilans) and not ouverte(self.page_tuto):
                 afficher_aide = False
                 self.info(root)
             root.after(100, poll)
@@ -631,7 +642,14 @@ class Panneau(threading.Thread):
         self.pret.set()
         root.mainloop()
 
-    page = page_bilans = None
+    page = page_bilans = page_tuto = None
+
+    def tutoriel(self, root, scene=0):
+        if self.page_tuto and self.page_tuto.f.winfo_exists():
+            return
+        d = donnees.lire(PREFERENCES)
+        donnees.ecrire(PREFERENCES, {**(d if isinstance(d, dict) else {}), 'tutoriel_vu': True})
+        self.page_tuto = tutoriel.Tutoriel(root, scene)
 
     def bilans(self, root):
         """Question des bilans automatiques : au premier lancement, puis depuis la page « i ». Fermer la fenetre vaut « Non »."""
@@ -645,6 +663,8 @@ class Panneau(threading.Thread):
         """Un bouton de la collimation ferme le mode d'emploi, qui cachait l'image d'OcalQt (17/12)."""
         if self.page and self.page.f.winfo_exists():
             self.page.f.destroy()
+        if self.page_tuto and self.page_tuto.f.winfo_exists():
+            self.page_tuto.f.destroy()
         fenetre = getattr(self.root, 'reglages_ocal', None)
         if fenetre is not None and fenetre.winfo_exists():
             fenetre.destroy()
@@ -717,6 +737,9 @@ class Panneau(threading.Thread):
                 return self.signaler()
             if ev == 'bilans':
                 return self.bilans(root)
+            if str(ev).startswith('tutoriel:'):
+                root.after(1, self.page.f.destroy)      # une fenetre a la fois
+                return self.tutoriel(root, int(ev[9:]))
             if ev == 'telescope':
                 d = self.telescope(root)[0]
                 def retour(e):
@@ -3064,6 +3087,8 @@ class GuideOeil(Guide):
         lumiere, repere = 0., None
         if garde:
             fx.put(F, garde[3])
+        if not TV.TroisVis('secondaire').appris:
+            SCENE.montrer_etape('depart')
         cherche = [] if garde else [240, 310, 380, 450, 520]        # telescope inconnu : mise au point approchee, une fois
         nettete = {}
 
@@ -3107,6 +3132,7 @@ class GuideOeil(Guide):
                         log('Lumiere pendant le degrossissage', exc)
                     repere = clarte(fx.brute())
                 lumiere = horloge() + 3.
+        SCENE.montrer_etape(None)
         log('Degrossissage fini, recherche lancee')
         self.annoncer()
 
@@ -3136,12 +3162,13 @@ class GuideOeil(Guide):
             return False
         touche = False
         normale = 'Remets l’OCAL dans sa position normale, bien enfoncé et serré.'
+        SCENE.montrer_etape('rotation')
         try:
             while True:
                 centres, angles, vues, k, note = [], [], [], 0, ''
                 while k <= RT.TOURS:
                     if k:
-                        if not demander(note + 'Mesure %d sur %d. Tourne l’OCAL d’un quart de tour, toujours dans le même sens. '
+                        if not demander(note + 'Mesure %d sur %d. Tourne l’OCAL d’un quart de tour, toujours dans le sens horaire. '
                                         'Enfonce-le, serre-le, puis retire tes mains.' % (k + 1, RT.TOURS + 1), 'Mesurer', 'Annuler'):
                             log('Controle par rotation annule')
                             demander(normale, 'C’est fait')
@@ -3180,6 +3207,7 @@ class GuideOeil(Guide):
                 if not demander(RT.phrase(b), 'Refaire', 'Continuer'):
                     return True
         finally:
+            SCENE.montrer_etape(None)
             f.centre = depart
             log('Fin du controle par rotation, OCAL touche', touche)
 
@@ -3441,6 +3469,8 @@ class GuideOeil(Guide):
                                   nommes(vis.pas if fini else {n: np.hypot(*a) for n, a in lecon.axes.items()}),
                                   TV.nommer(texte) if lecon.paires else texte,
                                   roles=nommes(lecon.roles) if lecon.paires and actif else None)
+                SCENE.montrer_etape(None if fini or vis.echange else
+                                    {'C': 'abc1', 'A': 'abc2'}.get(actif, 'noms') if lecon.paires else actif or '123')
                 if cote != VV.TAILLE:
                     vue = cv2.resize(vue, (cote, cote), interpolation=cv2.INTER_AREA)
                 cv2.imshow(nom, vue)
@@ -3451,6 +3481,7 @@ class GuideOeil(Guide):
                     placee = True
                 cv2.waitKey(1)
         finally:
+            SCENE.montrer_etape(None)
             self.actions()              # « Terminer » et les cartes restaient pendant la recherche qui suit (29/12)
             self.montrer_vis([])
             try:

@@ -9,7 +9,7 @@ from langue import tr
 from panneau_ocal import HAUT, CARTE, BLANC, police
 
 TAILLE = 1000
-COULEURS = ((255, 80, 80), (60, 150, 255), (60, 220, 130))       # lisibles sur fond clair comme sombre ; en RVB
+COULEURS = ((60, 150, 255), (255, 80, 80), (60, 220, 130))       # A bleue, B rouge, C verte, comme dans le tutoriel (31/12) ; en RVB
 TRIANGLE = (90, -30, -150)          # A en haut, B en bas a droite, C en bas a gauche (OCAL toujours monte pareil)
 
 
