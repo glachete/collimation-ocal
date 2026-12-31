@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.24 · bêta
+# Collimation OCAL · Android 0.9.25 · bêta
 
 [English below](#english)
 
@@ -6,12 +6,12 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.24 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.25 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
 - Le bord du secondaire est lu à la limite du miroir, juste avant le biseau, comme sur PC, et n’est plus confondu avec le primaire quand il fait sombre. Au premier lancement, le repère de hauteur est repris.
-- Trop peu de lumière pour voir le reflet de l’OCAL ? L’application le dit et demande d’éclairer devant le tube.
+- Trop peu de lumière pour voir le reflet de l’OCAL ? L’application monte d’abord la lumière elle-même, puis demande d’éclairer devant le tube si ça ne suffit pas. Avant, la nuit, elle la baissait à tort.
 - Réglage du primaire : le réticule se place et se valide seul sur l’araignée. Trop décalé, tu choisis de corriger ou de valider quand même. L’écart du reflet ne saute plus quand rien ne bouge, et la fin résume les étapes passées sans validation.
 - Réglage du primaire : la lumière n’est réglée de nouveau que si elle change vraiment, et une image trop sombre ou trop claire n’est plus mesurée.
 - Un réglage du secondaire trop difficile ? « Passer ce réglage » le laisse tel quel et passe au suivant. Déconseillé : l’écart restant est rappelé à la fin.
@@ -45,12 +45,12 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.24 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.25 still needs testing on a phone.
 
 New, same as on PC:
 
 - The secondary edge is read at the limit of the mirror, just before the bevel, as on PC, and is no longer mistaken for the primary in low light. At the first start, the height reference is taken again.
-- Too little light to see the OCAL reflection? The app says so and asks for a light in front of the tube.
+- Too little light to see the OCAL reflection? The app first raises the light itself, then asks for a light in front of the tube if that is not enough. Before, at night, it wrongly lowered it.
 - Primary adjustment: the reticle aligns itself with the spider and validates itself. If it is too far off, you choose to correct it or accept it anyway. The reflection offset is steady when nothing moves, and the end message lists steps passed without validation.
 - Primary adjustment: the light is only set again if it really changes, and an image that is too dark or too bright is no longer measured.
 - A secondary setting is too hard? “Skip this setting” leaves it as it is and moves on. Not recommended: the remaining offset is shown at the end.
@@ -60,7 +60,7 @@ New, same as on PC:
 - A primary that moved far away is found and followed, even when cut by the secondary edge.
 - The report shows the edge that fails and how much its reading moves.
 - In the screw test, name your screws as you like: the order does not matter. Keep those names for the adjustment.
-- Several telescopes? **My telescopes** recalls the one you choose, with nothing to learn again.
+- Several telescopes or several OCALs? **Add a telescope** and **Add an OCAL**, each with a name, then pick them from the list. Nothing to learn again.
 - Showed an edge badly by hand? **Show again** lets you redo it during the adjustment.
 - Each edge is searched by three methods. Two agree: it is kept. Only one sees it: its circle is shown, tap **Looks right** or redo it. None: you show the edge.
 - A circle you show is kept as a starting point: only a real measurement confirms it.
