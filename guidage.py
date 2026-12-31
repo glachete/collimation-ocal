@@ -2046,16 +2046,17 @@ class Guide:
         def noirceur():
             im = fx.image()
             d = RO.disque(im, centre)
-            return None if d is None else RO.niveau(im, d)
+            return (None, RO.trop_sombre(im, centre)) if d is None else (RO.niveau(im, d), False)
 
         i = min(range(len(ech)), key=lambda n: (ech[n][0] != pose[0], abs(ech[n][1] - pose[1]), abs(ech[n][2] - pose[2])))
         lus = {}
         while True:                         # assez clair pour voir la tache (mesure du 15/12 : nette au-dessus de 60)
             regler(ech[i])
-            lus[i] = n = noirceur()
-            if n is not None and n < 90 and i + 1 < len(ech) and i + 1 not in lus:
+            lus[i], nuit = noirceur()
+            n = lus[i]
+            if (nuit or n is not None and n < 90) and i + 1 < len(ech) and i + 1 not in lus:
                 i += 1
-            elif (n is None or n > 200) and i and i - 1 not in lus:
+            elif not nuit and (n is None or n > 200) and i and i - 1 not in lus:
                 i -= 1
             else:
                 break

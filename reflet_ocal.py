@@ -31,6 +31,13 @@ def disque(im, centre):
     return (ce[k][0] + x0, ce[k][1] + y0, r) if 20 < r < r_max else None
 
 
+def trop_sombre(im, centre):
+    """Disque non vu : le fond clair est-il lui-meme sombre ? Sinon c'est un eblouissement (31/12 : la nuit, la pose baissait encore)."""
+    x0, y0 = round(centre[0]) - tailles.champs()[0], round(centre[1]) - tailles.champs()[0]
+    q = 2 * tailles.champs()[0]
+    return float(np.percentile(im[y0:y0 + q, x0:x0 + q].max(axis=2), 85)) < 90
+
+
 def niveau(im, d):
     """Lumiere du disque sombre, sans son bord."""
     x, y, r = d
