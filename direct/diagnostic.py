@@ -8,18 +8,18 @@ from pathlib import Path
 import commun
 import langue
 
-VERSION = '0.1.0-beta.50'
+VERSION = '0.1.0-beta.51'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Réticule décalé alors que le reflet est bon : plus de renvoi au secondaire. Le programme contrôle le centre, puis dit si le tube est sans doute en cause (PC et Android).',
-     'Crosshair off while the reflection is good: no more return to the secondary. The program checks the center, then says if the tube is probably the cause (PC and Android).'),
-    ('Bouton « Test rotation » à « Prêt » : le test de rotation de l’OCAL se lance quand tu veux. S’il est impossible, le programme dit pourquoi (PC et Android).',
-     '“Rotation test” button at “Ready”: run the OCAL rotation test whenever you want. If it is not possible, the program says why (PC and Android).'),
-    ('Lumière qui change pendant la séance : le programme le dit, met la mesure en pause et reprend tout seul (PC et Android).',
-     'Light changing during the session: the program says so, pauses the measurement and resumes by itself (PC and Android).'),
-    ('PC direct : « Signaler un problème » peut joindre jusqu’à trois images de l’OCAL sans perte. Tu les vois d’abord, rien ne part sans ton accord.',
-     'PC direct: “Report a problem” can attach up to three lossless OCAL images. You see them first, nothing is sent without your consent.'),
+    ('Test de rotation : si le bord n’est plus lisible après un quart de tour, la netteté et la lumière sont refaites avant de refuser la mesure (PC et Android).',
+     'Rotation test: if the edge becomes unreadable after a quarter turn, focus and light are readjusted before the measurement is rejected (PC and Android).'),
+    ('La séance recommence toute seule quand il le faut (câble débranché, OCAL qui a bougé, changement de télescope), et la raison est affichée (PC et Android).',
+     'The session restarts by itself when needed (cable unplugged, OCAL moved, telescope changed), and the reason is shown (PC and Android).'),
+    ('Premier lancement : le porte-oculaire est cherché en premier, puis les deux miroirs à l’intérieur (PC et Android).',
+     'First launch: the focuser is searched first, then the two mirrors inside it (PC and Android).'),
+    ('Deux télescopes de mêmes F et D peuvent être gardés séparément (PC et Android).',
+     'Two telescopes with the same F and D can be kept separately (PC and Android).'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

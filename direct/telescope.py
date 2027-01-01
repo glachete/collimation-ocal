@@ -69,7 +69,8 @@ def corrections(t):
 def lire():
     try:
         t = json.loads(FICHIER.read_text(encoding='utf8'))
-        return verifier(t['focale'], t['diametre'])
+        v, n = verifier(t['focale'], t['diametre']), t.get('numero')
+        return {**v, 'numero': n} if type(n) is int and 1 < n < 100 else v
     except (OSError, ValueError, KeyError, TypeError):
         return dict(NEUTRE)
 
@@ -84,8 +85,10 @@ def renseigne():
     return FICHIER.exists()
 
 
-def ecrire(focale, diametre):
+def ecrire(focale, diametre, numero=1):
     t = verifier(focale, diametre)
+    if numero > 1:
+        t['numero'] = numero
     donnees.ecrire(FICHIER, t)
     return t
 
@@ -102,14 +105,38 @@ def ecart_dimensions(primaire, famille, t=None):
 
 
 def cle(t=None):
-    """Nom sous lequel les directions des vis de ce telescope sont gardees."""
+    """Nom sous lequel tout ce qui est appris de ce telescope est garde. « -t2 » : le deuxieme de memes F et D (01/01/2027)."""
     t = t or lire()
-    return '%.0f-%.0f' % (t['diametre'], t['focale'])
+    n = t.get('numero', 1)
+    return '%.0f-%.0f' % (t['diametre'], t['focale']) + ('-t%d' % n if n > 1 else '')
+
+
+def dimensions(k):
+    """(diametre, focale) d'une cle."""
+    return tuple(float(v) for v in k.split('-')[:2])
+
+
+def numero(t, choisi, ajout, texte):
+    """Numero du telescope saisi parmi ceux de memes F et D. choisi : cle prise dans la liste. ajout : « Ajouter un telescope »,
+    le meme nom designe le meme telescope, un autre nom en fait un nouveau ; sans nom, rien ne les distingue."""
+    base = cle({'focale': t['focale'], 'diametre': t['diametre']})
+    memes = [k for k in connus() if k == base or k.startswith(base + '-t')]
+    rang = lambda k: int(k[len(base) + 2:] or 1)
+    if not ajout:
+        return rang(choisi) if choisi in memes else 1
+    texte = ' '.join(texte.split())[:30]
+    if not texte or not memes:
+        return 1
+    pareil = next((k for k in memes if nom(k) == texte), None)
+    return rang(pareil) if pareil else next(n for n in range(1, 100) if n not in set(map(rang, memes)))
+
+
+CLE = r'\d+-\d+(?:-t\d{1,2})?'
 
 
 def _noms():
     d = donnees.lire(FICHIER.with_name('telescopes.json'), {})
-    return {k: v for k, v in d.items() if re.fullmatch(r'\d+-\d+', k) and isinstance(v, str)} if isinstance(d, dict) else {}
+    return {k: v for k, v in d.items() if re.fullmatch(CLE, k) and isinstance(v, str)} if isinstance(d, dict) else {}
 
 
 def nom(k=None):
@@ -132,15 +159,15 @@ def appris():
     for nom in ('tailles.json', 'vis_collimation.json'):
         d = donnees.lire(donnees.fichier(nom), {})
         for k in d if isinstance(d, dict) else ():
-            m = re.fullmatch(r'(\d+)-(\d+)(-ocal\d+)?', k)
-            if m and int(m[1]) and int(m[2]) and d[k]:
-                out['%s-%s' % (m[1], m[2])] = float(m[1]), float(m[2])
+            m = re.fullmatch('(' + CLE + r')(-ocal\d+)?', k)
+            if m and all(dimensions(m[1])) and d[k]:
+                out[m[1]] = dimensions(m[1])
     return out
 
 
 def connus():
     """Les telescopes de la liste : appris, enregistres, et celui en cours."""
-    out = {k: tuple(map(float, k.split('-'))) for k in _noms()}
+    out = {k: dimensions(k) for k in _noms()}
     out.update(appris())
     if renseigne():
         t = lire()

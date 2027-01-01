@@ -67,27 +67,42 @@ class Fenetre:
             if self.ouverte:
                 return
             try:
-                nom, famille = MO.actualiser()
-                self.identite = nom, famille
-                self.natif = MO.TAILLES[famille]
-                self.brute = None
-                self.numero = self.rendu_numero = 0
-                self.pilote = camera.Proprietes(nom)
-                if not hasattr(self.pilote, 'avant'):
-                    self.pilote.avant = self.pilote.tout()
-                windows = sys.platform == 'win32'
-                self.cap = (MO.ouvrir_video(lambda: camera.Capture(self.pilote), self.pilote, MO.TAILLES[famille], nom, print) if windows
-                            else camera.Capture(self.pilote))
-                if not self.cap.isOpened():
-                    raise RuntimeError("La caméra de l'OCAL ne répond pas en direct : vérifie le câble USB.")
-                for p, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG')), (cv2.CAP_PROP_FRAME_WIDTH, MO.TAILLES[famille][0]),
-                             (cv2.CAP_PROP_FRAME_HEIGHT, MO.TAILLES[famille][1])):
-                    if not windows:
-                        self.cap.set(p, v)
+                self._brancher(*MO.actualiser())
                 self.reprendre()
             except Exception as exc:
                 self.erreur = exc
                 self._liberer()
+
+    def _brancher(self, nom, famille):
+        import ocal_modele as MO
+        self.identite = nom, famille
+        self.natif = MO.TAILLES[famille]
+        self.brute = None
+        self.numero = self.rendu_numero = 0
+        self.pilote = camera.Proprietes(nom)
+        if not hasattr(self.pilote, 'avant'):
+            self.pilote.avant = self.pilote.tout()
+        windows = sys.platform == 'win32'
+        self.cap = (MO.ouvrir_video(lambda: camera.Capture(self.pilote), self.pilote, MO.TAILLES[famille], nom, print) if windows
+                    else camera.Capture(self.pilote))
+        if not self.cap.isOpened():
+            raise RuntimeError("La caméra de l'OCAL ne répond pas en direct : vérifie le câble USB.")
+        for p, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG')), (cv2.CAP_PROP_FRAME_WIDTH, MO.TAILLES[famille][0]),
+                     (cv2.CAP_PROP_FRAME_HEIGHT, MO.TAILLES[famille][1])):
+            if not windows:
+                self.cap.set(p, v)
+
+    def rebrancher(self):
+        """Camera rouverte apres une coupure, pendant que la mesure la tient. Les reglages a remettre en fermant restent ceux d'origine."""
+        import ocal_modele as MO
+        with self.verrou:
+            avant = self.pilote.avant
+            try:
+                self._liberer()
+            except Exception as exc:            # l'ancien branchement n'existe plus
+                print('Camera non liberee', type(exc).__name__)
+            self._brancher(*MO.actualiser())
+            self.pilote.avant = avant
 
     def _liberer(self):
         cap, pilote = self.cap, self.pilote

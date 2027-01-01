@@ -556,6 +556,21 @@ def attendre_lumiere(flux, stop, dire, log, heure=time.monotonic):
     log('Lumiere stable, reprise', round(n))
 
 
+def po_en_premier(flux, log, stop):
+    """Le porte-oculaire d'abord (accord de l'utilisateur, 01/01/2027) : il donne le centre et borne les deux miroirs, au lieu d'etre
+    devine dans la meme image qu'eux. Seulement s'il est seul et net. Sinon rien n'est retenu et la recherche reste celle d'avant."""
+    avant = flux.centre
+    try:
+        flux.centre = tuple(map(float, centre_po(flux, log, stop)))
+        if lumiere_changee(flux) is not None:
+            raise ValueError('lumiere changee')
+        flux.po_trouve = True
+    except ValueError as exc:
+        flux.centre, flux.po_trouve, flux.rayon_po = avant, False, None
+        log('Porte-oculaire pas retenu en premier', exc)
+    return flux.po_trouve
+
+
 def balayer(flux, stop, progression=lambda fait: None, pile=None, plage=(None, None)):
     """Images de toutes les mises au point, du plus pres au plus loin, fusionnees pour la recherche des bords.
     pile, plage : second essai, seules les mises au point utiles sont reprises, avec la lumiere du moment."""
@@ -601,10 +616,12 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, dire=lambd
     """Un balayage, puis trois methodes par bord, chacune dans son ordre (trois_methodes.py, utilisateur, 25/12).
     Un bord que deux methodes ne confirment pas n'est pas devine : ApprentissageIncomplet dit lesquels montrer a la main."""
     import trois_methodes as TM
+    trouve = getattr(flux, 'po_trouve', False) and not getattr(flux, 'po_pointe', False)
+    haut = flux.focus_po + 80 if trouve else None       # les miroirs sont nets plus bas que lui : inutile de monter plus haut
     pile = getattr(flux, 'pile_bords', None)            # porte-oculaire montre entre-temps : memes images
     if pile is None:
         for _ in range(3):
-            pile = flux.pile_bords = balayer(flux, stop, lambda fait: progression(.75 * fait))
+            pile = flux.pile_bords = balayer(flux, stop, lambda fait: progression(.75 * fait), plage=(None, haut))
             if lumiere_changee(flux) is None:
                 break
             attendre_lumiere(flux, stop, dire, log)         # images prises sous deux lumieres : toutes reprises
@@ -612,12 +629,20 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, dire=lambd
             flux.pile_bords = None
             raise LumiereInstable('La lumière a changé pendant la mesure.')
     ox, oy = pile.origine
-    montre = getattr(flux, 'po_pointe', False) or getattr(flux, 'centre_verrouille', False)
+    montre = getattr(flux, 'po_pointe', False) or getattr(flux, 'centre_verrouille', False) or trouve
     po = [flux.centre[0] - ox, flux.centre[1] - oy, flux.rayon_po, 0] if montre and getattr(flux, 'rayon_po', None) else None
     diag = getattr(flux, 'diag_cible', None)
     debut = time.monotonic()
     r = TM.Recherche(pile, stop, log, lambda fait: progression(.75 + .25 * fait))
     t = r.trois(po)
+    if trouve and not all(t.values()):                  # les miroirs ne vont pas avec lui : relus sans lui, sur les memes images
+        seuls = r.trois()
+        if all(seuls.values()) and not r.doute:
+            log('Porte-oculaire du premier passage écarté', po, seuls['po'])
+            t, po, montre, flux.po_trouve = seuls, None, False, False
+        else:
+            r.doute = False
+            t = r.trois(po)
     if diag:
         diag.duree('analyse_s', time.monotonic()-debut)
     if not all(t.values()) and not r.doute:             # un seul nouvel essai avant de demander a l'utilisateur (25/12)

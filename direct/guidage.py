@@ -179,12 +179,23 @@ ARRET = threading.Event()
 horloge = time.monotonic        # remplacee par une horloge simulee dans les tests
 
 
+BOUGE = 'L’OCAL a bougé : je recommence depuis le début.'
+
+
 class LumiereChangee(Exception):
     """La trame est impropre au suivi, même si le bord est visible."""
 
 
 class Arret(Exception):
     pass
+
+
+class Relancer(Exception):
+    """Les references ne valent plus : la seance repart de zero toute seule, sans rien fermer (01/01)."""
+
+
+class OcalBouge(Relancer):
+    """L'OCAL n'est pas a sa place : deux fois de suite, on s'arrete et on le dit."""
 
 
 DEMARRAGE = 4.          # s laissees a un OCAL branche apres le lancement, avant de l'ouvrir
@@ -917,7 +928,8 @@ class Panneau(threading.Thread):
         def valeurs():
             """(valeurs, lisibles) ; un champ illisible garde son ancienne valeur : rien n'empeche d'enregistrer."""
             n = {k: telescope.nombre(champs[k].get()) for k in ('focale', 'diametre')}
-            return {k: t[k] if v is None else v for k, v in n.items()}, None not in n.values()
+            v = {k: t[k] if v is None else v for k, v in n.items()}
+            return {**v, 'numero': telescope.numero(v, ajout['cle'], ajout['telescope'], champs['nom'].get())}, None not in n.values()
 
         def code_saisi():
             if not champs['code'].get().strip():
@@ -981,6 +993,10 @@ class Panneau(threading.Thread):
             texte = TV.nommer(texte, telescope.cle(v))
             if telescope.cle(v) in telescope.connus() and telescope.cle(v) != telescope.cle(t):
                 texte += '\n' + TV.rappel(telescope.cle(v))
+                if ajout['telescope']:
+                    texte += '\nDeux télescopes de mêmes F et D ? Donne à celui-ci un autre nom.'
+            elif ajout['telescope'] and v['numero'] > 1:
+                texte += '\nMêmes F et D qu’un autre télescope : celui-ci sera gardé à part.'
             bilan.config(text=tr('\n'.join([texte] + alertes)), fg='#ffc861' if alertes else '#a9b8dc')
 
         def enregistrer():
@@ -996,7 +1012,7 @@ class Panneau(threading.Thread):
                 telescope.garder(en_cours, '')
             if implicite is not None and choisi['ocal'] != implicite:
                 CC.garder_ocal(None, '', ocals[implicite]['modele'], code)
-            telescope.ecrire(v['focale'], v['diametre'])
+            telescope.ecrire(v['focale'], v['diametre'], v['numero'])
             telescope.garder(telescope.cle(v), champs['nom'].get(), ajout['cle'])
             MO.choisir(voulu())
             try:
@@ -1965,7 +1981,9 @@ class Guide:
                         raise
                     log('Porte-oculaire pas vu au centre attendu', exc)
                     try:
-                        x, y = f.centre = tailles.centre_po(f, log, self.verifier_arret)
+                        # deja trouve pendant l'apprentissage, sans les miroirs : pas de second balayage
+                        x, y = f.centre = (f.centre if getattr(f, 'po_trouve', False) and not tailles.lire() else
+                                           tailles.centre_po(f, log, self.verifier_arret))
                         f.regler_tailles()
                         self.passes_po = 6
                         dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
@@ -2062,6 +2080,7 @@ class Guide:
             CC.confirmer(MO.nom, lu)
             self.annoncer()
         FX.CENTER_CODE = tuple(map(float, lu))      # tel qu'inscrit, jamais mis a l'echelle
+        self.code_seance = CC.attendu(MO.nom)       # celui sur lequel repose le centre de la seance
         v = self.centre_valide()
         if v and (self.get(X), self.get(Y)) != tuple(v):      # jamais d'ancien X/Y affiche (utilisateur, 17/12)
             log('X/Y remis au centre valide', v)
@@ -2182,6 +2201,7 @@ class Guide:
             i = min(range(len(ech)), key=lambda n: (ech[n][0] != pose[0], abs(ech[n][1] - pose[1]), abs(ech[n][2] - pose[2])))
             niv, xy, r = lire(pose)
             if niv is None or xy is None:
+                log('Reflet : lumiere non verifiable, reflet pas lu')
                 return None
             for sens in (1, -1):
                 j = i + sens
@@ -2196,6 +2216,7 @@ class Guide:
                         log('Reflet : meme place a deux poses', pose, ech[j], round(ecart, 1), 'px', np.round(xy, 1), np.round(autre, 1))
                         return ecart > .08 * r
                     j += sens
+            log('Reflet : lumiere non verifiable, une seule pose lisible')
             return None
         finally:
             for k, v in zip((E, GAIN, LUM), pose):
@@ -2779,6 +2800,8 @@ class Guide:
         v = self.centre_valide() or (0, 0)
         centre = tuple(a + b / MO.facteur() for a, b in zip(FX.depart(), v))
         self.flux.pile_bords = None
+        if not refaire and not getattr(self.flux, 'po_pointe', False) and tailles.po_en_premier(self.flux, log, stop):
+            centre = self.flux.centre
         while True:
             try:
                 mesures = tailles.apprendre(self.flux, centre, stop, log, lambda p: self.ui.msg('%s %d %%' % (texte, 100 * p)), self.ui.msg)
@@ -3123,6 +3146,21 @@ class GuideOeil(Guide):
             self.en_echec, self.echec = False, None
             try:
                 super().deroule()
+            except Relancer as exc:
+                self.en_preparation, self.echec = False, exc
+                self.montrer_vis([])
+                bouge = isinstance(exc, OcalBouge)
+                encore = bouge and getattr(self, 'deja_bouge', False)
+                self.deja_bouge = bouge and not encore
+                if encore:                      # deux fois de suite : jamais en boucle, la cause est dite
+                    self.en_echec, self.echec = True, ValueError('L’OCAL bouge encore')
+                else:
+                    log('Recommencer', exc)
+                    while not self.events.empty() and not ARRET.is_set():
+                        log('Evenement ancien ignore', self.events.get_nowait())
+                    self.recommencer()
+                    self.raison = str(exc) + ' '        # dite a l'ecran pendant le nouveau depart
+                    continue
             except Exception as exc:            # camera perdue ou panne : avant, la seance etait finie
                 if ARRET.is_set() or not hasattr(self.ui, 'actions'):
                     raise
@@ -3140,15 +3178,19 @@ class GuideOeil(Guide):
                 self.ui.msg(texte)
                 log('Panneau', texte)
             self.actions(**({'ok': 'Réessayer', 'non': 'Signaler un problème'} if echec else {}))
-            rep = None
+            rep, guette = None, echec and self.reprise_seule()
+            self.ocal_absent, self.ocal_vu = False, 0
             while rep is None and not ARRET.is_set():
                 try:
                     ev = self.events.get(timeout=1)
                 except queue.Empty:
+                    if guette and self.camera_revenue():
+                        self.raison, rep = 'L’OCAL n’envoyait plus d’images : je recommence depuis le début. ', 'ok'
                     continue
                 if ev == 'stop' or ev == 'ok' and echec:
                     rep = ev
                 elif ev == 'non' and echec:
+                    guette = False                  # rien ne bouge pendant que le rapport est rempli
                     self.demander_rapport()
             if rep != 'ok':
                 return
@@ -3157,7 +3199,25 @@ class GuideOeil(Guide):
 
     def message_echec(self, exc):
         absent = MO.absent() if ECH.genre(exc) == 'camera' else None      # noms des cameras : a l'ecran seulement
-        return ECH.message(exc, absent, self.MONTRER)
+        return ECH.message(exc, absent, self.MONTRER, seul=self.reprise_seule())
+
+    retours, ocal_absent, ocal_vu = 0, False, 0
+
+    def reprise_seule(self):
+        """Camera perdue : la seance repart sans clic au retour de l'OCAL, trois fois au plus avant « Prêt » (01/01)."""
+        return self.echec is not None and ECH.genre(self.echec) == 'camera' and self.retours < 3
+
+    def camera_revenue(self):
+        """Vrai si l'OCAL vient d'etre rebranche, ou s'il etait reste la : alors un seul essai, sans geste de l'utilisateur."""
+        if MO.detecter()[0] is None:
+            self.ocal_absent, self.ocal_vu = True, 0
+            return False
+        self.ocal_vu += 1
+        if self.ocal_vu < 2 or not self.ocal_absent and self.retours:
+            return False
+        self.retours += 1
+        log('OCAL de retour, essai', self.retours)
+        return True
 
     def demander_rapport(self):
         """Ouvre la page « i » sur l'envoi du rapport, comme son bouton. L'image reste une question."""
@@ -3168,7 +3228,7 @@ class GuideOeil(Guide):
         """Tout est refait, avec un nouveau flux et un centre libre ; apres une panne, la camera est rouverte."""
         exc, w = self.echec, getattr(self, 'w', None)
         for nom in ('tailles_neuves', '_contextes_ocal', '_pics_ocal', '_bases_ocal', '_bords_mesures', '_rayons_pointes',
-                    '_amorces_points', '_vue_pointage', '_centre_po', '_xy_seance', 'a_montrer', 'source', 'laisses', 'reflet_valide'):
+                    '_amorces_points', '_vue_pointage', '_centre_po', '_po_lu', '_xy_seance', 'a_montrer', 'source', 'laisses', 'reflet_valide'):
             self.__dict__.pop(nom, None)
         self.montrer_bords = self.MONTRER and exc is not None and ECH.genre(exc) == 'bords'
         if hasattr(w, 'centre_fixe'):
@@ -3195,6 +3255,7 @@ class GuideOeil(Guide):
         while not self.events.empty():
             log('Evenement ancien ignore', self.events.get_nowait())
         self.actions(**ACCUEIL, pret=True)
+        self.retours = 0
         log('Accueil ouvert')                   # etape « attente » du bilan
         if SCENE.active and self.flux:          # cercles du manuel p. 17 sur la derniere image (utilisateur, 28/12) ; bleu a l'etape 4
             SCENE.reperer(tr('OCAL en direct'), self.virtuel[R], self.virtuel[R2])
@@ -3218,11 +3279,14 @@ class GuideOeil(Guide):
             log('Accueil', ev)
             if ev in ('ok', 'abc', '123', 'rotation'):
                 if telescope.cle() != getattr(self, 'cle_seance', telescope.cle()):     # centre et mises au point faits pour l'autre
-                    self.ui.msg('Télescope changé : ferme avec Stop et relance Collimation.')
-                    continue
-                if MO.detecter()[1] != MO.famille:      # references faites a l'echelle d'un autre modele
-                    self.ui.msg('Modèle d’OCAL changé : ferme avec Stop et relance Collimation.')
-                    continue
+                    raise Relancer('Télescope changé : je recommence depuis le début.')
+                nom, famille = MO.detecter()
+                if famille != MO.famille:               # references faites a l'echelle d'un autre modele
+                    if nom:                             # sinon le nouveau depart retrouverait le meme ecart, sans fin
+                        MO.nom, MO.famille = nom, famille
+                    raise Relancer('OCAL changé : je recommence depuis le début.')
+                if CC.attendu(MO.nom) != getattr(self, 'code_seance', CC.attendu(MO.nom)):     # meme modele, autre Center Code (Codex, 01/01)
+                    raise Relancer('OCAL changé : je recommence depuis le début.')
                 self.actions()
                 self.montrer_vis([])
                 return ev
@@ -3269,7 +3333,7 @@ class GuideOeil(Guide):
             return
         while not self.events.empty():
             log('Evenement ancien ignore', self.events.get_nowait())
-        self.ui.msg((MO.LENTES + ' ' if MO.lente else '') +
+        self.ui.msg(self.__dict__.pop('raison', '') + (MO.LENTES + ' ' if MO.lente else '') +
                     'Tourne le secondaire vers le porte-oculaire, puis joue sur A, B et C par petits gestes, jusqu’à voir '
                     'le primaire en entier. Ne touche pas à la vis centrale. Ensuite, clique sur Rechercher.')
         self.actions(ok='Rechercher', materiel=True)
@@ -3297,8 +3361,7 @@ class GuideOeil(Guide):
                 raise Arret()
             if ev == 'ok':
                 if MO.detecter()[1] != MO.famille or CC.attendu(MO.nom) != getattr(self, 'code_seance', CC.attendu(MO.nom)):
-                    self.ui.msg('OCAL changé : ferme avec Stop et relance Collimation.')
-                    continue
+                    raise Relancer('OCAL changé : je recommence depuis le début.')
                 if telescope.cle() != getattr(self, 'cle_seance', telescope.cle()):     # choisi en haut a droite : rien n'est encore mesure
                     self.reperes_du_telescope(change=True)
                     fx.regler_tailles()
@@ -3328,16 +3391,17 @@ class GuideOeil(Guide):
         self.annoncer()
 
     def centre_bouge(self):
-        """Porte-oculaire relu en cours de seance : de combien de px il a quitte le centre verrouille. None si son bord a ete
-        montre a la main ou n'est plus lu. Simple controle : le centre de la seance ne change jamais."""
+        """Porte-oculaire relu en cours de seance : de combien de px il a quitte le centre verrouille. None si son bord
+        n'est plus lu, ou s'il a ete montre sans jamais avoir ete relu seul. Simple controle : le centre de la seance ne change jamais."""
         f = self.flux
-        if getattr(f, 'po_pointe', False):
+        repere = getattr(self, '_po_lu', None) if getattr(f, 'po_pointe', False) else f.centre      # cercle montre : a quelques px du bord lu
+        if repere is None:
             return None
         centre, verrou, po = f.centre, f.centre_verrouille, getattr(self, '_centre_po', None)
         f._verrouille = False
         try:
             (x, y), _, _ = self.mesurer_position(centre)
-            return float(np.hypot(x - centre[0], y - centre[1]))
+            return float(np.hypot(x - repere[0], y - repere[1]))
         except ValueError as exc:
             log('Centre illisible au controle', exc)
             return None
@@ -3358,7 +3422,16 @@ class GuideOeil(Guide):
             texte = ('Je ne peux pas relire le porte-oculaire. Vérifie que l’OCAL est vissé à fond et que ton Center Code est le bon. '
                      'Si oui, c’est sans doute le tube : araignée ou primaire décentré. Tu peux valider quand même.')
         elif e > tol:
-            texte = (f'L’OCAL a bougé de {PO.px(e)} px (max {PO.px(tol)}). Visse-le à fond, bloque-le, puis ferme avec Stop et relance Collimation.')
+            self.ui.msg(f'L’OCAL a bougé de {PO.px(e)} px (max {PO.px(tol)}). Visse-le à fond et bloque-le. S’il ne revient pas à sa place, je recommence tout seul depuis le début.')
+            self.actions(ok='C’est fait')
+            if self.attendre(('ok', 'stop'), rappel=float('inf')) == 'stop':
+                return 'stop'
+            self.ui.msg('Je contrôle le centre. Ne touche à rien.')
+            e = self.centre_bouge()
+            log('Centre apres serrage', e)
+            if e is None or e > tol:
+                raise OcalBouge(BOUGE)
+            return 'reessai'
         else:
             texte = f'Le centre n’a pas bougé ({PO.px(e)} px). Vérifie aussi ton Center Code. ' + self.TUBE
         self.ui.msg(texte)
@@ -3366,30 +3439,40 @@ class GuideOeil(Guide):
         return 'stop' if self.attendre(('ok', 'stop'), rappel=float('inf')) == 'stop' else 'reessai'
 
     def rotation_demandee(self):
-        """Test de rotation lance depuis « Prêt ». Rend le texte a afficher ensuite, ou None s'il faut relancer le programme."""
+        """Test de rotation lance depuis « Prêt ». Rend le texte a afficher ensuite, ou None si l'utilisateur arrete. Le centre ne
+        change jamais ici : l'OCAL doit revenir a sa place, sinon la seance repart de zero (01/01)."""
         try:
             touche = self.controle_rotation(demande=True)
         except ValueError as exc:
             log('Controle par rotation impossible', exc)
             return 'Test impossible : bord du porte-oculaire illisible. '
-        if touche is None:
-            return 'Test impossible : porte-oculaire montré à la main, son bord n’est pas lu tout seul. '
         if not touche:
             return ''
-        self.actions()
-        self.ui.msg('Je contrôle le centre. Ne touche à rien.')
-        e = self.centre_bouge()
-        log('Centre apres rotation', e)
-        return None if e is None or e > RT.FERMETURE else 'L’OCAL est revenu à sa place. '
+        for essai in range(2):
+            self.actions()
+            self.ui.msg('Je contrôle le centre. Ne touche à rien.')
+            e = self.centre_bouge()
+            log('Centre apres rotation', e)
+            if e is not None and e <= RT.FERMETURE:
+                self.deja_bouge = False
+                return 'L’OCAL est revenu à sa place. '
+            if essai:
+                raise OcalBouge(BOUGE)
+            self.ui.msg('L’OCAL n’est pas revenu à sa place. Visse-le à fond et bloque-le. Si ça ne suffit pas, je recommence tout seul depuis le début.')
+            self.actions(ok='C’est fait')
+            if self.attendre(('ok', 'stop'), rappel=float('inf')) == 'stop':
+                return None
 
     def controle_rotation(self, demande=False):
         """Centrage de l'OCAL par rotation, propose une fois par telescope (utilisateur, 18/12), ou lance depuis « Prêt » (demande).
-        Rien n'est corrige. Rend True si l'OCAL a ete touche, None si le porte-oculaire a ete montre a la main."""
+        Rien n'est corrige. Rend True si l'OCAL a ete touche. Porte-oculaire montre, ou cercle propose accepte : jamais
+        propose, mais lance a la demande si le bord se relit seul tout pres de ce cercle (retour d'un 254/1200, 01/01)."""
         if not isinstance(self.flux, FX.Flux) or not demande and RT.fait():
             return False
-        if getattr(self.flux, 'po_pointe', False):      # dit avant de proposer un test impossible (01/01)
-            log('Controle par rotation impossible : porte-oculaire pointe a la main')
-            return None
+        pointe = getattr(self.flux, 'po_pointe', False)
+        if pointe and not demande:
+            log('Controle par rotation non propose : porte-oculaire pointe')
+            return False
         if not demande and TV.TroisVis('secondaire').appris:        # vis deja apprises : ce telescope n'est pas nouveau (utilisateur, 19/12)
             return False
 
@@ -3429,11 +3512,17 @@ class GuideOeil(Guide):
                     self.ui.msg('Mesure %d sur %d en cours. Ne touche à rien.' % (k + 1, RT.TOURS + 1))
                     try:
                         centre, rayon, vue = self.mesurer_position(depart)
+                        if pointe and not k:            # le meme bord que celui montre, sinon un autre prendrait sa place
+                            r = f.rayon_po
+                            if abs(rayon / r - 1) > .03 or np.hypot(centre[0] - depart[0], centre[1] - depart[1]) > .03 * r:
+                                raise ValueError('Bord lu different du cercle montre')
+                            if not touche:
+                                self._po_lu = centre
                     except ValueError as exc:
                         log('Rotation : bord illisible', k, exc)
                         if not k:
                             raise
-                        note, refus = 'Bord du porte-oculaire illisible : vérifie que l’OCAL est bien enfoncé. Ne le tourne pas davantage. ', refus + 1
+                        note, refus = 'Bord du porte-oculaire illisible, même après un nouveau réglage : éclaire mieux, sans changer la lumière pendant le test, et vérifie que l’OCAL est bien enfoncé. Ne le tourne pas davantage. ', refus + 1
                         continue
                     if k:
                         a, q = RT.angle(vues[0], vue, rayon)
@@ -3472,6 +3561,28 @@ class GuideOeil(Guide):
             f.centre, f._verrouille, self._centre_po = depart, verrou, po
             log('Fin du controle par rotation, OCAL touche', touche)
 
+    def relire_po(self):
+        """Porte-oculaire relu au reglage de la seance. Plus lisible (OCAL tourne, un peu moins enfonce, lumiere moins bonne) :
+        nettete et pose recherchees de nouveau avant de refuser (254/1200, 01/01 : cinq lectures refusees au meme reglage)."""
+        G = sys.modules[__name__]
+        try:
+            return self.mo.mesurer_po(self, G)
+        except ValueError as exc:
+            noms = '_pics_ocal', '_contextes_ocal', '_bases_ocal'
+            avant = {n: getattr(self, n, {}) for n in noms}
+            if 'po' not in avant['_pics_ocal']:
+                raise
+            log('Porte-oculaire non relu au reglage de la seance, recherche complete', exc)
+            self.ui.msg('Je ne vois plus bien le bord : je refais la netteté et la lumière. Ne touche à rien.')
+            for n in noms:
+                setattr(self, n, {k: v for k, v in avant[n].items() if k != 'po'})
+            try:
+                return self.mo.mesurer_po(self, G)
+            except ValueError:
+                for n in noms:
+                    setattr(self, n, avant[n])
+                raise
+
     def mesurer_position(self, depart):
         """Bord du porte-oculaire sur le capteur : centre, rayon, (image, centre dans l'image)."""
         f = self.flux
@@ -3481,7 +3592,7 @@ class GuideOeil(Guide):
             for _ in range(2):
                 self.virtuel[R] = EO_PO
                 x, y = f.centre
-                dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
+                dx, dy, r = self.relire_po()
                 f.centre = (float(x + dx), float(y + dy))
             return f.centre, r, (f.image(), f.centre_image())
         finally:
@@ -3492,10 +3603,7 @@ class GuideOeil(Guide):
         while choix in ('abc', '123', 'rotation'):
             if choix == 'rotation':
                 dit = self.rotation_demandee()
-                if dit is None:                 # centre verrouille faux desormais : rien ne se regle avant de relancer
-                    self.ui.msg('L’OCAL n’est pas revenu à sa place. Visse-le à fond, bloque-le, puis ferme avec Stop et relance Collimation.')
-                    self.actions()
-                    self.attendre(('stop',), rappel=float('inf'))
+                if dit is None:                 # Stop
                     return False
                 choix = self.accueil(dit and dit + ('Tu peux lancer la collimation.' if TV.TroisVis('secondaire').appris else
                                                     'Fais d’abord le test A B C, une fois pour ce télescope.'))
@@ -3913,8 +4021,8 @@ class GuideOeil(Guide):
             return
         try:
             m = mesures or self._bords_mesures
-            (x, y, r), rs = m['primaire'][:3], m['secondaire'][2]
-            if np.hypot(x, y) + r > rs - 4:         # reflet coupe par le bord du secondaire : les deux sont mal lus
+            (x, y, r), (xs, ys, rs) = m['primaire'][:3], m['secondaire'][:3]
+            if np.hypot(x - xs, y - ys) + r > rs - 4:         # reflet coupe par le bord du secondaire : les deux sont mal lus
                 return
             focus = {'secondaire': self._pics_ocal['secondaire_tissu'][1], 'primaire': self._pics_ocal['primaire'][1]}
             tailles.ecrire_bords({c: [*m[c][:3], focus[c]] for c in focus}, (0., 0.))

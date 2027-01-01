@@ -10,6 +10,8 @@ MEME = .015             # part du rayon : même taille et même place à moins d
 
 CAUSES = [(genre, re.compile(motif, re.I), cause, essai) for genre, motif, cause, essai in (
     ('saisie', r'Saisis le bon Center Code|Porte-oculaire non pointé|Center Code (illisible|incomplet)|Focale ou diamètre', None, ''),
+    ('bouge', r'L.OCAL bouge encore', 'L’OCAL ne revient pas à sa place.',
+     'Visse-le à fond et vérifie qu’il n’a pas de jeu dans le porte-oculaire, puis réessaie.'),
     ('refus', r'ne permet pas de régler|n’autorise pas la caméra', None, ''),
     ('camera', r'Réglage refusé|Reglage refuse|réglages USB|demande USB refusée|Exposition ou focus non confirmé',
      'L’OCAL refuse un réglage.',
@@ -17,7 +19,7 @@ CAUSES = [(genre, re.compile(motif, re.I), cause, essai) for genre, motif, cause
     ('camera', r'absente ou incomplète|fig[ée]e|ne répond pas en direct|ne s.ouvre pas|Lecture USB bloquée|Transition caméra|'
                r'branchement de l OCAL|camera .*introuvable|OCAL introuvable|Camera indisponible|Image (indisponible|invalide)',
      'L’OCAL n’envoie plus d’images.',
-     'Clique sur Stop, rebranche-le sur une autre prise USB de l’ordinateur, sans rallonge, puis relance le programme. Si rien ne change, essaie un autre câble.'),
+     'Rebranche-le sur une autre prise USB de l’ordinateur, sans rallonge, puis réessaie. Si rien ne change, essaie un autre câble.'),
     ('lumiere', r'Trop de lumière', 'Il y a trop de lumière.', 'Vise un fond clair moins lumineux, jamais près du Soleil, puis réessaie.'),
     ('lumiere', r'Presque pas de lumière', 'Il n’y a presque pas de lumière.',
      'Éclaire le fond devant le tube : un mur clair ou un écran allumé, bien uniforme. Puis réessaie.'),
@@ -38,8 +40,12 @@ def genre(exc):
     return next((g for g, m, *_ in CAUSES if m.search(str(exc))), 'inconnu')
 
 
-def message(exc, absent=None, montrer=True, relance=True):
-    """Phrase affichée. absent : texte de ocal_modele.absent() quand l'ordinateur ne voit plus l'OCAL."""
+REVIENT = 'Dès qu’il est rebranché, je recommence tout seul.'
+
+
+def message(exc, absent=None, montrer=True, relance=True, seul=False):
+    """Phrase affichée. absent : texte de ocal_modele.absent() quand l'ordinateur ne voit plus l'OCAL.
+    seul : la seance repartira sans clic au retour de l'OCAL."""
     texte = str(exc)
     g, cause, essai = next(((g, c, e) for g, m, c, e in CAUSES if m.search(texte)), ('inconnu', 'Arrêt imprévu, la cause n’est pas connue.',
                                                                                    'Tu peux réessayer.'))
@@ -51,7 +57,7 @@ def message(exc, absent=None, montrer=True, relance=True):
         cause, essai = absent, 'Puis réessaie.'
     if not relance:
         return cause + ' Ferme avec Stop, puis relance.'
-    return ' '.join(p for p in (cause, essai, MONTRER if montrer and g == 'bords' else '', SIGNALER) if p)
+    return ' '.join(p for p in (cause, essai, REVIENT if seul and g == 'camera' else '', MONTRER if montrer and g == 'bords' else '', SIGNALER) if p)
 
 
 def meme_bord(secondaire, primaire):
