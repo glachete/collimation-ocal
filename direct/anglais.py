@@ -235,8 +235,8 @@ TEXTES = [
      'Turn the secondary towards the focuser, then use A, B and C in small moves until you see '
      'the whole primary. Do not touch the central screw. Then click Search.'),
     ('Rechercher', 'Search'),
-    ('Centrage et mises au point en cours. Ne bouge pas le télescope.',
-     'Centering and focusing in progress. Do not move the telescope.'),
+    ('Centrage et mises au point en cours. Ne touche ni au télescope ni à l’OCAL : rien à aligner.',
+     'Centering and focusing in progress. Do not touch the telescope or the OCAL: nothing to align.'),
     ('Centrage et mises au point en cours, {n} sur 3 : {}. Ne bouge pas le télescope.',
      'Centering and focusing in progress, {} of 3: {}. Do not move the telescope.'),
     ('Le porte-oculaire a changé de place : je relis la taille des miroirs. Ne bouge pas le télescope.',

@@ -284,7 +284,9 @@ def choisir(g, G, cible, po, initial, ancien=None):
 def eclaircir(im):
     """Affichage seulement : le bord du porte-oculaire est souvent sombre sur sombre. Aucune mesure sur cette image."""
     haut = max(30., float(np.percentile(im[::8, ::8], 90)))
-    table = (255 * np.clip(np.arange(256) / haut, 0, 1) ** .45).astype('u1')
+    milieu = min(.99, max(1., float(np.median(im[::8, ::8]))) / haut)
+    gamma = float(np.clip(np.log(.45) / np.log(milieu), .45, 1.))       # une image deja claire n'est pas delavee davantage (01/01)
+    table = (255 * np.clip(np.arange(256) / haut, 0, 1) ** gamma).astype('u1')
     return cv2.LUT(im, table)
 
 

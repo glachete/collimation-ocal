@@ -28,6 +28,7 @@ REFERENCE = {'po': 673., 'secondaire': 421., 'primaire': 367.}
 ANCIEN = '356-1650'          # premier profil : ses fichiers existent deja, sans suffixe. Un nom, pas une mesure.
 REFLET = 115500.            # px x mm : demi-loupe sur le reflet de l'OCAL, qui grossit en 1/F
 ECART_FD = .18              # ecart admis entre la taille vue du primaire et celle calculee avec F et D
+PO_MINI = 1.5               # fois le primaire attendu (F et D) : 1,8 et 2,1 mesures. En dessous, chercher encore, jamais refuser
 MIROIR_MAXI = .9            # du porte-oculaire : plus grand, c'est son propre bord revu (254/1200, 23/12)
 PRIMAIRE_MINI = 140.       # px : limite de resolution du detecteur, pas une taille attendue
 
@@ -260,20 +261,26 @@ def candidats_po(im):
 
 
 def centre_po(flux, log):
-    """Deux images concordantes avant la mesure fine et le verrouillage."""
+    """Deux images concordantes avant la mesure fine et le verrouillage.
+    Un cercle a peine plus grand que le primaire est sans doute un miroir (254/1200 du 01/01 : 363 px lus, primaire attendu a 360) :
+    la recherche continue alors sur toutes les mises au point, et sans meilleur bord il est seulement propose a l'utilisateur."""
     from flux_ocal import CP
     if getattr(flux, 'centre_verrouille', False):
         raise ValueError('Centre déjà verrouillé')
     F, E = CP + 'Focus', CP + 'Exposure'
     flux.put(F, 540)
     base, maxi = flux.base(), flux.plages[E]['max']
-    precedent = []
+    precedent, petit, grand = [], None, None
+    limite = PO_MINI * prevues()['primaire']
     # Le porte-oculaire est le bord le plus proche, donc au focus le plus haut : plus bas, on lirait un miroir a sa place.
     for f in (540, 500, 580, 460, 620, 660, 700, 740, 780, 820, 860, 900):
         flux.put(F, f)
-        for e in (min(base+3, maxi), base):
+        for e in (min(base+3, maxi), base if base < maxi else maxi - 2):       # jamais deux fois la meme pose : elle se confirmerait seule
             flux.put(E, e)
             candidats = list(candidats_po(flux.brute()))
+            for a in candidats:
+                if a[2] >= limite and (grand is None or a[3] > grand[0][3]):
+                    grand = a, f
             # Un contour plus petit ne doit pas gagner si le bord extérieur
             # n'est visible que sur une des deux images.
             exterieur = max((a[2] for a in candidats + precedent), default=0.)
@@ -282,11 +289,19 @@ def centre_po(flux, log):
                 for b in precedent)]
             if communs:
                 a = max(communs, key=lambda a: a[2])
+                if a[2] < limite:
+                    log('Porte-oculaire douteux, peut-etre un miroir', [round(v, 2) for v in a], 'focus', f)
+                    petit, precedent = petit or (a, f), candidats
+                    continue
                 flux.rayon_po, flux.focus_po = a[2], f
                 log('Porte-oculaire retrouve', [round(v, 2) for v in a])
                 return a[:2]
             if candidats:
                 precedent = candidats
+    if petit:
+        a, f = grand or petit
+        flux.proposes = {**(getattr(flux, 'proposes', None) or {}), 'po': [*a[:3], f]}
+        flux.focus_nets = {**(getattr(flux, 'focus_nets', None) or {}), 'po': f}
     raise ValueError('Bord du porte-oculaire introuvable. Vérifie que l’OCAL est bien enfoncé.')
 
 

@@ -3075,7 +3075,7 @@ class GuideOeil(Guide):
         self.en_preparation = True
         self.actions()
         self.montrer_vis([])
-        self.ui.msg('Centrage et mises au point en cours. Ne bouge pas le télescope.')
+        self.ui.msg('Centrage et mises au point en cours. Ne touche ni au télescope ni à l’OCAL : rien à aligner.')
 
     def degrossir(self):
         """Manuel p. 17, figures 1 a 4 : secondaire tourne vers soi et primaire amene en entier, a l'oeil, avant toute

@@ -8,12 +8,12 @@ from pathlib import Path
 import commun
 import langue
 
-VERSION = '0.1.0-beta.44'
+VERSION = '0.1.0-beta.45'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('OCAL aux images très lentes : cadence plus rapide demandée, message si ça reste lent, et réglage enfin validé dans ce cas. OCAL sans image : le message arrive plus vite et dit quoi faire.',
-     'OCAL with very slow images: faster rate requested, a message if it stays slow, and the adjustment can now be validated. OCAL without image: the message comes sooner and says what to do.'),
+    ('Porte-oculaire : un miroir n’est plus pris à sa place, et en cas de doute le cercle t’est montré. L’écran dit clairement quand il faut cliquer. OCAL sans image ou lent : message rapide, quoi faire.',
+     'Focuser: a mirror is no longer mistaken for it, and when in doubt the circle is shown to you. The screen says clearly when to click. OCAL slow or without image: quick message, what to do.'),
     ('Deux tutoriels animés, préparation puis collimation, au premier lancement et dans la page « i ». Tout suit le manuel OCAL.',
      'Two animated tutorials, preparation then collimation, at first launch and on the “i” page. They follow the OCAL manual.'),
     ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',
