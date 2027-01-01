@@ -1890,10 +1890,10 @@ class Guide:
                 log('Centre bruite, mediane retenue', f.centre, 'ecarts', np.ptp(a, axis=0).round(2))
             if isinstance(f, FX.Flux) and not pointe:
                 self.mo.confirmer_centre_po(self, sys.modules[__name__], r)
+                if self.po_a_refaire():                 # avant toute ecriture : annuler ne change rien
+                    return self.reference_po()
                 if tailles.corriger_po(self._centre_po[2]):
                     log('Taille gardée du porte-oculaire corrigée', round(self._centre_po[2], 1))
-                if self.po_a_refaire():
-                    return self.reference_po()
         x, y = decalage
         if max(map(abs, decalage)) > 20 * MO.facteur():        # alerte, plus un blocage (utilisateur, 20/12)
             if not hasattr(self, 'actions'):    # ancien guidage vis par vis : pas de boutons pour repondre
@@ -2575,9 +2575,10 @@ class Guide:
         return True
 
     def po_a_refaire(self):
-        """Nouveau telescope : le cercle mesure est montre une fois, un clic suffit (01/01, un miroir avait ete pris pour lui).
-        Rend True si l'utilisateur l'a refait."""
-        if not isinstance(self, GuideOeil) or not getattr(self, 'tailles_neuves', False) or getattr(self, 'po_confirme', False):
+        """Le cercle mesure est montre une fois par telescope, deja enregistre ou non ; un clic suffit (01/01, un miroir avait
+        ete pris pour lui). Il revient si sa taille s'ecarte de celle acceptee. Rend True si l'utilisateur l'a refait."""
+        accepte = getattr(self, 'po_confirme', 0) or tailles.lire() and tailles.po_vu()
+        if not isinstance(self, GuideOeil) or tailles.po_accepte(self._centre_po[2], accepte):
             return False
         import pointage
         f = self.flux
@@ -2585,16 +2586,18 @@ class Guide:
         p = pointage.porte_oculaire(self, sys.modules[__name__], lu)
         if p is None:
             raise ValueError('Porte-oculaire non pointé : recommence quand tu veux.')
-        self.po_confirme = True
+        self.po_confirme = float(p[2])
         log('Porte-oculaire montre a l\'utilisateur', 'confirme' if p == lu else 'refait', [round(v, 1) for v in lu], [round(v, 1) for v in p])
         if p == lu:
+            tailles.noter_po_vu(p[2])
             return False
         f.centre, f.rayon_po, f.po_pointe = p[:2], p[2], True
         f.focus_po = getattr(f, 'focus_net_po', None) or self.get(F)
         if tailles.lire():                      # miroirs lus avec un mauvais porte-oculaire : relus
             self.tailles_neuves = False
             try:
-                self.apprendre_tailles(refaire=True)
+                if self.apprendre_tailles(refaire=True):
+                    tailles.noter_po_vu(p[2])
             except tailles.ApprentissageIncomplet as exc:
                 self.a_montrer = [c for c in exc.manquent if c != 'po']
         return True

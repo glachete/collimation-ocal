@@ -7,12 +7,12 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.31'
-VERSION = '0.1.0-beta.46'
+ANDROID = '0.9.32'
+VERSION = '0.1.0-beta.47'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Porte-oculaire : toutes les mises au point sont comparées avant de choisir, un miroir n’est plus pris à sa place. Nouveau télescope : le cercle trouvé t’est montré une fois, un clic le valide.',
-     'Focuser: all focus positions are compared before choosing, so a mirror is no longer mistaken for it. New telescope: the circle found is shown to you once, one click confirms it.'),
+    ('Porte-oculaire : toutes les mises au point sont comparées avant de choisir, un miroir n’est plus pris à sa place. Le cercle trouvé t’est montré une fois par télescope, même déjà enregistré.',
+     'Focuser: all focus positions are compared before choosing, so a mirror is no longer mistaken for it. The circle found is shown to you once per telescope, even one already saved.'),
     ('Deux tutoriels animés, préparation puis collimation, au premier lancement et dans la page « i » (PC direct et Android). Tout suit le manuel OCAL.',
      'Two animated tutorials, preparation then collimation, at first launch and on the “i” page (PC direct and Android). They follow the OCAL manual.'),
     ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',
