@@ -39,6 +39,8 @@ TEXTES = [
     ('Centre du porte-oculaire non validé.', 'Focuser center not confirmed.'),
     ('Pointage du secondaire', 'Select secondary edge'),
     ('Pointage du primaire', 'Select primary edge'),
+    ('Le cercle vert suit-il le bord du porte-oculaire ? Valide, ou clique quatre points sur ce bord pour le refaire.',
+     'Does the green circle follow the focuser edge? Confirm, or click four points on that edge to redo it.'),
     ('Une seule méthode voit ce bord. Le cercle le suit-il ? Valide, ou clique quatre points pour le refaire.',
      'Only one method sees this edge. Does the circle follow it? Confirm, or click four points to redo it.'),
     ('Le cercle suit-il le bord ? Tu peux reprendre un point, puis valide.',

@@ -321,9 +321,13 @@ def affiner_po(g, G, montre):
     return montre
 
 
-def porte_oculaire(g, G):
+CERCLE_PO = 'Le cercle vert suit-il le bord du porte-oculaire ? Valide, ou clique quatre points sur ce bord pour le refaire.'
+
+
+def porte_oculaire(g, G, lu=None):
     """Le programme ne voit pas le bord du porte-oculaire avec certitude (254/1200, 24/12) : quatre clics dessus.
-    Rend (x, y, r) en px du capteur, ou None si on annule."""
+    Rend (x, y, r) en px du capteur, ou None si on annule. lu : cercle mesure, a faire confirmer une fois par telescope ;
+    valide sans aucun clic, il est rendu tel quel (01/01)."""
     f = g.flux
     nom = tr('Pointage du porte-oculaire')
     bureau = G.bureau()
@@ -332,13 +336,13 @@ def porte_oculaire(g, G):
     h, w = im.shape[:2]
     milieu, demi = (w / 2, h / 2), min(w, h) / 2
     c = Cercle(cote, demi, 0.)
-    b = proposition(f, 'po', milieu)
+    b = (lu[0] - milieu[0], lu[1] - milieu[1], lu[2]) if lu else proposition(f, 'po', milieu)
     if b:
         c.proposer(*b)
     curseurs = G.F, G.E, G.GAIN, G.LUM
     avant = tuple(g.get(k) for k in curseurs)
     vu = getattr(f, 'focus_nets', None)
-    vu = vu.get('po') if isinstance(vu, dict) else None         # la ou les methodes le voient net
+    vu = avant[0] if lu else vu.get('po') if isinstance(vu, dict) else None         # la ou les methodes le voient net
     nettetes = [min(900, max(100, vu + d)) for d in (0, 60, 120, -60, -120)] if vu else (640, 740, 840, 440, 540)
     n = 0
     try:
@@ -371,7 +375,7 @@ def porte_oculaire(g, G):
             if boutons != (len(c.points), valide):
                 boutons = len(c.points), valide
                 if valide:
-                    g.ui.msg(PROPOSE if c.propose else tr('Le cercle vert suit-il le bord ? Sinon, ajoute un cinquième point ou clique à droite.'))
+                    g.ui.msg(CERCLE_PO if c.propose else tr('Le cercle vert suit-il le bord ? Sinon, ajoute un cinquième point ou clique à droite.'))
                     g.actions(ok='C’est bon', mesure='Autre netteté', non='Annuler')
                 else:
                     g.ui.msg(aide)
@@ -388,6 +392,8 @@ def porte_oculaire(g, G):
                 n = (n + 1) % len(nettetes)
                 g.put(G.F, nettetes[n])
             if ev == 'ok' and valide:
+                if lu and c.propose:
+                    return lu
                 u, v, r = c.fit
                 g.ui.msg('Points reçus. Je vérifie le bord sur plusieurs images.')
                 g.actions()

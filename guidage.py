@@ -1830,6 +1830,10 @@ class Guide:
                 micro.ouvrir()
                 log('Micro relance')
 
+    def verifier_arret(self):
+        if ARRET.is_set():
+            raise Arret()
+
     def reference_po(self):
         """Premiere reference, « Center Offset » du manuel (p. 13) : le centre est le bord du porte-oculaire,
         mesure sur le capteur. Center Code jamais modifie ; OcalQt n'est pas touche ici."""
@@ -1861,7 +1865,7 @@ class Guide:
                         raise
                     log('Porte-oculaire pas vu au centre attendu', exc)
                     try:
-                        x, y = f.centre = tailles.centre_po(f, log)
+                        x, y = f.centre = tailles.centre_po(f, log, self.verifier_arret)
                         f.regler_tailles()
                         self.passes_po = 6
                         dx, dy, r = self.mo.mesurer_po(self, sys.modules[__name__])
@@ -1888,6 +1892,8 @@ class Guide:
                 self.mo.confirmer_centre_po(self, sys.modules[__name__], r)
                 if tailles.corriger_po(self._centre_po[2]):
                     log('Taille gardée du porte-oculaire corrigée', round(self._centre_po[2], 1))
+                if self.po_a_refaire():
+                    return self.reference_po()
         x, y = decalage
         if max(map(abs, decalage)) > 20 * MO.facteur():        # alerte, plus un blocage (utilisateur, 20/12)
             if not hasattr(self, 'actions'):    # ancien guidage vis par vis : pas de boutons pour repondre
@@ -2533,7 +2539,7 @@ class Guide:
         def stop():
             if ARRET.is_set():
                 raise Arret()
-        texte = ('Le porte-oculaire a changé de place : je relis la taille des miroirs. Ne bouge pas le télescope.' if refaire else
+        texte = ('Le porte-oculaire a changé de place : je relis la taille des miroirs. Ne bouge pas le télescope.' if refaire and not getattr(self.flux, 'po_pointe', False) else
                  'Première fois avec ce télescope : j’apprends la taille des miroirs. Ne bouge pas le télescope.')
         self.ui.msg(texte)
         v = self.centre_valide() or (0, 0)
@@ -2566,6 +2572,31 @@ class Guide:
                 for nom in ('_contextes_ocal', '_pics_ocal', '_bases_ocal'):
                     getattr(self, nom, {}).pop(c, None)
             self.focus_fait -= {'secondaire', 'primaire'}
+        return True
+
+    def po_a_refaire(self):
+        """Nouveau telescope : le cercle mesure est montre une fois, un clic suffit (01/01, un miroir avait ete pris pour lui).
+        Rend True si l'utilisateur l'a refait."""
+        if not isinstance(self, GuideOeil) or not getattr(self, 'tailles_neuves', False) or getattr(self, 'po_confirme', False):
+            return False
+        import pointage
+        f = self.flux
+        lu = (*f.centre, float(self._centre_po[2]))
+        p = pointage.porte_oculaire(self, sys.modules[__name__], lu)
+        if p is None:
+            raise ValueError('Porte-oculaire non pointé : recommence quand tu veux.')
+        self.po_confirme = True
+        log('Porte-oculaire montre a l\'utilisateur', 'confirme' if p == lu else 'refait', [round(v, 1) for v in lu], [round(v, 1) for v in p])
+        if p == lu:
+            return False
+        f.centre, f.rayon_po, f.po_pointe = p[:2], p[2], True
+        f.focus_po = getattr(f, 'focus_net_po', None) or self.get(F)
+        if tailles.lire():                      # miroirs lus avec un mauvais porte-oculaire : relus
+            self.tailles_neuves = False
+            try:
+                self.apprendre_tailles(refaire=True)
+            except tailles.ApprentissageIncomplet as exc:
+                self.a_montrer = [c for c in exc.manquent if c != 'po']
         return True
 
     def pointer_po(self):
