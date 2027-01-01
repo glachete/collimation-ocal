@@ -201,7 +201,7 @@ class Flux:
     def brute(self, delai=3.0):
         """Prochaine trame vraiment nouvelle : le pilote ressert la derniere tant que la pose suivante dure.
         Le bruit du capteur suffit a distinguer deux poses."""
-        t, manquees = time.monotonic(), 0
+        t, manquees, delai = time.monotonic(), 0, MO.patience(delai, 3)
         # Une image manquee ne finit plus la seance (31/12, OCAL 2) : on attend la suivante, sans jamais resservir l'ancienne.
         while (passe := time.monotonic() - t) < delai or 0 < manquees < 3 and passe < 3 * delai:
             ok, im = self.cap.read()

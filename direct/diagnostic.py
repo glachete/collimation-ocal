@@ -8,12 +8,12 @@ from pathlib import Path
 import commun
 import langue
 
-VERSION = '0.1.0-beta.41'
+VERSION = '0.1.0-beta.42'
 EDITION = 'OCAL Autonome EXP4'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('OCAL 3 aux images très lentes : le programme demande maintenant une cadence plus rapide à la caméra. Un arrêt pendant la recherche des bords est aussi corrigé.',
-     'OCAL 3 with very slow images: the program now asks the camera for a faster rate. A crash during the edge search is fixed too.'),
+    ('OCAL aux images très lentes : cadence plus rapide demandée, message si ça reste lent, et réglage enfin validé dans ce cas. Arrêt pendant la recherche des bords corrigé.',
+     'OCAL with very slow images: faster rate requested, a message if it stays slow, and the adjustment can now be validated. Crash during the edge search fixed.'),
     ('Deux tutoriels animés, préparation puis collimation, au premier lancement et dans la page « i ». Tout suit le manuel OCAL.',
      'Two animated tutorials, preparation then collimation, at first launch and on the “i” page. They follow the OCAL manual.'),
     ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',

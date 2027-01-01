@@ -77,6 +77,16 @@ LENTE = .8              # secondes par image : au-dela, la cadence est demandee 
 _cadences = {}          # nom de la camera -> cadence qui a servi, 0 si aucune n'aide : cherchee une seule fois par lancement
 
 
+lente = 0.              # secondes par image quand la camera reste lente malgre tout, sinon 0
+LENTES = ('Les images de l’OCAL arrivent lentement. Branche-le directement sur un autre port USB de l’ordinateur, '
+          'sans rallonge ni hub, puis relance.')
+
+
+def patience(secondes, images):
+    """Delai prevu pour recevoir ce nombre d'images : inchange, sauf avec une camera lente (utilisateur, 01/01)."""
+    return max(secondes, 1.5 * images * lente)
+
+
 def _regler(cap, taille, cadence=0):
     import cv2
     for p, v in ((cv2.CAP_PROP_FPS, cadence),) * bool(cadence) + (
@@ -105,6 +115,7 @@ def ouvrir_video(creer, pilote, taille, camera, log=lambda *a: None):
     """Camera ouverte a sa taille (Windows). Un OCAL 3 donnait une image toutes les 1,6 s (bilans du 31/12) : sans cadence demandee,
     Windows garde celle par defaut de la camera. Elle n'est demandee que si les images sont lentes meme avec une pose courte,
     et l'ouverture habituelle est reprise si cela n'aide pas."""
+    global lente
     cap = creer()
     if not cap.isOpened():
         return cap
@@ -119,10 +130,12 @@ def ouvrir_video(creer, pilote, taille, camera, log=lambda *a: None):
     except Exception as exc:
         log('Cadence non verifiee', type(exc).__name__)
         return cap
+    reste = 0.
     try:
         _duree(cap, taille)                                             # images encore prises avec l'ancienne pose
-        lente = _duree(cap, taille)
-        if lente < LENTE:
+        depart = reste = min(_duree(cap, taille), 3.5)
+        if depart < LENTE:
+            reste = 0.
             return cap
         for cadence in (30, 15, 0):
             cap.release()
@@ -131,12 +144,16 @@ def ouvrir_video(creer, pilote, taille, camera, log=lambda *a: None):
             if not cadence:
                 break
             d = _duree(cap, taille)
-            log('Cadence demandee %d, %.2f s par image au lieu de %.2f' % (cadence, d, lente))
-            if d < .6 * lente:
+            log('Cadence demandee %d, %.2f s par image au lieu de %.2f' % (cadence, d, depart))
+            if d < .6 * depart:
+                reste = d if d >= LENTE else 0.
                 break
         _cadences[camera] = cadence
+        if reste:
+            log('Camera lente, %.2f s par image' % reste)
         return cap
     finally:
+        lente = reste
         try:
             pilote.ecrire('Exposure', pose, auto=mode == 'auto')
         except Exception as exc:

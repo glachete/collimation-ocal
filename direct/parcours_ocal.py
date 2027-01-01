@@ -2,6 +2,8 @@
 from collections import deque
 import numpy as np
 
+import ocal_modele
+
 
 class Stabilite:
     """Une perte ou un mouvement invalide immédiatement la série."""
@@ -15,7 +17,7 @@ class Stabilite:
             self.vues.clear()
             self.debut = None
             return False
-        if self.vues and instant - self.vues[-1][0] > 1.5:
+        if self.vues and instant - self.vues[-1][0] > ocal_modele.patience(1.5, 2):
             self.vues.clear()
             self.debut = None
         # Garder toute la durée, même si les images arrivent très vite.
