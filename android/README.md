@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.32 · bêta
+# Collimation OCAL · Android 0.9.33 · bêta
 
 [English below](#english)
 
@@ -6,7 +6,7 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.32 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.33 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
@@ -48,7 +48,7 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.32 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.33 still needs testing on a phone.
 
 New, same as on PC:
 
