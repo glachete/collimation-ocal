@@ -2781,9 +2781,8 @@ class GuideOeil(Guide):
             n, v = self.decalage_ocalqt(), self.centre_valide()
             self.actions(ok='Prendre %d / %d' % n, non='Arrêter')
             texte = (('Le porte-oculaire est mesuré %s du centre validé. Vérifie que l’OCAL est bien enfoncé. '
-                      'En cas de doute, arrête sans modifier le centre.' % self.ligne_centre[1].replace('.', ',')) if v else
-                     'Aucun centre n’est encore validé. Vérifie que l’OCAL est bien enfoncé avant de prendre le centre mesuré. '
-                     'En cas de doute, arrête.')
+                      'Clique sur Prendre pour changer le centre ; en cas de doute, arrête sans le modifier.' % self.ligne_centre[1].replace('.', ',')) if v else
+                     'Porte-oculaire mesuré, rien à aligner ici. Vérifie que l’OCAL est bien enfoncé, puis clique sur « Prendre %d / %d » pour continuer.' % n)
         if texte in [PHRASES['lecon'+s] for s in ('', '_muette', '_retour', '_reste', '_trop')] or any(
                 texte == PHRASES['lecon_'+n] for n in '123'):
             self.actions(ok='Mesurer', non='Annuler')

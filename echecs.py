@@ -16,7 +16,7 @@ CAUSES = [(genre, re.compile(motif, re.I), cause, essai) for genre, motif, cause
     ('camera', r'absente ou incomplète|fig[ée]e|ne répond pas en direct|ne s.ouvre pas|Lecture USB bloquée|Transition caméra|'
                r'branchement de l OCAL|camera .*introuvable|OCAL introuvable|Camera indisponible|Image (indisponible|invalide)',
      'L’OCAL n’envoie plus d’images.',
-     'Débranche-le, rebranche-le directement sur l’ordinateur, si possible avec un autre câble, puis réessaie.'),
+     'Clique sur Stop, rebranche-le sur une autre prise USB de l’ordinateur, sans rallonge, puis relance le programme. Si rien ne change, essaie un autre câble.'),
     ('lumiere', r'Trop de lumière', 'Il y a trop de lumière.', 'Vise un fond clair moins lumineux, jamais près du Soleil, puis réessaie.'),
     ('lumiere', r'Presque pas de lumière', 'Il n’y a presque pas de lumière.',
      'Éclaire le fond devant le tube : un mur clair ou un écran allumé, bien uniforme. Puis réessaie.'),

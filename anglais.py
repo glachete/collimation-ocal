@@ -215,14 +215,12 @@ TEXTES = [
      'You had entered {} / {}. Which one is right? “This is correct” keeps the OcalQt one.'),
     ('Saisis le bon Center Code dans OcalQt, puis relance Collimation.',
      'Enter the correct Center Code in OcalQt, then restart Collimation.'),
-    ('Aucun centre n’est encore validé. Vérifie que l’OCAL est bien enfoncé avant de prendre le centre mesuré. '
-     'En cas de doute, arrête.',
-     'No center has been confirmed yet. Check that the OCAL is fully inserted before using the measured center. '
-     'If unsure, stop.'),
+    ('Porte-oculaire mesuré, rien à aligner ici. Vérifie que l’OCAL est bien enfoncé, puis clique sur « Prendre {} / {} » pour continuer.',
+     'Focuser measured, nothing to align here. Check that the OCAL is fully inserted, then click “Use {} / {}” to continue.'),
     ('Le porte-oculaire est mesuré {} du centre validé. Vérifie que l’OCAL est bien enfoncé. '
-     'En cas de doute, arrête sans modifier le centre.',
+     'Clique sur Prendre pour changer le centre ; en cas de doute, arrête sans le modifier.',
      'The focuser measures {} away from the confirmed center. Check that the OCAL is fully inserted. '
-     'If unsure, stop without changing the center.'),
+     'Click Use to change the center; if unsure, stop without changing it.'),
     # --- Controle par rotation
     ('Nouveau télescope : je te propose de vérifier le centrage de l’OCAL, en le tournant de quart de tour en quart de tour '
      '(5 mesures).',
@@ -605,8 +603,8 @@ TEXTES = [
     ('Ferme les autres applications caméra, débranche l’OCAL, rebranche-le directement sur l’ordinateur, puis réessaie.',
      'Close other camera apps, unplug the OCAL, plug it back straight into the computer, then try again.'),
     ('L’OCAL n’envoie plus d’images.', 'The OCAL has stopped sending images.'),
-    ('Débranche-le, rebranche-le directement sur l’ordinateur, si possible avec un autre câble, puis réessaie.',
-     'Unplug it, plug it back straight into the computer, with another cable if possible, then try again.'),
+    ('Clique sur Stop, rebranche-le sur une autre prise USB de l’ordinateur, sans rallonge, puis relance le programme. Si rien ne change, essaie un autre câble.',
+     'Click Stop, plug it into a different USB port on the computer, without an extension, then restart the program. If nothing changes, try another cable.'),
     ('Puis réessaie.', 'Then try again.'),
     ('Il y a trop de lumière.', 'There is too much light.'),
     ('Vise un fond clair moins lumineux, jamais près du Soleil, puis réessaie.', 'Aim at a dimmer light background, never near the Sun, then try again.'),
