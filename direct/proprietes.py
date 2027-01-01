@@ -78,7 +78,10 @@ def peripheriques():
         bag = m.BindToStorage(None, None, byref(IPropertyBag._iid_)).QueryInterface(IPropertyBag)
         nom = bag.Read("FriendlyName", VARIANT(), None)
         nom = getattr(nom, "value", nom)
-        filtre = m.BindToObject(None, None, byref(IUnknown._iid_))
+        try:
+            filtre = m.BindToObject(None, None, byref(IUnknown._iid_))
+        except comtypes.COMError as exc:           # OCAL debranche ou rebranche a cet instant (01/01)
+            raise RuntimeError('Camera indisponible pendant le branchement : %s' % nom) from exc
         res.append((i, nom, filtre)); i += 1
     return res
 

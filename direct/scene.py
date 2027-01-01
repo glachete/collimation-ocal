@@ -334,12 +334,12 @@ class Scene:
             if abc and not prepare:
                 v.lettres(vue, s)
             return vue
-        attente = 'Image figée' if numero[0] == 'vue' else 'Dernière image' if self.panneau.boutons.get('pret') else 'Calcul en cours'
+        attente = 'Image figée' if numero[0] == 'vue' else 'Dernière image' if self.panneau.boutons.get('pret') or 'ok' in self.panneau.boutons and not prepare else 'Calcul en cours'
         vues = [('L’OCAL en direct' if vif else attente, vif, dessin, None, 0)]
         if rayon > 0:
             vues.append(('Bord du cercle rouge' if couleur == ROUGE else 'Bord du cercle vert', vif,
                          lambda taille: bords(im, centre, min(taille) / (2 * demi) * 4, taille, rayon, couleur, bord), None, 0))
-        return (numero, centre, rayons, prepare, quel, vif, id(bord)), vues
+        return (numero, centre, rayons, prepare, quel, vif or attente, id(bord)), vues
 
     def zones(self, n):
         """Place des n vues, du panneau et de la barre dans la fenetre."""

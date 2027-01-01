@@ -184,6 +184,9 @@ class Arret(Exception):
     pass
 
 
+DEMARRAGE = 4.          # s laissees a un OCAL branche apres le lancement, avant de l'ouvrir
+
+
 def signaler(events, ev):
     if ev == 'stop':
         ARRET.set()
@@ -2864,9 +2867,8 @@ class GuideOeil(Guide):
             n, v = self.decalage_ocalqt(), self.centre_valide()
             self.actions(ok='Prendre %d / %d' % n, non='Arrêter')
             texte = (('Le porte-oculaire est mesuré %s du centre validé. Vérifie que l’OCAL est bien enfoncé. '
-                      'En cas de doute, arrête sans modifier le centre.' % self.ligne_centre[1].replace('.', ',')) if v else
-                     'Aucun centre n’est encore validé. Vérifie que l’OCAL est bien enfoncé avant de prendre le centre mesuré. '
-                     'En cas de doute, arrête.')
+                      'Clique sur Prendre pour changer le centre ; en cas de doute, arrête sans le modifier.' % self.ligne_centre[1].replace('.', ',')) if v else
+                     'Porte-oculaire mesuré, rien à aligner ici. Vérifie que l’OCAL est bien enfoncé, puis clique sur « Prendre %d / %d » pour continuer.' % n)
         if texte in [PHRASES['lecon'+s] for s in ('', '_muette', '_retour', '_reste', '_trop')] or any(
                 texte == PHRASES['lecon_'+n] for n in '123'):
             self.actions(ok='Mesurer', non='Annuler')
@@ -3045,16 +3047,20 @@ class GuideOeil(Guide):
 
     def telescope_connu(self):
         """Premier lancement : F et D d'abord, la taille des bords en depend. False si on arrete."""
-        dernier = None
+        dernier, absente, vue = None, False, None
         while not ARRET.is_set():
             nom, famille = MO.detecter()
             if nom is None:
+                absente, vue = True, None
                 absent = MO.absent()
                 texte = (absent + ' La recherche continue.' if absent else
                          'Branche un seul OCAL et ferme les autres applications caméra. Détection en cours…')
             elif telescope.renseigne() and CC.attendu(nom) is not None:
                 MO.nom, MO.famille = nom, famille
-                return True
+                vue = vue or time.monotonic()
+                if not absente or time.monotonic() - vue >= DEMARRAGE:
+                    return True
+                texte = 'OCAL détecté, il démarre…'      # branche apres le lancement : ouvert trop tot, il pourrait rester sans image (01/01)
             else:
                 MO.nom, MO.famille = nom, famille
                 texte = 'Indique ton télescope et ton Center Code, en haut à droite, pour commencer.'
