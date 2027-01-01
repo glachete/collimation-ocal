@@ -39,7 +39,7 @@ PHASES = tuple((re.compile(m), nom) for m, nom in (
     (r'Accueil abc$', 'test_abc'), (r'Accueil 123$', 'test_123'), (r'Accueil ok$', 'secondaire'),
     (r'Panneau Le secondaire est réglé', 'primaire'),
     (r'Panneau Contrôle final', 'controle_final'),
-    (r'Reticule pas aligne|Controle final des bords .* False$', 'secondaire')))
+    (r'Controle final des bords .* False$', 'secondaire')))
 RECHERCHE = re.compile(r'(?:Recherche|Balayage initial) (po|secondaire|primaire)\b')
 REFUS = re.compile(r'Refus (po|secondaire|primaire)\b')
 LUMIERES = (
