@@ -15,10 +15,11 @@ APPRIS = ('telescope.json', 'telescopes.json', 'tailles.json', 'vis_collimation.
 REGLAGES = (*APPRIS, 'focus_po.json', 'focus_primaire.json', 'hauteur_secondaire.json', 'dernier_centrage.json', 'rotation.json',
             'reperes.json', 'gestes_ocal.json', 'ocal_modele.json', 'ocalqt.json')
 # Reperes propres a un telescope et a son OCAL : hauteur_secondaire_254-1200.json, _254-1200-ocal2.json (tailles.suffixe)
-PAR_TELESCOPE = re.compile(r'(dernier_centrage|hauteur_secondaire)_\d{1,5}-\d{1,6}(-[\w.]{1,30})?\.json')
+PAR_TELESCOPE = re.compile(r'(dernier_centrage|hauteur_secondaire)_\d{1,5}-\d{1,6}(-[\w.-]{1,40})?\.json')
 PREFERENCES = ('langue', 'info_masquee', 'tutoriel_vu')
 LIENS = ('OCAL Autonome EXP4.lnk', 'Collimation.lnk')
 NUMERO = re.compile(r"^VERSION = '(\d+\.\d+\.\d+)-beta\.(\d+)'", re.M)
+ETAT = 'reprise.json'           # {de, version} pendant la copie : interrompue, elle est finie au lancement suivant
 DUREE = 4.                      # s : la recherche ne retarde jamais l'ouverture plus que cela
 
 
@@ -114,15 +115,29 @@ def ancien(ici):
     return t and (Path(t[1]), t[2])
 
 
+def interrompue(d):
+    """(dossier, version) d'une copie commencee et pas finie, si l'ancien dossier est toujours la. Sinon None."""
+    if not isinstance(d, dict) or not isinstance(d.get('de'), str):
+        return None
+    v = version(Path(d['de']))
+    return (Path(d['de']), v) if v else None
+
+
 def reprendre():
     """Copie les reglages de l'ancienne version. Rend son numero, ou None s'il n'y a rien a reprendre."""
     ici = donnees.DOSSIER.parent
-    if any((donnees.DOSSIER / n).exists() for n in APPRIS):
-        return None
+    etat = donnees.fichier(ETAT)
     try:
-        t = ancien(ici.resolve())
+        t = encours = interrompue(donnees.lire(etat))
+        if t is None:
+            etat.unlink(missing_ok=True)
+            if any((donnees.DOSSIER / n).exists() for n in APPRIS):
+                return None
+            t = ancien(ici.resolve())
         if t is None:
             return None
+        if not encours:
+            donnees.ecrire(etat, {'de': str(t[0]), 'version': t[1]})
         tubes = sorted(f.name for f in (t[0] / 'donnees').iterdir() if PAR_TELESCOPE.fullmatch(f.name))
         for n in (*REGLAGES, *tubes):
             v, f = donnees.lire(t[0] / 'donnees' / n), donnees.fichier(n)
@@ -131,6 +146,7 @@ def reprendre():
         vieilles, p = (donnees.lire(f, {}) for f in (t[0] / 'donnees' / 'preferences.json', donnees.fichier('preferences.json')))
         vieilles = {k: vieilles[k] for k in PREFERENCES if k in vieilles} if isinstance(vieilles, dict) else {}
         donnees.ecrire(donnees.fichier('preferences.json'), {**vieilles, **(p if isinstance(p, dict) else {}), 'repris_de': t[1]})
+        etat.unlink(missing_ok=True)
         return t[1]
     except OSError:
         return None

@@ -66,6 +66,7 @@ HAUTEUR = re.compile(r'Hauteur du secondaire %s px' % N)
 TEST = re.compile(r'Test des vis (abc|123) (appris|annule|stop)')
 FINI = re.compile(r'Panneau Réglage (validé|terminé)')
 REPRISE = 'Recommencer'
+TUBE = re.compile(r'Demarrage ouverture de la camera|Telescope choisi a l')
 
 
 def accord():
@@ -89,6 +90,7 @@ class Bilan:
         self.id, self.debut = uuid.uuid4().hex, horloge()
         self.phases, self.bords, self.comptes, self.noms = [['ouverture', 0.]], {}, Counter(), {'ouverture'}
         self.lumieres, self.gestes, self.vu, self.erreur, self.lieu = [], [], {}, None, ''
+        self.tube = None                # celui de cette tentative, meme si un autre est choisi avant qu'elle soit close
 
     def t(self):
         return round(max(0., self.horloge() - self.debut), 1)
@@ -223,7 +225,7 @@ class Bilan:
         fin = self.t()
         if resultat == 'arretee' and 'secondaire' not in self.noms and self.vu.get('tests'):
             resultat = 'test_seul'
-        t = telescope.lire() if telescope.renseigne() else None
+        t = self.tube or (telescope.lire() if telescope.renseigne() else None)
         etapes = [[n, d, round(f - d, 1)] for (n, d), f in zip(self.phases, [p[1] for p in self.phases[1:]] + [fin])]
         materiel = {k: v for k, v in self.fixe.items() if k not in ('version', 'systeme')}
         if t:
@@ -267,10 +269,13 @@ def noter(texte):
             b = _cours
             if b is None:
                 return
-            if b.fin:
-                if not texte.startswith(REPRISE):
-                    return
-                b = _cours = Bilan(fixe=b.fixe)          # nouvel essai, nouveau numero
+            if texte.startswith(REPRISE):                # nouvel essai, nouveau numero ; le precedent n'est envoye qu'une fois
+                _partir(b.clore('relancee'))
+                b = _cours = Bilan(fixe=b.fixe)
+            elif b.fin:
+                return
+            elif TUBE.match(texte) and telescope.renseigne():
+                b.tube = dict(telescope.lire())
             resultat = b.noter(texte)
             if resultat:
                 _partir(b.clore(resultat))

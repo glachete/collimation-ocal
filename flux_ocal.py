@@ -106,25 +106,13 @@ class Flux:
             self.reels = {k: self.avant.get(n) for k, n in NOMS.items()}
             self.plages = {k: MO.plage_programme(n, self.reels[k]) for k, n in NOMS.items()}
         self.log('OCAL', nom, 'image', self.natif, 'curseurs', {k: self.avant.get(n) for k, n in NOMS.items()})
-        if SY.LINUX:
-            from camera_linux import Capture
-            cap = Capture(self.pilote)
-        else:
-            cap = MO.ouvrir_video(lambda: cv2.VideoCapture(self.pilote.index, cv2.CAP_DSHOW), self.pilote, self.natif, nom, self.log)
-        self.cap = cap
+        self.reprises, self.en_reprise, self.voulus = 0, False, {}
+        self.cap = cap = self._capture(nom)
         if not cap.isOpened():
             self.fermer()
             raise RuntimeError("La caméra de l'OCAL ne répond pas en direct : vérifie le câble USB.")
-        if SY.LINUX:
-            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.natif[0])
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.natif[1])
         try:
-            for nom in ('Exposure', 'Focus'):           # automatismes coupes
-                if self.plages[CP + nom]['auto_possible']:
-                    self.pilote.ecrire(nom)
-            if self.famille == '4' or 'WhiteBalance' in self.avant:
-                self.pilote.ecrire('WhiteBalance', 5000)    # automatique, elle derive 6 s apres chaque reglage
+            self._sans_automatismes()
             t = time.monotonic()
             for _ in range(3):
                 im = self.brute()
@@ -134,6 +122,59 @@ class Flux:
             raise
         self.log('Flux direct ouvert', {k.split('/')[1]: (p['min'], p['max']) for k, p in self.plages.items()})
         return self
+
+    def _capture(self, nom):
+        if SY.LINUX:
+            from camera_linux import Capture
+            cap = Capture(self.pilote)
+            if cap.isOpened():
+                cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.natif[0])
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.natif[1])
+            return cap
+        return MO.ouvrir_video(lambda: cv2.VideoCapture(self.pilote.index, cv2.CAP_DSHOW), self.pilote, self.natif, nom, self.log)
+
+    def _sans_automatismes(self):
+        for nom in ('Exposure', 'Focus'):
+            if self.plages[CP + nom]['auto_possible']:
+                self.pilote.ecrire(nom)
+        if self.famille == '4' or 'WhiteBalance' in self.avant:
+            self.pilote.ecrire('WhiteBalance', 5000)        # automatique, elle derive 6 s apres chaque reglage
+
+    vue, reprises, en_reprise, voulus, avant = None, 0, False, None, None
+
+    def rouvrir(self):
+        """Plus d'images alors que l'ordinateur voit encore l'OCAL : camera rouverte avec les memes curseurs (01/01). Le centre et les
+        references ne changent pas. Deux fois par seance au plus. False : la seance s'arrete, puis repart au retour de l'OCAL (guidage)."""
+        if self.en_reprise or self.reprises >= 2 or not self.avant or self.voulus is None:
+            return False
+        nom, famille = MO.detecter()
+        if nom is None or famille != self.famille:
+            return False
+        self.reprises, self.en_reprise = self.reprises + 1, True
+        self.log('Camera : images perdues, reouverture', self.reprises)
+        try:
+            self.cap.release()
+            from proprietes import Proprietes
+            self.pilote = Proprietes(nom)
+            self.cap = self._capture(nom)
+            if not self.cap.isOpened():
+                return False
+            self._sans_automatismes()
+            for k, v in self.voulus.items():
+                if not self.cap.set(CURSEURS[k], v):
+                    return False
+            self.temoin = None
+            time.sleep(.35)
+            for _ in range(4):
+                self.brute()
+        except Exception as exc:
+            self.log('Camera non rouverte', type(exc).__name__)
+            return False
+        finally:
+            self.en_reprise = False
+        self.log('Camera rouverte, la mesure continue')
+        return True
 
     def fermer(self):
         if self.cap is not None:
@@ -161,15 +202,18 @@ class Flux:
     def put(self, k, v):
         p = self.plages[k]
         v = int(np.clip(round(v), p['min'], p['max']))
+        brut = v
+        if self.famille != '4' and self.reels[k] is not None:
+            brut = MO.vers_camera(NOMS[k], v, self.reels[k])
+        if self.voulus is not None and (self.famille == '4' or self.reels[k] is not None):
+            self.voulus[k] = brut               # remis tels quels si la camera doit etre rouverte
         if self.get(k) == v:
             return
-        brut = v
         if self.famille != '4':
             if self.reels[k] is None:
                 return
-            brut = MO.vers_camera(NOMS[k], v, self.reels[k])
             self.ecrits[k] = brut, v
-        if not self.cap.set(CURSEURS[k], brut):
+        if not self.cap.set(CURSEURS[k], brut) and not self.rouvrir():
             raise RuntimeError('Réglage refusé par la caméra : %s' % k)
         if k == CP + 'Focus':
             time.sleep(.35)             # course de l'objectif
@@ -182,6 +226,7 @@ class Flux:
     def brute(self, delai=3.0):
         """Prochaine trame vraiment nouvelle : le pilote ressert la derniere tant que la pose suivante dure.
         Le bruit du capteur suffit a distinguer deux poses."""
+        demande = delai
         t, manquees, delai = time.monotonic(), 0, MO.patience(delai, 3)
         # Une image manquee ne finit plus la seance (31/12, OCAL 2) : on attend la suivante, sans jamais resservir l'ancienne.
         while (passe := time.monotonic() - t) < delai or 0 < manquees < 3 and passe < 3 * delai:
@@ -199,6 +244,8 @@ class Flux:
                     im = cv2.resize(im, (LARGEUR, self.hauteur), interpolation=cv2.INTER_LINEAR)
                 return im
             time.sleep(.004)
+        if self.rouvrir():
+            return self.brute(demande)
         if manquees:
             raise RuntimeError('Image du capteur absente ou incomplète')
         raise RuntimeError('Image du capteur figée')
