@@ -240,7 +240,7 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     y += 4
     x = L - m
     y += 61 * seul
-    for ev in ('stop', 'mesure', '123', 'abc', 'non', 'ok', 'passer'):     # de droite a gauche, l'action principale a gauche
+    for ev in ('stop', 'mesure', 'rotation', '123', 'abc', 'non', 'ok', 'passer'):     # de droite a gauche, l'action principale a gauche
         if ev not in boutons:
             continue
         t, principal = boutons[ev], ev == 'ok'
@@ -294,7 +294,7 @@ def moulinet(n, t):
 
 
 class Fenetre:
-    """Affiche l'etat et renvoie les clics. clic(ev) recoit 'ok', 'non', 'mesure', 'abc', '123', 'stop', 'info', 'langue' ou 'telescope'."""
+    """Affiche l'etat et renvoie les clics. clic(ev) recoit 'ok', 'non', 'mesure', 'abc', '123', 'rotation', 'stop', 'info', 'langue' ou 'telescope'."""
 
     def __init__(self, root, etapes, clic, demo=False, sous_titre=lambda: ''):
         self.root, self.clic, self.demo, self.sous_titre = root, clic, demo, sous_titre

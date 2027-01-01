@@ -2402,15 +2402,15 @@ class Guide:
                     lecon, releve = TV.Lecon(vis), False
                     self.dire(PHRASES['lecon'])
                 elif (doute and ev == 'ok') or (ev == 'non' and pret and not lecon and araignee is not None):
-                    # retour au secondaire, sans compter un essai
-                    log('Reticule pas aligne : retour au secondaire')
+                    # centre a controler, sans compter un essai
+                    log('Reticule pas aligne : controle du centre')
                     self.montrer_vis([])
                     try:
                         cv2.destroyWindow(fenetre)
                         cv2.waitKey(1)
                     except cv2.error:
                         pass
-                    return 'secondaire'
+                    return self.controler_centre()
                 elif doute and ev == 'non':
                     doute = pret = confirme = vue_a_jour = False
                     ecarts.clear()
@@ -2419,9 +2419,9 @@ class Guide:
                     consigne()
                 elif ev == 'non' and pret and not lecon:
                     doute, pret = True, False
-                    self.actions(ok='Revoir le secondaire', non='Retour')
+                    self.actions(ok='Contrôler le centre', non='Retour')
                     self.ui.msg('Croix penchée : Stop, tourne un peu l’OCAL, puis relance. '
-                                'Croix décalée : reprends le secondaire, pas les vis 1 2 3.')
+                                'Croix décalée : contrôle le centre avant de toucher aux vis.')
                 elif ev == 'non' and lecon:
                     lecon, releve = None, False
                     if test:
@@ -2574,9 +2574,9 @@ class Guide:
                         return 'ok'
                     if tenu != pret and not lecon:
                         if tenu and araignee is not None and araignee > permis:
-                            self.actions(ok='Valider quand même', non='Corriger')
+                            self.actions(ok='Valider quand même', non='Contrôler le centre')
                             self.ui.msg(f'Reflet centré, mais le réticule est à {PO.px(araignee)} px de l’araignée (max {PO.px(permis)}). '
-                                        'Corriger : reprends le secondaire, pas les vis 1 2 3.')
+                                        'Ne touche plus aux vis : contrôle d’abord le centre.')
                         elif tenu:
                             self.actions(ok='Réticule aligné', non='Pas aligné')
                             self.ui.msg('Vérifie le réticule sur l’araignée à gauche, puis confirme.')
@@ -2810,16 +2810,13 @@ class Guide:
             if self.explique:
                 self.dire(PHRASES['explication'], garder=False)
             for essai in range(2):
-                resultat = 'secondaire'
-                while resultat == 'secondaire':         # « Pas aligne » a l'etape 4 : le secondaire est repris
-                    if not self.etapes_1_a_3(strat) or not self.verifier_hauteur():
-                        return
-                    resultat = 'reessai'
-                    while resultat == 'reessai':
-                        resultat = self.regler_primaire()
-                    self.revoir_secondaire = resultat == 'secondaire'
-                    if resultat == 'stop':
-                        return
+                if not self.etapes_1_a_3(strat) or not self.verifier_hauteur():
+                    return
+                resultat = 'reessai'
+                while resultat == 'reessai':
+                    resultat = self.regler_primaire()
+                if resultat == 'stop':
+                    return
                 final = self.controle_final()
                 if final is None:
                     return
@@ -2884,7 +2881,7 @@ NOMMER_ABC = ('Appelle A la vis du secondaire côté porte-oculaire ; B et C son
               'Ne tourne rien et clique sur Mesurer.')
 NOMMER_123 = ('Nomme tes vis 1, 2 et 3 comme tu veux, l’ordre n’a pas d’importance. Garde ensuite les mêmes noms pour le réglage. '
               'Ne tourne rien et clique sur Mesurer.')
-ACCUEIL = {'ok': 'Lancer la collimation', 'abc': 'Test A B C', '123': 'Test 1 2 3'}
+ACCUEIL = {'ok': 'Lancer la collimation', 'abc': 'Test A B C', '123': 'Test 1 2 3', 'rotation': 'Test rotation'}
 
 
 class GuideOeil(Guide):
@@ -3063,7 +3060,7 @@ class GuideOeil(Guide):
 
     def accueil(self, bilan=''):
         """Centrage et mises au point finis (utilisateur, 18/12) : lancer la collimation, ou d'abord le test des vis.
-        Rend 'ok', 'abc', '123' ou 'stop'."""
+        Rend 'ok', 'abc', '123', 'rotation' ou 'stop'."""
         while not self.events.empty():
             log('Evenement ancien ignore', self.events.get_nowait())
         self.actions(**ACCUEIL, pret=True)
@@ -3085,7 +3082,7 @@ class GuideOeil(Guide):
             except queue.Empty:
                 continue
             log('Accueil', ev)
-            if ev in ('ok', 'abc', '123'):
+            if ev in ('ok', 'abc', '123', 'rotation'):
                 if telescope.cle() != getattr(self, 'cle_seance', telescope.cle()):     # centre et mises au point faits pour l'autre
                     self.ui.msg('Télescope changé : ferme avec Stop et relance Collimation.')
                     continue
@@ -3118,12 +3115,70 @@ class GuideOeil(Guide):
         self.montrer_vis([])
         self.ui.msg('Centrage et mises au point en cours. Ne touche ni au télescope ni à l’OCAL : rien à aligner.')
 
-    def controle_rotation(self):
-        """Centrage de l'OCAL par rotation, propose une fois par telescope (utilisateur, 18/12). Rien n'est corrige.
-        Rend True si l'OCAL a ete touche."""
-        if not isinstance(self.flux, FX.Flux) or RT.fait():
+    def centre_bouge(self):
+        """Porte-oculaire relu en cours de seance : de combien de px il a quitte le centre verrouille. None si son bord a ete
+        montre a la main ou n'est plus lu. Simple controle : le centre de la seance ne change jamais."""
+        f = self.flux
+        if getattr(f, 'po_pointe', False):
+            return None
+        centre, verrou, po = f.centre, f.centre_verrouille, getattr(self, '_centre_po', None)
+        f._verrouille = False
+        try:
+            (x, y), _, _ = self.mesurer_position(centre)
+            return float(np.hypot(x - centre[0], y - centre[1]))
+        except ValueError as exc:
+            log('Centre illisible au controle', exc)
+            return None
+        finally:
+            f.centre, f._verrouille, self._centre_po = centre, verrou, po
+
+    TUBE = 'C’est donc sans doute le tube : araignée ou primaire décentré. Tu peux valider quand même.'
+
+    def controler_centre(self):
+        """Reflet centre mais reticule decale : le centre d'abord (manuel p. 10 et 13), puis un defaut du tube (p. 14). Jamais
+        le secondaire, que le manuel ne cite pas pour le reticule. 'stop' ou 'reessai'."""
+        self.actions()
+        self.montrer_vis([])
+        self.ui.msg('Je contrôle le centre. Ne touche à rien.')
+        e, tol = self.centre_bouge(), telescope.marges()['position']
+        log('Controle du centre', 'illisible' if e is None else round(e, 1))
+        if e is None:
+            texte = ('Je ne peux pas relire le porte-oculaire. Vérifie que l’OCAL est vissé à fond et que ton Center Code est le bon. '
+                     'Si oui, c’est sans doute le tube : araignée ou primaire décentré. Tu peux valider quand même.')
+        elif e > tol:
+            texte = (f'L’OCAL a bougé de {PO.px(e)} px (max {PO.px(tol)}). Visse-le à fond, bloque-le, puis ferme avec Stop et relance Collimation.')
+        else:
+            texte = f'Le centre n’a pas bougé ({PO.px(e)} px). Vérifie aussi ton Center Code. ' + self.TUBE
+        self.ui.msg(texte)
+        self.actions(ok='Retour')
+        return 'stop' if self.attendre(('ok', 'stop'), rappel=float('inf')) == 'stop' else 'reessai'
+
+    def rotation_demandee(self):
+        """Test de rotation lance depuis « Prêt ». Rend le texte a afficher ensuite, ou None s'il faut relancer le programme."""
+        try:
+            touche = self.controle_rotation(demande=True)
+        except ValueError as exc:
+            log('Controle par rotation impossible', exc)
+            return 'Test impossible : bord du porte-oculaire illisible. '
+        if touche is None:
+            return 'Test impossible : porte-oculaire montré à la main, son bord n’est pas lu tout seul. '
+        if not touche:
+            return ''
+        self.actions()
+        self.ui.msg('Je contrôle le centre. Ne touche à rien.')
+        e = self.centre_bouge()
+        log('Centre apres rotation', e)
+        return None if e is None or e > RT.FERMETURE else 'L’OCAL est revenu à sa place. '
+
+    def controle_rotation(self, demande=False):
+        """Centrage de l'OCAL par rotation, propose une fois par telescope (utilisateur, 18/12), ou lance depuis « Prêt » (demande).
+        Rien n'est corrige. Rend True si l'OCAL a ete touche, None si le porte-oculaire a ete montre a la main."""
+        if not isinstance(self.flux, FX.Flux) or not demande and RT.fait():
             return False
-        if TV.TroisVis('secondaire').appris:        # vis deja apprises : ce telescope n'est pas nouveau (utilisateur, 19/12)
+        if getattr(self.flux, 'po_pointe', False):      # dit avant de proposer un test impossible (01/01)
+            log('Controle par rotation impossible : porte-oculaire pointe a la main')
+            return None
+        if not demande and TV.TroisVis('secondaire').appris:        # vis deja apprises : ce telescope n'est pas nouveau (utilisateur, 19/12)
             return False
 
         def demander(texte, ok, non=None):
@@ -3134,14 +3189,12 @@ class GuideOeil(Guide):
                 raise Arret()
             return rep == 'ok'
 
-        if not demander('Nouveau télescope : je te propose de vérifier le centrage de l’OCAL, en le tournant de quart de tour '
+        if not demande and not demander('Nouveau télescope : je te propose de vérifier le centrage de l’OCAL, en le tournant de quart de tour '
                         'en quart de tour (5 mesures). Ce contrôle est facultatif.', 'Faire le test', 'Plus tard'):
             log('Controle par rotation remis a plus tard')
             return False
         f, depart = self.flux, self.flux.centre
-        if getattr(f, 'po_pointe', False):
-            log('Controle par rotation impossible : porte-oculaire pointe a la main')
-            return False
+        verrou, po, f._verrouille = getattr(f, 'centre_verrouille', False), getattr(self, '_centre_po', None), False
         touche = False
         trois = 'Trois essais refusés. Ce contrôle est facultatif : tu peux le passer. '
         normale = 'Remets l’OCAL dans sa position normale, bien enfoncé et serré.'
@@ -3202,7 +3255,7 @@ class GuideOeil(Guide):
                 if not demander(RT.phrase(b), 'Refaire', 'Continuer'):
                     return True
         finally:
-            f.centre = depart
+            f.centre, f._verrouille, self._centre_po = depart, verrou, po
             log('Fin du controle par rotation, OCAL touche', touche)
 
     def mesurer_position(self, depart):
@@ -3222,7 +3275,17 @@ class GuideOeil(Guide):
 
     def tests_vis(self, choix):
         """Tests demandes depuis l'accueil ; les trois references de la seance sont deja faites et restent valables."""
-        while choix in ('abc', '123'):
+        while choix in ('abc', '123', 'rotation'):
+            if choix == 'rotation':
+                dit = self.rotation_demandee()
+                if dit is None:                 # centre verrouille faux desormais : rien ne se regle avant de relancer
+                    self.ui.msg('L’OCAL n’est pas revenu à sa place. Visse-le à fond, bloque-le, puis ferme avec Stop et relance Collimation.')
+                    self.actions()
+                    self.attendre(('stop',), rappel=float('inf'))
+                    return False
+                choix = self.accueil(dit and dit + ('Tu peux lancer la collimation.' if TV.TroisVis('secondaire').appris else
+                                                    'Fais d’abord le test A B C, une fois pour ce télescope.'))
+                continue
             if self.en_direct():
                 resultat = self.tester_vis('secondaire' if choix == 'abc' else 'primaire')
             elif choix == 'abc':
@@ -3664,17 +3727,12 @@ class GuideOeil(Guide):
                 np.max(np.abs(np.subtract(lu[c], avant[c]))) <= IMMOBILE for c in lu)
             self._controle_avant = lu
             self.tableau(d, b)
-            revoir, self.revoir_secondaire = getattr(self, 'revoir_secondaire', False), False
             self.finition = False
             self.passable = len(m) == 2                          # sans mesure des deux bords, rien a laisser
-            if revoir:
-                self.laisses = set()
             if passer and len(m) == 2:
                 self.laisser(d, b)
             ok = PO.bords_ok(*PO.sans(d, b, getattr(self, 'laisses', ())), telescope.marges())
-            if revoir and len(m) == 2:                            # deja dans la tolerance, mais le reticule ne suit pas l'araignee
-                phrase, self.finition = 'oeil_encore', True
-            elif ok and self.corriger_hauteur(d, b):
+            if ok and self.corriger_hauteur(d, b):
                 phrase = 'oeil_encore'
             elif ok and self.affiner(d, b):
                 phrase = 'oeil_encore'

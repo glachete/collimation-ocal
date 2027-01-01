@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.35'
-VERSION = '0.1.0-beta.49'
+ANDROID = '0.9.36'
+VERSION = '0.1.0-beta.50'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('Test de rotation de l’OCAL facultatif, tu peux le passer. Après un geste trop court, il dit ce qui reste à tourner, au lieu de redemander un quart de tour (PC et Android).',
-     'The OCAL rotation test is optional, you can skip it. After too small a turn, it says how much is left instead of asking for another quarter turn (PC and Android).'),
+    ('Réticule décalé alors que le reflet est bon : plus de renvoi au secondaire. Le programme contrôle le centre, puis dit si le tube est sans doute en cause (PC et Android).',
+     'Crosshair off while the reflection is good: no more return to the secondary. The program checks the center, then says if the tube is probably the cause (PC and Android).'),
+    ('Bouton « Test rotation » à « Prêt » : le test de rotation de l’OCAL se lance quand tu veux. S’il est impossible, le programme dit pourquoi (PC et Android).',
+     '“Rotation test” button at “Ready”: run the OCAL rotation test whenever you want. If it is not possible, the program says why (PC and Android).'),
+    ('Lumière qui change pendant la séance : le programme le dit, met la mesure en pause et reprend tout seul (PC et Android).',
+     'Light changing during the session: the program says so, pauses the measurement and resumes by itself (PC and Android).'),
     ('PC direct : « Signaler un problème » peut joindre jusqu’à trois images de l’OCAL sans perte. Tu les vois d’abord, rien ne part sans ton accord.',
      'PC direct: “Report a problem” can attach up to three lossless OCAL images. You see them first, nothing is sent without your consent.'),
-    ('Nouvelle version dans un nouveau dossier : tes réglages (télescopes, vis, Center Code) sont repris tout seuls de l’ancienne, qui n’est pas modifiée.',
-     'New version in a new folder: your settings (telescopes, screws, Center Code) are taken from the old one automatically. The old folder is not changed.'),
-    ('Trois lignes en direct pendant la séance, sur PC direct et Android : ce que le programme mesure, ce qu’il voit et ses doutes.',
-     'Three live lines during the session, on PC direct and Android: what the program measures, what it sees and its doubts.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
