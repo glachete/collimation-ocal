@@ -1,15 +1,14 @@
-﻿Collimation OCAL, version directe EXP4 : Windows, Linux et Mac
-===============================================================
+﻿Collimation OCAL, version directe : Windows, Linux et Mac
+=========================================================
 Version à l’essai. Elle lit l’OCAL sans passer par OcalQt.
-Essayée sous Windows avec un seul OCAL (4.1), sans réglage complet : vérifie toujours que les cercles
-suivent les bords avant de toucher une vis.
-La version habituelle, avec OcalQt, reste disponible. Garde-la.
+Réglage complet réussi sous Windows avec un OCAL 4.1 sur un Newton 356/1650. Jamais essayée
+sous Linux ni sur Mac. Vérifie toujours que les cercles suivent les bords avant de toucher une vis.
 Ferme OcalQt et tout logiciel qui utilise la caméra. Jamais vers le Soleil.
 
 WINDOWS 10 ou 11
 Il faut Python 3.11 ou plus récent, 64 bits (python.org).
 Décompresse tout le ZIP, puis double-clique Lancer-Autonome.cmd.
-Installer-Autonome.cmd crée un raccourci sur le bureau.
+Installer-Autonome.cmd crée le raccourci « OCAL Autonome EXP4 » sur le bureau.
 
 LINUX (Ubuntu, Debian)
 Décompresse tout le ZIP, ouvre un terminal dans le dossier et tape :
@@ -31,16 +30,28 @@ Suivant, Précédent ou Passer. Pour les revoir : page « i », en haut.
 PREMIER ESSAI
 1. OCAL au foyer, sans correcteur, tube vers un fond clair uniforme.
 2. Écris la focale, le diamètre et le Center Code de ton OCAL.
-3. Ne bouge pas le télescope : le programme cherche les trois bords.
+3. L’image de l’OCAL s’affiche en direct. Joue un peu sur A, B et C jusqu’à voir
+   le primaire en entier, puis clique sur « Rechercher ».
+4. Ne bouge plus le télescope : le programme cherche les trois bords.
    Porte-oculaire et secondaire en vert, primaire en rouge, reflet de l’OCAL en bleu.
-4. Pour chaque bord, trois méthodes se suivent. Deux d’accord : le bord est retenu.
+   Le cercle du porte-oculaire t’est montré une fois par télescope : tu le valides s’il
+   suit le bord, ou tu cliques quatre points.
+5. Pour chaque bord, trois méthodes se suivent. Deux d’accord : le bord est retenu.
    Sinon, un second essai se lance seul, avec de nouvelles images. Compte environ une minute de plus.
    Une seule : son cercle t’est montré, tu valides ou tu cliques le bord.
    Aucune : tu cliques quatre points sur le bord.
    Maintiens le clic pour déplacer un point finement. Clique dessus pour le reprendre.
    Clic droit pour en enlever un. Une fois validé, le bord est gardé.
    Bord difficile à voir : place une feuille blanche derrière le secondaire, sans toucher au miroir ni aux vis.
-5. À « Prêt », vérifie les cercles, puis suis les étapes.
+6. Nouveau télescope : un contrôle du centrage de l’OCAL est proposé. Tourne-le d’un quart
+   de tour à chaque mesure, sens horaire. « Plus tard » le repropose. Rien n’est corrigé.
+7. À « Prêt », vérifie les cercles, puis fais une fois par télescope Test A B C et Test 1 2 3.
+   A est la vis du secondaire côté porte-oculaire ; B et C sont les deux autres, dans
+   l’ordre que tu veux. Au primaire, 1, 2 et 3 sont libres. Garde ces noms pour le réglage.
+8. Lance la collimation et suis les étapes. Contrôle le résultat final sur une étoile.
+
+Pendant la séance, trois lignes disent ce que le programme mesure, ce qu’il voit et s’il a
+un doute (en orange).
 
 Molette sur l’image : zoom. Double-clic : retour au cadrage initial. Passe la souris
 sur l’image pour le bouton plein écran (F11, Échap pour quitter).
