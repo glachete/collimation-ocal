@@ -73,6 +73,76 @@ def absent():
             'Branche l’OCAL directement sur l’ordinateur. S’il l’est déjà, essaie un autre câble USB, qui transmet les données.')
 
 
+LENTE = .8              # secondes par image : au-dela, la cadence est demandee a la camera
+_cadences = {}          # nom de la camera -> cadence qui a servi, 0 si aucune n'aide : cherchee une seule fois par lancement
+
+
+def _regler(cap, taille, cadence=0):
+    import cv2
+    for p, v in ((cv2.CAP_PROP_FPS, cadence),) * bool(cadence) + (
+            (cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG')), (cv2.CAP_PROP_FRAME_WIDTH, taille[0]), (cv2.CAP_PROP_FRAME_HEIGHT, taille[1])):
+        cap.set(p, v)
+
+
+def _duree(cap, taille, n=3, delai=7.):
+    """Secondes entre deux images vraiment nouvelles ; infini si elles n'arrivent pas ou pas a la bonne taille."""
+    import time
+    import numpy as np
+    avant, t, fin = None, [], time.monotonic() + delai
+    while len(t) < n and time.monotonic() < fin:
+        ok, im = cap.read()
+        if not ok or im is None or im.shape[:2] != (taille[1], taille[0]):
+            time.sleep(.02)
+            continue
+        vu = im[::20, ::20].copy()
+        if avant is None or not np.array_equal(vu, avant):
+            t.append(time.monotonic())
+            avant = vu
+    return (t[-1] - t[0]) / (n - 1) if len(t) == n else float('inf')
+
+
+def ouvrir_video(creer, pilote, taille, camera, log=lambda *a: None):
+    """Camera ouverte a sa taille (Windows). Un OCAL 3 donnait une image toutes les 1,6 s (bilans du 31/12) : sans cadence demandee,
+    Windows garde celle par defaut de la camera. Elle n'est demandee que si les images sont lentes meme avec une pose courte,
+    et l'ouverture habituelle est reprise si cela n'aide pas."""
+    cap = creer()
+    if not cap.isOpened():
+        return cap
+    connue = _cadences.get(camera)
+    _regler(cap, taille, connue or 0)
+    if connue is not None or _duree(cap, taille) < LENTE:
+        return cap
+    try:
+        pose, mode = pilote.lire('Exposure')
+        p = pilote.plage('Exposure')
+        pilote.ecrire('Exposure', min(max(-6, p['min']), p['max']))      # une pose longue suffit a ralentir les images
+    except Exception as exc:
+        log('Cadence non verifiee', type(exc).__name__)
+        return cap
+    try:
+        _duree(cap, taille)                                             # images encore prises avec l'ancienne pose
+        lente = _duree(cap, taille)
+        if lente < LENTE:
+            return cap
+        for cadence in (30, 15, 0):
+            cap.release()
+            cap = creer()
+            _regler(cap, taille, cadence)
+            if not cadence:
+                break
+            d = _duree(cap, taille)
+            log('Cadence demandee %d, %.2f s par image au lieu de %.2f' % (cadence, d, lente))
+            if d < .6 * lente:
+                break
+        _cadences[camera] = cadence
+        return cap
+    finally:
+        try:
+            pilote.ecrire('Exposure', pose, auto=mode == 'auto')
+        except Exception as exc:
+            log('Cadence : pose non rendue', type(exc).__name__)
+
+
 def actualiser():
     global nom, famille
     n, famille = detecter()

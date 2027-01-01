@@ -8,30 +8,32 @@ from pathlib import Path
 import langue
 
 ANDROID = '0.9.31'
-VERSION = '0.1.0-beta.40'
+VERSION = '0.1.0-beta.41'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('OCAL 3 aux images très lentes : le programme demande maintenant une cadence plus rapide à la caméra. Un arrêt pendant la recherche des bords est aussi corrigé.',
+     'OCAL 3 with very slow images: the program now asks the camera for a faster rate. A crash during the edge search is fixed too.'),
     ('Deux tutoriels animés, préparation puis collimation, au premier lancement et dans la page « i » (PC direct et Android). Tout suit le manuel OCAL.',
      'Two animated tutorials, preparation then collimation, at first launch and on the “i” page (PC direct and Android). They follow the OCAL manual.'),
     ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',
      'Something went wrong during a session? The program gives the cause when it knows it, what to change, and offers “Try again” or “Report a problem”.'),
     ('Même bord lu pour le secondaire et le primaire : c’est dit avant de toucher aux vis. Hauteur : « à monter » ou « à descendre ». Test A B C : A est la vis côté porte-oculaire.',
      'Same edge read for the secondary and the primary: you are told before touching any screw. Height: “to raise” or “to lower”. Test A B C: A is the screw on the focuser side.'),
-    ('La nuit, reflet de l’OCAL non vu : le programme monte la lumière au lieu de la baisser, puis demande d’éclairer devant le tube si ça ne suffit pas.',
-     'At night, OCAL reflection not seen: the program now raises the light instead of lowering it, then asks for a light in front of the tube if that is not enough.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
 BORD = re.compile(r'Étapes OCAL (po|secondaire|primaire) focus (\d{1,4}) expo (-?\d{1,2}) GD HB R \[\s*' +
                   r'\s+'.join([NUM]*3) + r'\s*\]')
 VIS = re.compile(r'Vis en direct (secondaire|primaire) ([ABC123]) \[[^]]{1,90}\] tremblement (\d{1,3}\.\d) derive (\d{1,3}\.\d) px')
-ERREURS = {'ValueError','RuntimeError','ImportError','ModuleNotFoundError','OSError','PermissionError','TimeoutError','TypeError','KeyError'}
+ERREURS = {'ValueError','RuntimeError','ImportError','ModuleNotFoundError','OSError','PermissionError','TimeoutError','TypeError','KeyError',
+           'ZeroDivisionError','IndexError','AttributeError'}
 
 MATERIEL = re.compile(r'Materiel version (\d+\.\d+\.\d+(?:-beta\.\d+)?) ocal ([234]|auto) reconnu ([234]|non) focale (\d{2,5}) '
                       r'diametre (\d{2,4}) ecran (\d{3,5})x(\d{3,5}) cameras \[([A-Za-z0-9 .,-]{0,200})\]')
 CAMERA = re.compile(r'(?i)(oca|usb camera|usb2|4k|hd |mg-)[a-z0-9 .-]{0,30}')   # noms generiques ; un nom personnel n'est jamais repris
 IMAGE = re.compile(r'OCAL .{1,40} image \((\d{3,5}), (\d{3,5})\) curseurs ')
 CURSEUR = re.compile(r"'Camera Parameters/(Gain|Exposure|Brightness|Focus)': (?:(None)|\{'min': (-?\d{1,6}), 'max': (-?\d{1,6}))")
+ARRET = re.compile(r'Lieu de l arret ([a-z_]{2,30}\.py) ligne (\d{1,5}), ([a-z_0-9]{1,40})')
 LIEU = re.compile(r'\s*File ".*?([a-z_]{2,30}\.py)", line (\d{1,5}), in ([a-z_]{1,40}|<module>)\s*$')
 DERNIERS = 6
 DEMARRAGE = ('saisie du telescope', 'ouverture de la fenetre OCAL', 'lecture des reglages', 'ouverture de la camera', 'camera ouverte')
@@ -62,6 +64,14 @@ def materiel(version, choix, reconnu, focale, diametre, ecran, cameras):
 
 def du_programme(nom):
     return (ICI / nom).exists()
+
+
+def lieu_arret(exc):
+    """Ligne de journal : le dernier endroit du programme traverse par l'erreur, jamais un chemin ni un texte de l'ordinateur."""
+    import traceback
+    vus = [(Path(f.filename).name, f.lineno, f.name) for f in traceback.extract_tb(exc.__traceback__)]
+    vus = [v for v in vus if re.fullmatch(r'[a-z_]{2,30}\.py', v[0]) and du_programme(v[0]) and re.fullmatch('[a-z_0-9]{1,40}', v[2])]
+    return 'Lieu de l arret ' + ('%s ligne %d, %s' % vus[-1] if vus else 'inconnu')
 
 
 def resume(lignes):
@@ -97,6 +107,9 @@ def resume(lignes):
             s['etat_fin'] = 'erreur'
         elif texte in ('Camera liberee par Stop', 'OcalQt ferme avec Stop', 'Session terminee') and s['etat_fin'] != 'erreur':
             s['etat_fin'] = 'arrete'
+        a = ARRET.fullmatch(texte)
+        if a and du_programme(a[1]):
+            s['lieu_erreur'] = '%s ligne %s, %s' % a.groups()
         b = BORD.fullmatch(texte)
         v = VIS.fullmatch(texte)
         m, i = MATERIEL.fullmatch(texte), IMAGE.match(texte)

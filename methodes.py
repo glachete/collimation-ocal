@@ -447,7 +447,7 @@ def choisir(pile, candidats, prevu=None, seule=False):
                         note -= max(0., ecart(a, b) - 25) / 12
                 if p:                                             # un disque plus franc à l'intérieur : c'est lui, le primaire
                     dedans = max((b['raideur'] for b in G if b['signe'] < 0 and b['r'] < .95 * p['r']), default=0.)
-                    note -= 8 * max(0., np.log2(max(dedans, 1e-6) / p['raideur']) - 1)
+                    note -= 8 * max(0., np.log2(max(dedans, 1e-6) / max(p['raideur'], 1e-9)) - 1)
                     if s and s['raideur'] < .1 * p['raideur']:    # trop peu marqué : mieux vaut « non vu » qu'un mauvais bord
                         note -= 12
                 else:

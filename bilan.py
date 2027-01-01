@@ -88,7 +88,7 @@ class Bilan:
         self.horloge, self.fixe, self.fin = horloge, dict(fixe or {}), False
         self.id, self.debut = uuid.uuid4().hex, horloge()
         self.phases, self.bords, self.comptes, self.noms = [['ouverture', 0.]], {}, Counter(), {'ouverture'}
-        self.lumieres, self.gestes, self.vu, self.erreur = [], [], {}, None
+        self.lumieres, self.gestes, self.vu, self.erreur, self.lieu = [], [], {}, None, ''
 
     def t(self):
         return round(max(0., self.horloge() - self.debut), 1)
@@ -140,8 +140,13 @@ class Bilan:
         self.mesures(texte)
         if FINI.match(texte):
             return 'terminee' if FINI.match(texte)[1] == 'validé' else 'terminee_avec_reserves'
+        m = diagnostic.ARRET.fullmatch(texte)
+        if m and diagnostic.du_programme(m[1]):
+            self.lieu = '%s ligne %s, %s' % m.groups()
         if texte.startswith('Arret ') and texte != 'Arret demande':
             self.erreur = {'type': 'arret_du_programme'}
+            if self.lieu:
+                self.erreur['lieu'] = self.lieu
             if langue.connu(texte[6:]):                 # une phrase du programme, jamais un texte de l'ordinateur
                 self.erreur['message'] = texte[6:].strip()
             return 'erreur'
