@@ -513,6 +513,49 @@ def plage_utile(t):
     return max(bas) - 80 if bas else None, min(haut) + 80 if haut else None
 
 
+ECART_LUMIERE = 1.4         # en dessous, le soir qui tombe ou un nuage : la recherche s'en arrange
+
+
+class LumiereInstable(ValueError):
+    """La lumiere a coupe ou change pendant une recherche : ce qui n'a pas ete vu ne prouve rien."""
+
+
+def lumiere_changee(flux):
+    """Fond clair relu aux reglages du depart. Rend son niveau s'il a franchement change, sinon None."""
+    repere = getattr(flux, 'repere_lumiere', None)
+    if not repere:
+        return None
+    from flux_ocal import CP
+    for nom, v in zip(('Gain', 'Brightness', 'Exposure'), (repere[0][1], repere[0][2], repere[0][0])):
+        flux.put(CP + nom, v)
+    n = flux.niveau()
+    return n if franche(n, repere[1]) else None
+
+
+def franche(n, avant):
+    return not avant / ECART_LUMIERE <= n <= avant * ECART_LUMIERE or n >= 253 > 250 >= avant
+
+
+def attendre_lumiere(flux, stop, dire, log, heure=time.monotonic):
+    """Pause jusqu'a une lumiere utilisable : revenue comme avant, ou stable autrement. Presque noire, deux minutes lui sont laissees."""
+    avant = flux.repere_lumiere[1]
+    log('Lumiere changee pendant la recherche, pause', round(avant))
+    dire('La lumière a changé. Ne touche à rien : je reprends dès qu’elle est stable.')
+    debut, vus = heure(), []
+    while True:
+        stop()
+        n, t = flux.niveau(), heure()
+        vus.append((t, n))
+        recents = [v for u, v in vus if t - u <= 6]
+        stable = max(recents) <= 1.15 * min(recents) + 2
+        if stable and t - debut >= 3 and not franche(n, avant) and all(not franche(v, avant) for u, v in vus if t - u <= 3):
+            break
+        if stable and t - debut >= 6 and (n >= 25 or t - debut > 120):
+            break
+        time.sleep(.2)
+    log('Lumiere stable, reprise', round(n))
+
+
 def balayer(flux, stop, progression=lambda fait: None, pile=None, plage=(None, None)):
     """Images de toutes les mises au point, du plus pres au plus loin, fusionnees pour la recherche des bords.
     pile, plage : second essai, seules les mises au point utiles sont reprises, avec la lumiere du moment."""
@@ -554,13 +597,20 @@ def balayer(flux, stop, progression=lambda fait: None, pile=None, plage=(None, N
     return pile
 
 
-def apprendre(flux, centre, stop, log, progression=lambda fait: None):
+def apprendre(flux, centre, stop, log, progression=lambda fait: None, dire=lambda texte: None):
     """Un balayage, puis trois methodes par bord, chacune dans son ordre (trois_methodes.py, utilisateur, 25/12).
     Un bord que deux methodes ne confirment pas n'est pas devine : ApprentissageIncomplet dit lesquels montrer a la main."""
     import trois_methodes as TM
     pile = getattr(flux, 'pile_bords', None)            # porte-oculaire montre entre-temps : memes images
     if pile is None:
-        pile = flux.pile_bords = balayer(flux, stop, lambda fait: progression(.75 * fait))
+        for _ in range(3):
+            pile = flux.pile_bords = balayer(flux, stop, lambda fait: progression(.75 * fait))
+            if lumiere_changee(flux) is None:
+                break
+            attendre_lumiere(flux, stop, dire, log)         # images prises sous deux lumieres : toutes reprises
+        else:
+            flux.pile_bords = None
+            raise LumiereInstable('La lumière a changé pendant la mesure.')
     ox, oy = pile.origine
     montre = getattr(flux, 'po_pointe', False) or getattr(flux, 'centre_verrouille', False)
     po = [flux.centre[0] - ox, flux.centre[1] - oy, flux.rayon_po, 0] if montre and getattr(flux, 'rayon_po', None) else None

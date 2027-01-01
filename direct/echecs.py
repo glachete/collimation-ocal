@@ -21,7 +21,7 @@ CAUSES = [(genre, re.compile(motif, re.I), cause, essai) for genre, motif, cause
     ('lumiere', r'Trop de lumière', 'Il y a trop de lumière.', 'Vise un fond clair moins lumineux, jamais près du Soleil, puis réessaie.'),
     ('lumiere', r'Presque pas de lumière', 'Il n’y a presque pas de lumière.',
      'Éclaire le fond devant le tube : un mur clair ou un écran allumé, bien uniforme. Puis réessaie.'),
-    ('lumiere', r'Comparaison des expositions|Contour sensible à la lumière', 'La lumière a changé pendant la mesure.',
+    ('lumiere', r'La lumière a changé|Comparaison des expositions|Contour sensible à la lumière', 'La lumière a changé pendant la mesure.',
      'Attends une lumière stable, avec un fond clair bien uniforme, puis réessaie.'),
     ('centre', r'Référence du centre modifiée|Centre modifié|Référence de séance|Référence différente|Orientation ou référence absente|Cadrage modifié',
      'Le centre ne correspond plus à celui du début de la séance.', 'Vérifie que l’OCAL est bien serré, sans jeu, puis réessaie.'),

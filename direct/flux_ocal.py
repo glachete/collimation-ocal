@@ -271,6 +271,7 @@ class Flux:
             n = self.niveau()
             if GARDE[0] <= n <= GARDE[1]:
                 self.log('Lumiere : pose validee gardee', validee, 'fond clair %.0f/255' % n)
+                self.repere_lumiere = (validee, self.get(GAIN), self.lum), n      # relu si un bord n'est pas trouve (tailles.py)
                 return validee
         essais = {}
         e = self.get(E)
@@ -304,6 +305,7 @@ class Flux:
                  {k: round(v) for k, v in sorted(essais.items())})
         if n >= BRULE:
             raise ValueError('Trop de lumière, même avec la pose la plus courte. Ne vise jamais près du Soleil.')
+        self.repere_lumiere = (e, self.get(GAIN), self.lum), n
         if n < 25:
             raise BordAbsent('Presque pas de lumière, même avec tous les curseurs au maximum.')
         return e

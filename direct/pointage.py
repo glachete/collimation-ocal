@@ -286,18 +286,6 @@ def choisir(g, G, cible, po, initial, ancien=None):
     raise G.Arret()
 
 
-def eclaircir(im):
-    """Affichage seulement : le bord du porte-oculaire est souvent sombre sur sombre. Aucune mesure sur cette image.
-    Le fond reste sombre, sinon son bruit couvre tout de bandes vertes ; les zones claires sont comprimees, jamais brulees (01/01)."""
-    im = cv2.blur(im, (5, 5))
-    vue = im[::8, ::8].astype(float)
-    noir = np.minimum(30., np.percentile(vue, 40, axis=(0, 1)))                # par couleur : pas de voile vert
-    demi = max(14., float(np.percentile((vue - noir).max(axis=2), 85)))      # ce niveau sort a mi-hauteur
-    v = np.clip(np.arange(256)[:, None] - noir, 0, None) / demi
-    fin = (255 - noir) / demi
-    return cv2.LUT(im, (255 * v / (v + 1) * (fin + 1) / fin).astype('u1')[None])
-
-
 def affiner_po(g, G, montre):
     """Le vrai bord tout pres du cercle montre (3 % au plus), a sa mise au point nette ; sinon le cercle montre, tel quel.
     Montre a la main sur une image un peu floue, il etait 2 % trop grand (utilisateur, 25/12)."""
@@ -368,8 +356,7 @@ def porte_oculaire(g, G, lu=None):
     nettetes = [min(900, max(100, vu + d)) for d in (0, 60, 120, -60, -120)] if vu else (640, 740, 840, 440, 540)
     n, aide_rapport = 0, SUIVI.deja('po')
     try:
-        f.base()
-        g.put(G.E, min(g.get(G.E) + 1, f.plages[G.E]['max']))
+        g.put(G.E, f.sombre(f.base()))          # image brute, a la pose de l'image d'ouverture (01/01) : aucun traitement
         g.put(G.F, nettetes[n])
         reglages = tuple(g.get(k) for k in curseurs)
         g.ui.placer(*bureau.droite)
@@ -381,7 +368,7 @@ def porte_oculaire(g, G, lu=None):
             mat = np.array([[s, 0, m - s*milieu[0]], [0, s, m - s*milieu[1]]])
             brute = f.brute()
             SUIVI.manuel('po', brute, reglages, (0,0), milieu, c)
-            vue = cv2.warpAffine(eclaircir(brute), mat, (cote, cote))
+            vue = cv2.warpAffine(brute, mat, (cote, cote))
             for u, v in c.provisoire():
                 cv2.circle(vue, (round(m+u*s), round(m+v*s)), 5, (60, 220, 255), 2, cv2.LINE_AA)
             valide = c.fit is not None and (c.propose or len(c.points) >= 4) and 200 < c.fit[2] < demi

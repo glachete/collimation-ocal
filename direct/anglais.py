@@ -116,7 +116,7 @@ TEXTES = [
     # --- Boutons
     ('Lancer la collimation', 'Start collimation'), ('Stop', 'Stop'),
     ('Fermer', 'Close'), ('Mesurer', 'Measure'), ('Annuler', 'Cancel'), ('Reprendre', 'Resume'), ('Contrôler', 'Check'),
-    ('Test vis', 'Screw test'), ('Réessayer', 'Try again'), ('Réticule aligné', 'Reticle aligned'), ('Retour', 'Back'),
+    ('Lumière changée', 'Light changed'), ('Test vis', 'Screw test'), ('Réessayer', 'Try again'), ('Réticule aligné', 'Reticle aligned'), ('Retour', 'Back'),
     ('Terminer', 'Finish'), ('Tout refaire', 'Redo all'), ('Faire le test', 'Run the test'), ('Plus tard', 'Later'),
     ('Continuer', 'Continue'), ('Refaire', 'Redo'), ('C’est fait', 'Done'), ('C’est le bon', 'This is correct'), ('Non', 'No'),
     ('Rejouer', 'Replay'), ('Prendre {n} / {n}', 'Use {} / {}'), ('Garder {n} / {n}', 'Keep {} / {}'),
@@ -451,6 +451,12 @@ TEXTES = [
      'OCAL reflection · Finding best focus, now at {}. Do not touch anything.'),
     ('Reflet non détecté. Vérifie le champ et relance la mesure.', 'Reflection not detected. Check the view and measure again.'),
     ('Reflet perdu. Vérifie que le champ est libre.', 'Reflection lost. Check that the view is clear.'),
+    ('La lumière a changé. Ne touche à rien : je reprends dès qu’elle est stable.',
+     'The light has changed. Do not touch anything: I will resume as soon as it is steady.'),
+    ('La lumière gêne la lecture du reflet de l’OCAL. Ne tourne rien. Éteins la lampe qui éclaire l’intérieur du tube, ou pl'
+     'ace devant le tube une lumière large et uniforme.',
+     'The light makes the OCAL reflection unreadable. Do not turn anything. Switch off the lamp shining inside the tube, '
+     'or place a wide, even light in front of the tube.'),
     ('Je règle de nouveau l’image du reflet. Ne touche à rien.', 'Readjusting the reflection image. Do not touch anything.'),
     ('Centre le reflet de l’OCAL dans le bleu.', 'Center the OCAL reflection in the blue circle.'),
     ('Centre le reflet dans le bleu. Vérifie le réticule sur l’araignée.',
