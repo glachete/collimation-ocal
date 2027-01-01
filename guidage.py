@@ -1337,7 +1337,7 @@ class Guide:
         essais, refus = 0, False
         while essais < 3:
             vals, t = [], time.monotonic()
-            while len(vals) < n and time.monotonic() - t < 8:
+            while len(vals) < n and time.monotonic() - t < MO.patience(8, n):
                 try:
                     m = self.etapes_rapide()
                 except LumiereChangee:
@@ -1557,7 +1557,7 @@ class Guide:
     def _bord_immobile(self, g, fenetre):
         """Fin du geste sans OK : bord visible et immobile (0,3 px pres) sur une FENETRE DE TEMPS d'une seconde,
         quelle que soit la cadence (on garde l'image juste avant la borne). Au bout de 30 s, on demande OK."""
-        t0, vals = horloge(), []
+        t0, vals, fenetre = horloge(), [], MO.patience(fenetre, 3)
         while True:
             if horloge() - t0 >= 30:
                 self.dire(PHRASES['lache_ok'])
@@ -1621,7 +1621,7 @@ class Guide:
                         t_cache = t
                     continue
                 vu = t
-                hist = [h for h in hist if t - h[0] < 1.5] + [(t, float(mesure['primaire'][0]))]
+                hist = [h for h in hist if t - h[0] < MO.patience(1.5, 3)] + [(t, float(mesure['primaire'][0]))]
                 v = float(np.median([b for _, b in hist[-3:]]))
                 self.ui.dist('Rotation   %+.1f px%s' % (v, ' (partiel)' if self.partiel else ''))
                 if len(hist) < 3 or t - debut < 2.:
@@ -2436,7 +2436,7 @@ class Guide:
                     tenu = stable or bool(pret and bon)     # la question reste tant que le reflet reste dans la tolerance
                     if not bon:
                         vue_a_jour = False
-                    if confirme and (horloge() - confirme > 10 or np.hypot(*xy) > limite):
+                    if confirme and (horloge() - confirme > MO.patience(10, 8) or np.hypot(*xy) > limite):
                         confirme = False
                         if seul:                # le reflet a tremble : le programme jugera de nouveau, sans question
                             vue_a_jour = False
@@ -2639,6 +2639,11 @@ class Guide:
             self.angle = 0.0
             self.verifier_center_code()
             self.prendre_flux()
+            if MO.lente:                            # dit avant la longue recherche (utilisateur, 01/01)
+                self.ui.msg(MO.LENTES)
+                self.actions(ok='Continuer')
+                if self.attendre(('ok', 'stop'), rappel=float('inf')) == 'stop':
+                    return
             self.apprendre_tailles()
             if not self.reference_po():             # centre refuse : rien n'est change
                 return
