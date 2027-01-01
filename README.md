@@ -19,6 +19,8 @@ You turn the screws. The program sets focus and exposure, measures the live OCAL
 - Learns what each screw does on your telescope (A B C, then 1 2 3).
 - Reads the Center Code from OcalQt and never changes it.
 - Shows two animated tutorials, preparation then collimation (direct version and Android).
+- It tells you live what it measures, what it sees and its doubts (direct version and Android).
+- It takes over your settings when you install a new version in another folder.
 - Works in English and French: use the FR | EN button at the top of the window.
 
 ## Download
@@ -29,7 +31,7 @@ You turn the screws. The program sets focus and exposure, measures the live OCAL
 
 You need Windows 10 or 11, 64-bit Python 3.11 or later (the installer offers to install it), and OcalQt, the OCAL software, installed separately.
 
-**Without OcalQt, on Windows, Linux or Mac:** a direct version is being tested in the [direct](direct) folder. It has been tried on Windows with a single OCAL (4.1), without a full adjustment so far, and never on Linux or Mac. Read [direct/README.txt](direct/README.txt).
+**Without OcalQt, on Windows, Linux or Mac:** a direct version is being tested in the [direct](direct) folder. A full adjustment was done on Windows with an OCAL 4.1 on a 356/1650 Newtonian. It has never been tried on Linux or Mac. Read [direct/README.txt](direct/README.txt).
 
 **On Ubuntu:** same download. In the folder, run `bash installer-linux.sh`, then `./lancer-collimation.sh`. OcalQt is not needed. Read [README-UBUNTU.txt](README-UBUNTU.txt): it has only run with a simulated camera, never with a real OCAL.
 

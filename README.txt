@@ -25,7 +25,8 @@ First try, without turning any screws
    Compare the Center Code with the one for your device. If in doubt, stop.
 3. Keep the tube still. The first time, the program learns the size of the three
    outlines before focusing. Allow several minutes. Check the centering on the
-   focuser before accepting any X/Y change.
+   focuser before accepting any X/Y change. Its circle is shown once per telescope:
+   confirm it if it follows the edge, otherwise show the edge.
    If prompted, click the top, bottom, left and right edges, avoiding clips.
    Add a fifth point if requested. Right-click to undo. Scroll to zoom.
    Detection resumes automatically. The focuser center stays locked.
@@ -41,6 +42,7 @@ First try, without turning any screws
    still uncertain, stop the session. Do not trust the screw instructions if the edge
    is wrongly identified. Stop also closes OcalQt. For a later session, calibrate
    A B C and then 1 2 3 on your own instrument before trusting the directions shown.
+   A is the secondary screw on the focuser side; B and C are the other two.
 
 Automatic reports, if you agree
 Off by default. The question is asked at first launch, and you can change your

@@ -19,6 +19,8 @@ C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposit
 - Il apprend l'effet de chaque vis sur ton télescope (A B C, puis 1 2 3).
 - Il lit le Center Code dans OcalQt sans jamais le modifier.
 - Il montre deux tutoriels animés, préparation puis collimation (version directe et Android).
+- Il dit en direct ce qu'il mesure, ce qu'il voit et ses doutes (version directe et Android).
+- Il reprend tes réglages quand tu installes une nouvelle version dans un autre dossier.
 - Il fonctionne en français et en anglais : bouton FR | EN en haut de la fenêtre.
 
 ## Télécharger
@@ -29,7 +31,7 @@ C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposit
 
 Il faut Windows 10 ou 11, Python 64 bits 3.11 ou plus récent (l'installateur propose de l'ajouter) et OcalQt, le logiciel de l'OCAL, installé séparément.
 
-**Sans OcalQt, sous Windows, Linux ou Mac :** une version directe est à l'essai dans le dossier [direct](direct). Elle a été essayée sous Windows avec un seul OCAL (4.1), sans réglage complet pour l'instant, et jamais sous Linux ni Mac. Lis [direct/LISEZ-MOI.txt](direct/LISEZ-MOI.txt).
+**Sans OcalQt, sous Windows, Linux ou Mac :** une version directe est à l'essai dans le dossier [direct](direct). Un réglage complet a été réussi sous Windows avec un OCAL 4.1 sur un Newton 356/1650. Elle n'a jamais été essayée sous Linux ni Mac. Lis [direct/LISEZ-MOI.txt](direct/LISEZ-MOI.txt).
 
 **Sous Ubuntu :** même téléchargement. Dans le dossier, lance `bash installer-linux.sh`, puis `./lancer-collimation.sh`. OcalQt n'est pas nécessaire. Lis [LISEZ-MOI-UBUNTU.txt](LISEZ-MOI-UBUNTU.txt) : elle a seulement tourné avec une caméra simulée, jamais avec un vrai OCAL.
 

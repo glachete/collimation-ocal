@@ -24,7 +24,8 @@ Premier essai sans tourner les vis
    Compare le Center Code avec celui de ton appareil. En cas de doute, arrête.
 3. Laisse le tube immobile. La première fois, le programme apprend la taille des
    trois contours avant les mises au point. Compte plusieurs minutes. Vérifie le centrage
-   sur le porte-oculaire avant d’accepter un changement X/Y.
+   sur le porte-oculaire avant d’accepter un changement X/Y. Son cercle t’est montré
+   une fois par télescope : valide-le s’il suit le bord, sinon montre le bord.
    Si un bord manque, clique en haut, en bas, à gauche et à droite du contour.
    Évite les attaches. Un cinquième point peut être demandé en cas de doute.
    Clic droit pour annuler un point. La détection reprend automatiquement.
@@ -39,7 +40,8 @@ Premier essai sans tourner les vis
    tranche du secondaire peut fausser son centre. Si la mesure reste incertaine,
    arrête la séance. Ne te fie pas aux consignes de vis si le bord est mal identifié.
    Stop ferme aussi OcalQt. Pour une séance ultérieure, étalonne A B C puis 1 2 3
-   sur ton propre instrument avant de te fier aux directions indiquées.
+   sur ton propre instrument avant de te fier aux directions indiquées. A est la vis
+   du secondaire côté porte-oculaire ; B et C sont les deux autres.
 
 Bilans automatiques, si tu le veux bien
 Désactivés par défaut. La question est posée au premier lancement, et tu changes
