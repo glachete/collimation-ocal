@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.36 · bêta
+# Collimation OCAL · Android 0.9.37 · bêta
 
 [English below](#english)
 
@@ -6,13 +6,15 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.36 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.37 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
 - Trois lignes en direct pendant la séance : ce que l’application mesure, ce qu’elle voit et ses doutes, en orange.
 - Porte-oculaire : toutes les mises au point sont comparées avant de choisir. Le cercle trouvé t’est montré une fois par télescope : **C’est bon** s’il suit le bord, sinon touche quatre points.
 - Deux tutoriels animés, **Préparation** puis **Collimation**, au premier lancement et dans la page « i » : le tube à gauche, l’écran du programme à droite, dans l’ordre du manuel OCAL. Plein écran, téléphone à l’horizontale. **Suivant**, **Précédent**, ou touche un bord de l’image. Pas encore essayés sur un vrai téléphone.
+- Test de rotation : si le bord n’est plus lisible après un quart de tour, l’application refait la netteté et la lumière avant de refuser la mesure.
+- Caméra débranchée ou OCAL qui a bougé : la séance recommence toute seule, avec la raison à l’écran.
 - Un arrêt imprévu dit la cause si elle est connue, quoi essayer avant **Relancer**, et rappelle **Signaler un problème**.
 - Même bord lu pour le secondaire et le primaire, trouvé seul ou montré : l’application le dit avant de toucher aux vis et montre une image de chacun ; touche la petite pour l’agrandir. Tu montres de nouveau les deux bords, ou tu valides quand même. Dans les deux cas, ton télescope est mesuré de nouveau au prochain lancement.
 - Le bord du secondaire est lu à la limite du miroir, juste avant le biseau, comme sur PC, et n’est plus confondu avec le primaire quand il fait sombre. Au premier lancement, le repère de hauteur est repris.
@@ -50,13 +52,15 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.36 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.37 still needs testing on a phone.
 
 New, same as on PC:
 
 - Three live lines during the session: what the app measures, what it sees and its doubts, in orange.
 - Focuser: all focus positions are compared before choosing. The circle found is shown to you once per telescope: confirm it if it follows the edge, otherwise touch four points.
 - Two animated tutorials, **Preparation** then **Collimation**, at first launch and on the “i” page: the tube on the left, the program screen on the right, in the order of the OCAL manual. Full screen, phone held sideways. **Next**, **Previous**, or tap one side of the image. Not yet tried on a real phone.
+- Rotation test: if the edge becomes unreadable after a quarter turn, the app readjusts focus and light before rejecting the measurement.
+- Camera unplugged or OCAL moved: the session restarts by itself, with the reason on screen.
 - An unexpected stop gives the cause when it is known, what to try before **Restart**, and reminds you of **Report a problem**.
 - Same edge read for the secondary and the primary, found alone or shown by you: the app tells you before any screw is touched and shows a picture of each; tap the small one to enlarge it. You show both edges again, or accept anyway. Either way, your telescope is measured again at the next start.
 - The secondary edge is read at the limit of the mirror, just before the bevel, as on PC, and is no longer mistaken for the primary in low light. At the first start, the height reference is taken again.
