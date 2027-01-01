@@ -2975,7 +2975,7 @@ class GuideOeil(Guide):
         self.en_preparation = True
         self.actions()
         self.montrer_vis([])
-        self.ui.msg('Centrage et mises au point en cours. Ne bouge pas le télescope.')
+        self.ui.msg('Centrage et mises au point en cours. Ne touche ni au télescope ni à l’OCAL : rien à aligner.')
 
     def controle_rotation(self):
         """Centrage de l'OCAL par rotation, propose une fois par telescope (utilisateur, 18/12). Rien n'est corrige.
