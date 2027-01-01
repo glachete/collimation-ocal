@@ -94,12 +94,15 @@ def _regler(cap, taille, cadence=0):
         cap.set(p, v)
 
 
-def _duree(cap, taille, n=3, delai=7.):
-    """Secondes entre deux images vraiment nouvelles ; infini si elles n'arrivent pas ou pas a la bonne taille."""
+def _duree(cap, taille, n=3, delai=7., muette=5.):
+    """Secondes entre deux images vraiment nouvelles ; infini si elles n'arrivent pas ou pas a la bonne taille,
+    None si aucune n'est venue au bout de `muette` secondes."""
     import time
     import numpy as np
     avant, t, fin = None, [], time.monotonic() + delai
     while len(t) < n and time.monotonic() < fin:
+        if not t and time.monotonic() > fin - delai + muette:
+            return None
         ok, im = cap.read()
         if not ok or im is None or im.shape[:2] != (taille[1], taille[0]):
             time.sleep(.02)
@@ -121,7 +124,13 @@ def ouvrir_video(creer, pilote, taille, camera, log=lambda *a: None):
         return cap
     connue = _cadences.get(camera)
     _regler(cap, taille, connue or 0)
-    if connue is not None or _duree(cap, taille) < LENTE:
+    if connue is not None:
+        return cap
+    d = _duree(cap, taille)
+    if d is None:                       # aucune image : panne, pas lenteur. Dit tout de suite, sans essayer les cadences (01/01)
+        log('Aucune image a l ouverture')
+        return cap
+    if d < LENTE:
         return cap
     try:
         pose, mode = pilote.lire('Exposure')
@@ -133,7 +142,7 @@ def ouvrir_video(creer, pilote, taille, camera, log=lambda *a: None):
     reste = 0.
     try:
         _duree(cap, taille)                                             # images encore prises avec l'ancienne pose
-        depart = reste = min(_duree(cap, taille), 3.5)
+        depart = reste = min(_duree(cap, taille) or float('inf'), 3.5)
         if depart < LENTE:
             reste = 0.
             return cap
@@ -143,7 +152,7 @@ def ouvrir_video(creer, pilote, taille, camera, log=lambda *a: None):
             _regler(cap, taille, cadence)
             if not cadence:
                 break
-            d = _duree(cap, taille)
+            d = _duree(cap, taille) or float('inf')
             log('Cadence demandee %d, %.2f s par image au lieu de %.2f' % (cadence, d, depart))
             if d < .6 * depart:
                 reste = d if d >= LENTE else 0.

@@ -8,11 +8,11 @@ from pathlib import Path
 import langue
 
 ANDROID = '0.9.31'
-VERSION = '0.1.0-beta.42'
+VERSION = '0.1.0-beta.43'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
-    ('OCAL aux images très lentes : cadence plus rapide demandée, message si ça reste lent, et réglage enfin validé dans ce cas. Arrêt pendant la recherche des bords corrigé.',
-     'OCAL with very slow images: faster rate requested, a message if it stays slow, and the adjustment can now be validated. Crash during the edge search fixed.'),
+    ('OCAL aux images très lentes : cadence plus rapide demandée, message si ça reste lent, et réglage enfin validé dans ce cas. OCAL branché mais sans image : le message arrive bien plus vite.',
+     'OCAL with very slow images: faster rate requested, a message if it stays slow, and the adjustment can now be validated. OCAL plugged in but no image: the message comes much sooner.'),
     ('Deux tutoriels animés, préparation puis collimation, au premier lancement et dans la page « i » (PC direct et Android). Tout suit le manuel OCAL.',
      'Two animated tutorials, preparation then collimation, at first launch and on the “i” page (PC direct and Android). They follow the OCAL manual.'),
     ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',
