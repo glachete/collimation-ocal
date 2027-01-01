@@ -75,12 +75,15 @@ class Fenetre:
                 self.pilote = camera.Proprietes(nom)
                 if not hasattr(self.pilote, 'avant'):
                     self.pilote.avant = self.pilote.tout()
-                self.cap = camera.Capture(self.pilote)
+                windows = sys.platform == 'win32'
+                self.cap = (MO.ouvrir_video(lambda: camera.Capture(self.pilote), self.pilote, MO.TAILLES[famille], nom, print) if windows
+                            else camera.Capture(self.pilote))
                 if not self.cap.isOpened():
                     raise RuntimeError("La caméra de l'OCAL ne répond pas en direct : vérifie le câble USB.")
                 for p, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG')), (cv2.CAP_PROP_FRAME_WIDTH, MO.TAILLES[famille][0]),
                              (cv2.CAP_PROP_FRAME_HEIGHT, MO.TAILLES[famille][1])):
-                    self.cap.set(p, v)
+                    if not windows:
+                        self.cap.set(p, v)
                 self.reprendre()
             except Exception as exc:
                 self.erreur = exc

@@ -125,12 +125,12 @@ class Flux:
             from camera_mac import Capture
             cap = Capture(self.pilote)
         else:
-            cap = cv2.VideoCapture(self.pilote.index, cv2.CAP_DSHOW)
+            cap = MO.ouvrir_video(lambda: cv2.VideoCapture(self.pilote.index, cv2.CAP_DSHOW), self.pilote, self.natif, nom, self.log)
         self.cap = cap
         if not cap.isOpened():
             self.fermer()
             raise RuntimeError("La caméra de l'OCAL ne répond pas en direct : vérifie le câble USB.")
-        if not self.partage:
+        if not self.partage and (SY.LINUX or SY.MAC):
             cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.natif[0])
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.natif[1])

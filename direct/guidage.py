@@ -2771,6 +2771,7 @@ class Guide:
             self.dire(PHRASES['abandon'], garder=False)
             self.en_echec, self.echec = True, ValueError(PHRASES['abandon'])
         except ValueError as exc:
+            log(diagnostic.lieu_arret(exc))
             log('Arret', exc)
             self.echec = exc
             self.en_preparation = False
