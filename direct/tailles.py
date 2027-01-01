@@ -62,8 +62,30 @@ def lire():
 def ecrire(t):
     tout = donnees.lire(FICHIER, {})
     tout = tout if isinstance(tout, dict) else {}
-    tout[cle()] = {**{c: round(float(t[c]), 1) for c in REFERENCE}, 'regle': REGLE}
+    vu = po_vu()
+    tout[cle()] = {**{c: round(float(t[c]), 1) for c in REFERENCE}, 'regle': REGLE, **({'po_vu': vu} if vu else {})}
     donnees.ecrire(FICHIER, tout)
+
+
+def po_vu():
+    """Rayon du porte-oculaire accepte par l'utilisateur pour ce telescope, ou 0 (01/01)."""
+    t = donnees.lire(FICHIER, {})
+    t = t.get(cle()) if isinstance(t, dict) else None
+    v = t.get('po_vu') if isinstance(t, dict) else None
+    return float(v) if isinstance(v, (int, float)) and v > 1 else 0.
+
+
+def po_accepte(rayon, accepte):
+    """Meme cercle que celui accepte ? Au-dela de 5 %, un autre bord a pu prendre sa place : la question revient."""
+    return bool(accepte) and abs(rayon / accepte - 1) <= .05
+
+
+def noter_po_vu(rayon):
+    """Sans tailles gardees (apprentissage incomplet), rien a noter : la question revient au lancement suivant."""
+    tout = donnees.lire(FICHIER, {})
+    if lire():
+        tout[cle()]['po_vu'] = round(float(rayon), 1)
+        donnees.ecrire(FICHIER, tout)
 
 
 def douter():
@@ -265,17 +287,20 @@ NETTETE_PO = .10            # en dessous, un cercle seul est montre, pas retenu.
 
 def suites_po(vus):
     """Un meme bord suivi d'une mise au point a la voisine. vus : (focus, pose, (x, y, r, nettete)).
-    Une image ne donne qu'une voix par bord."""
+    Une image ne donne qu'une voix par bord : lu deux fois sur la meme, il ne commence pas une suite a lui, qui oublierait
+    les mises au point basses et ferait passer un miroir (555ac6ff3e, 01/01)."""
     suites = []
     for f, e, c in sorted(vus, key=lambda v: (v[0], v[1], v[2][2])):
         proches = []
         for s in suites:
             f0, _, c0 = s[-1]
-            if (f - f0 <= 120 and all(v[:2] != (f, e) for v in s) and abs(c[2] / c0[2] - 1) < .015 + .0005 * (f - f0)
+            if (f - f0 <= 120 and abs(c[2] / c0[2] - 1) < .015 + .0005 * (f - f0)
                     and np.hypot(c[0] - c0[0], c[1] - c0[1]) < .02 * c0[2]):
                 proches.append((abs(c[2] - c0[2]), len(proches), s))
         if proches:
-            min(proches)[2].append((f, e, c))
+            s = min(proches)[2]
+            if all(v[:2] != (f, e) for v in s):
+                s.append((f, e, c))
         else:
             suites.append([(f, e, c)])
     return suites
