@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.33'
-VERSION = '0.1.0-beta.48'
+ANDROID = '0.9.35'
+VERSION = '0.1.0-beta.49'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Test de rotation de l’OCAL facultatif, tu peux le passer. Après un geste trop court, il dit ce qui reste à tourner, au lieu de redemander un quart de tour (PC et Android).',
+     'The OCAL rotation test is optional, you can skip it. After too small a turn, it says how much is left instead of asking for another quarter turn (PC and Android).'),
+    ('PC direct : « Signaler un problème » peut joindre jusqu’à trois images de l’OCAL sans perte. Tu les vois d’abord, rien ne part sans ton accord.',
+     'PC direct: “Report a problem” can attach up to three lossless OCAL images. You see them first, nothing is sent without your consent.'),
     ('Nouvelle version dans un nouveau dossier : tes réglages (télescopes, vis, Center Code) sont repris tout seuls de l’ancienne, qui n’est pas modifiée.',
      'New version in a new folder: your settings (telescopes, screws, Center Code) are taken from the old one automatically. The old folder is not changed.'),
     ('Trois lignes en direct pendant la séance, sur PC direct et Android : ce que le programme mesure, ce qu’il voit et ses doutes.',
      'Three live lines during the session, on PC direct and Android: what the program measures, what it sees and its doubts.'),
-    ('Porte-oculaire : toutes les mises au point sont comparées avant de choisir, un miroir n’est plus pris à sa place. Le cercle trouvé t’est montré une fois par télescope, même déjà enregistré.',
-     'Focuser: all focus positions are compared before choosing, so a mirror is no longer mistaken for it. The circle found is shown to you once per telescope, even one already saved.'),
-    ('Deux tutoriels animés, préparation puis collimation, au premier lancement et dans la page « i » (PC direct et Android). Tout suit le manuel OCAL.',
-     'Two animated tutorials, preparation then collimation, at first launch and on the “i” page (PC direct and Android). They follow the OCAL manual.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

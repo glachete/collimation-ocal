@@ -15,6 +15,10 @@ TOURS = 4                   # quarts de tour apres la position de depart
 MARGE = 5.                  # px, marge de travail de utilisateur ; 2,7 px mesures sur son OCAL le 13/12
 FERMETURE = 3.              # px ; 0,7 a 1,2 px mesures le 13/12 en remettant l'OCAL en place
 TOL_ANGLE = 25.             # degres, un quart de tour a la main
+REFUS = 3                   # refus de suite avant de proposer de passer (utilisateur, 01/01)
+IMMOBILE = 10.              # degres ; au-dessous, l'OCAL n'a pas ete tourne
+PAS_TOURNE = 'L’OCAL n’a pas tourné.'
+REPRENDRE = 'Sens inverse ou geste trop grand : on reprend du début.'
 
 
 def fait():
@@ -50,15 +54,19 @@ def angle(avant, apres, rayon):
 
 
 def quart_de_tour(precedent, total, k, sens):
-    """Phrase si le geste n'est pas le k-ieme quart de tour attendu, sinon None. total : angle depuis le depart."""
-    attendu = sens * 90 * k
-    ecart = (total - attendu + 180) % 360 - 180
-    if abs(ecart) <= TOL_ANGLE:
+    """Phrase si le geste n'est pas le k-ieme quart de tour attendu, sinon None. total : angle depuis le depart.
+    Elle dit ce qui reste a tourner : un quart de tour de plus garderait la meme erreur (01/01). Un angle se lit a un tour
+    pres : sens inverse ou geste trop grand, on ne devine pas, REPRENDRE depuis la position de depart (Codex, 01/01)."""
+    reste = (90 * k - sens * total + 180) % 360 - 180      # > 0 : pas assez tourne
+    if abs(reste) <= TOL_ANGLE:
         return None
-    pas = (total - precedent + 180) % 360 - 180
-    if abs(pas) < TOL_ANGLE:
-        return 'L’OCAL n’a pas tourné.'
-    return 'Rotation vue : %d°. Vise un quart de tour, toujours dans le même sens.' % round(abs(pas))
+    pas = sens * ((total - precedent + 180) % 360 - 180)
+    if abs(pas) < IMMOBILE:
+        return PAS_TOURNE
+    if pas < 0 or not -45 <= reste <= 110:
+        return REPRENDRE
+    return 'Rotation vue : %d°. ' % round(pas) + (
+        'Tourne encore d’environ %d°, dans le même sens.' if reste > 0 else 'Reviens en arrière d’environ %d°.') % round(abs(reste))
 
 
 def axe(centres, angles):

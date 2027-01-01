@@ -508,7 +508,24 @@ def _sonde_partielle(sonde, notes, scores, stop):
     return lire
 
 
-def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
+def preparer_etapes(guide, G, *args, **kw):
+    """La recherche d'un bord, reprise si la lumiere a coupe ou change entre-temps (01/01, tempete) : sans cela, un bord devenu
+    invisible passait pour un bord mal regle, et le programme relisait toutes les tailles du telescope."""
+    def stop():
+        if G.ARRET.is_set():
+            raise G.Arret()
+    for reste in (2, 1, 0):
+        try:
+            return _preparer_etapes(guide, G, *args, **kw)
+        except tailles.LumiereInstable:
+            if not reste:
+                raise
+            tailles.attendre_lumiere(guide.flux, stop, guide.ui.msg, G.log)
+            if getattr(guide, 'en_preparation', False):
+                guide.ui.msg('Centrage et mises au point en cours. Ne touche ni au télescope ni à l’OCAL : rien à aligner.')
+
+
+def _preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
                     sans_frontale=False, focus=None, exposition=None, eclairage=None):
     """Une fois par cible. Le guidage doit confirmer la branche qui indique le haut.
 
@@ -578,6 +595,11 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             put(k, v)
             if k in (F,E,Z) and not flux:
                 time.sleep(max(.35, 2.3*2.**get(E)))
+
+    def verifier_lumiere():
+        if flux and (n := tailles.lumiere_changee(flux)) is not None:
+            G.log('Lumiere relue', round(n), 'au lieu de', round(flux.repere_lumiere[1]))
+            raise tailles.LumiereInstable('La lumière a changé pendant la mesure.')
 
     def lire():
         nonlocal dernier
@@ -703,15 +725,22 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             changer(F,f)
             valeurs=[]
             for _ in range(n):
+                diag = getattr(flux, 'diag_cible', None)
+                debut = time.monotonic()
                 im=lire()
+                mesure_t = time.monotonic()
                 try:
                     m,q=_mesurer(im,ctx)
                 except ValueError as exc:
+                    if diag:
+                        diag.sonde(flux, cible, im, f, debut, mesure_t, erreur=exc)
                     rejets[str(exc)] = rejets.get(str(exc),0)+1
                     if (flux and cible == 'primaire' and eclairage == 'tissu'
                             and not ctx.rigide and n == 1 and not any(scores.values())):
                         partiels[f] = _score_partiel(im, ctx)
                     continue
+                if diag:
+                    diag.sonde(flux, cible, im, f, debut, mesure_t, mesure=m, score=q)
                 valeurs.append(q)
             scores[f]=float(np.median(valeurs)) if len(valeurs)>n//2 else 0.
             if flux and scores[f] > meilleur_score:
@@ -854,6 +883,7 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             court = rapide is not None and index == 0
             pic = seed if court else (chercher_pic() if precedent is None else pic_initial)
             if pic is None:
+                verifier_lumiere()
                 continue
             changer(F,pic)
             if court:
@@ -876,6 +906,7 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
                     if etendue <= 3:
                         points, bon = np.array(tous), True
                 if not bon:
+                    verifier_lumiere()
                     continue
             r=round(np.median(points[:,2]))
             if tissu:
@@ -921,6 +952,7 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
                         break
                     G.log('Secondaire relu', len(valides), 'images sur 3, écart GD HB R', ecart, 'bord', np.median(points,axis=0))
                 else:
+                    verifier_lumiere()
                     raise ValueError('Rayon du secondaire instable après mise à jour')
                 if flux and tissu:
                     niveaux = [m['niveau_bord'] for m in controles if m]

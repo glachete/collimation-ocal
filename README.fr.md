@@ -5,7 +5,7 @@
 Un assistant gratuit pour collimater un télescope de Newton avec le collimateur électronique OCAL, sous Windows. Une version Ubuntu est à l'essai.
 C'est toi qui tournes les vis. Le programme règle la mise au point et l'exposition, mesure l'image de l'OCAL en direct et affiche l'écart pour chaque vis.
 
-**Version 0.1.0-beta.48 · bêta publique**
+**Version 0.1.0-beta.49 · bêta publique**
 
 | Vue dans l'OCAL | Le programme |
 |---|---|
@@ -35,7 +35,7 @@ Il faut Windows 10 ou 11, Python 64 bits 3.11 ou plus récent (l'installateur pr
 
 **Sous Ubuntu :** même téléchargement. Dans le dossier, lance `bash installer-linux.sh`, puis `./lancer-collimation.sh`. OcalQt n'est pas nécessaire. Lis [LISEZ-MOI-UBUNTU.txt](LISEZ-MOI-UBUNTU.txt) : elle a seulement tourné avec une caméra simulée, jamais avec un vrai OCAL.
 
-**Sur téléphone Android :** installe [l'application 0.9.33](android/Collimation-OCAL-Android-0.9.33.apk) (bouton de téléchargement à droite de la page). Il faut Android 10 ou plus récent et un câble USB qui transmet les données. Cette version est à l'essai : elle a tourné en simulation, et la précédente a été essayée sur un seul téléphone. Lis [android/README.md](android/README.md).
+**Sur téléphone Android :** installe [l'application 0.9.35](android/Collimation-OCAL-Android-0.9.35.apk) (bouton de téléchargement à droite de la page). Il faut Android 10 ou plus récent et un câble USB qui transmet les données. Cette version est à l'essai : elle a tourné en simulation, et la précédente a été essayée sur un seul téléphone. Lis [android/README.md](android/README.md).
 
 Lis [LISEZ-MOI.txt](LISEZ-MOI.txt) avant le premier essai.
 
@@ -48,7 +48,7 @@ Lis [LISEZ-MOI.txt](LISEZ-MOI.txt) avant le premier essai.
 
 ## Retours
 
-Dans le programme, clique sur **i**, puis **Signaler un problème** : le rapport part directement si tu es en ligne. Il contient ton modèle d'OCAL, ton télescope, les mesures et l'endroit de l'erreur, sans nom ni adresse. Ce rapport ne part que sur ce clic. Tu peux aussi ouvrir une [« issue »](../../issues) en disant quelle étape a posé problème. N'envoie ni le dossier `donnees` ni le journal brut.
+Dans le programme, clique sur **i**, puis **Signaler un problème** : le rapport part directement si tu es en ligne. Il contient ton modèle d'OCAL, ton télescope, les mesures et l'endroit de l'erreur, sans nom ni adresse. La version PC directe te montre jusqu'à trois images de l'OCAL : elles ne partent que si tu choisis « Envoyer avec les images ». Ce rapport ne part que sur ce clic. Tu peux aussi ouvrir une [« issue »](../../issues) en disant quelle étape a posé problème. N'envoie ni le dossier `donnees` ni le journal brut.
 
 Tu peux aussi participer aux **bilans automatiques** : une contribution volontaire à l'amélioration du programme, désactivée par défaut. Au premier lancement, une question te le propose, et tu changes d'avis quand tu veux dans la page **i**. Si tu dis oui, un bilan part à la fin de chaque séance, réussie ou non, car les échecs comme les réussites nous sont utiles : version, système, modèle d'OCAL, F et D, durée des étapes, recherches des bords, lumière, écarts, alertes « même bord », boutons utilisés et résultat. Jamais d'image, de nom ni d'adresse. Sans Internet, il est abandonné. Il arrive dans un formulaire Google et ne porte aucun nom : un bilan déjà envoyé ne peut donc pas être retrouvé pour être effacé.
 

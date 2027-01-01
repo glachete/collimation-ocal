@@ -1,4 +1,4 @@
-﻿Collimation OCAL 0.1.0-beta.48 · bêta publique
+﻿Collimation OCAL 0.1.0-beta.49 · bêta publique
 Le rayon du porte-oculaire est mesuré sur les images, indépendamment de la focale et du diamètre du télescope.
 
 Pour Newton sous Windows 10/11, Python 64 bits 3.11 ou plus récent.
@@ -30,7 +30,7 @@ Premier essai sans tourner les vis
    Évite les attaches. Un cinquième point peut être demandé en cas de doute.
    Clic droit pour annuler un point. La détection reprend automatiquement.
    La molette zoome. Le centre reste verrouillé pendant la mesure du bord.
-4. Pour un nouveau télescope, un contrôle du centrage de l’OCAL est proposé. Tourne
+4. Pour un nouveau télescope, un contrôle facultatif du centrage de l’OCAL est proposé. Tourne
    l’OCAL d’un quart de tour à chaque mesure, toujours dans le même sens, jusqu’au
    retour au départ. Enfonce-le et serre-le pareil. « Plus tard » le repropose au
    prochain lancement. Rien n’est corrigé.

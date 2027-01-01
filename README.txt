@@ -1,4 +1,4 @@
-﻿OCAL Collimation 0.1.0-beta.48 · public beta
+﻿OCAL Collimation 0.1.0-beta.49 · public beta
 Focuser radius is measured in the images independently of telescope focal length and aperture.
 
 For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.
@@ -31,7 +31,7 @@ First try, without turning any screws
    Add a fifth point if requested. Right-click to undo. Scroll to zoom.
    Detection resumes automatically. The focuser center stays locked.
    The center stays locked while the software measures the edge.
-4. For a new telescope, a check of the OCAL centering is offered. Rotate the OCAL a
+4. For a new telescope, an optional check of the OCAL centering is offered. Rotate the OCAL a
    quarter turn for each measurement, always in the same direction, until it is back
    where it started. Insert and tighten it the same way each time. "Later" offers it
    again at the next start. Nothing is corrected.

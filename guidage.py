@@ -1999,7 +1999,7 @@ class Guide:
                 if sur():
                     break
                 im = self.flux.image()
-                disque = RO.disque(im, repere[0])
+                disque = self.rond(im)
                 t = disque and RO.reflet(im, disque)
                 if t and abs(t[2]-rayon) <= .15 * rayon:
                     points.append(t[:2])
@@ -2026,6 +2026,7 @@ class Guide:
         if not any(RO.disque(self.flux.image(), centre) for _ in range(3)):
             log('Reflet au depart : disque non vu, cherche a l\'etape 4')
             return
+        self.noter_rond()
         self.ui.msg('Je cherche la netteté du reflet de l’OCAL. Ne bouge pas le télescope.')
         log('Reflet au depart : recherche')
         rayon = self.reflet_seance(pose)[2]
@@ -2033,9 +2034,73 @@ class Guide:
         for k, v in zip((F, E, GAIN, LUM), (focus, *pose)):     # l'accueil montre l'image du primaire
             self.put(k, v)
 
+    GENE = ('La lumière gêne la lecture du reflet de l’OCAL. Ne tourne rien. Éteins la lampe qui éclaire l’intérieur du tube, '
+            'ou place devant le tube une lumière large et uniforme.')                        # manuel p. 22
     manque_lumiere = False      # reflet non vu alors que la pose et le gain sont au maximum (30/12)
     ECLAIRER = ('Reflet de l’OCAL non vu : trop peu de lumière. Place une grande source douce devant le tube : '
                 'mur bien éclairé ou écran d’ordinateur.')       # manuel p. 22
+
+    def noter_rond(self):
+        """Taille du rond noir (ombre du secondaire) a la pose du primaire, ou le fond n'est pas brule : trois images d'accord.
+        Une lampe dans le tube ne peut que le rogner : la plus grande taille de la seance fait foi."""
+        im = [RO.disque(self.flux.image(), self.flux.centre_image()) for _ in range(3)]
+        r = sorted(d[2] for d in im if d)
+        if len(r) == 3 and r[2] <= 1.05 * r[0] and r[1] > (getattr(self, '_rond', None) or 0):
+            self._rond = r[1]
+            log('Rond noir de reference', round(r[1], 1), 'px')
+
+    def rond(self, im):
+        """Disque sombre, ou None s'il n'a plus sa taille : la lumiere gene, le reflet lu dedans serait faux
+        (01/01, lampe allumee pendant l'etape 4 : 51 px au lieu de 84, 25 px affiches et des vis a tourner)."""
+        d, r = RO.disque(im, self.flux.centre_image()), getattr(self, '_rond', None)
+        return None if d and r and abs(d[2] / r - 1) > RO.ROND else d
+
+    def reflet_voile(self, pose, focus):
+        """Le reflet lu est-il le vrai ? Un reflet reste a sa place quand la pose change (18/12, lumiere dans le tube eteinte : 2 px au plus) ;
+        une lampe qui eclaire le rond noir y dessine une tache qui se deplace avec la pose (01/01 : 16 a 25 px ; testeur au 254 : 25 px).
+        True : faux reflet. None : aucune autre pose ne permet d'en juger."""
+        fx = self.flux
+        ech, centre = fx.echelle(), fx.centre_image()
+
+        def lire(p):
+            if ARRET.is_set():
+                raise Arret()
+            for k, v in zip((E, GAIN, LUM), p):
+                self.put(k, v)
+            vus, niv, r = [], [], 0.
+            for _ in range(5):
+                im = fx.image()
+                d = self.rond(im)
+                if d:
+                    r = d[2]
+                    niv.append(RO.niveau(im, d))
+                    vus.append(RO.reflet(im, d))
+            vus = [(t[0] - centre[0], t[1] - centre[1]) for t in vus if t]
+            return float(np.median(niv)) if len(niv) >= 3 else None, np.median(vus, axis=0) if len(vus) >= 3 else None, r
+
+        self.put(F, focus)
+        try:
+            i = min(range(len(ech)), key=lambda n: (ech[n][0] != pose[0], abs(ech[n][1] - pose[1]), abs(ech[n][2] - pose[2])))
+            niv, xy, r = lire(pose)
+            if niv is None or xy is None:
+                return None
+            for sens in (1, -1):
+                j = i + sens
+                while 0 <= j < len(ech):
+                    n, autre, _ = lire(ech[j])
+                    if n is None or n > 215 or n < 50:      # brule ou trop sombre : la place n'y est plus sure
+                        break
+                    if max(n / niv, niv / n) >= 1.35:
+                        if autre is None:
+                            break
+                        ecart = float(np.hypot(*(autre - xy)))
+                        log('Reflet : meme place a deux poses', pose, ech[j], round(ecart, 1), 'px', np.round(xy, 1), np.round(autre, 1))
+                        return ecart > .08 * r
+                    j += sens
+            return None
+        finally:
+            for k, v in zip((E, GAIN, LUM), pose):
+                self.put(k, v)
 
     def regler_reflet(self, pose, garder=None):
         """garder=(focus, rayon) : seule la lumiere a change, la pose est refaite sans rechercher le focus.
@@ -2053,11 +2118,11 @@ class Guide:
 
         def noirceur():
             im = fx.image()
-            d = RO.disque(im, centre)
+            d = self.rond(im)
             return (None, RO.trop_sombre(im, centre)) if d is None else (RO.niveau(im, d), False)
 
         i = min(range(len(ech)), key=lambda n: (ech[n][0] != pose[0], abs(ech[n][1] - pose[1]), abs(ech[n][2] - pose[2])))
-        lus = {}
+        lus, origine = {}, i
         while True:                         # assez clair pour voir la tache (mesure du 15/12 : nette au-dessus de 60)
             regler(ech[i])
             lus[i], nuit = noirceur()
@@ -2070,7 +2135,7 @@ class Guide:
                 break
         if lus[i] is None:                  # le disque se perd dans l'eblouissement : derniere pose ou il se voyait
             vus = [n for n in lus if lus[n] is not None]
-            i = max(vus, key=lambda n: lus[n]) if vus else i
+            i = max(vus, key=lambda n: lus[n]) if vus else origine      # vu nulle part : pose de depart, prete au retour de la lumiere
         regler(ech[i])
         log('Reflet : pose', ech[i], 'lumiere', {ech[n]: lus[n] for n in lus})
         self._niveau_reflet = lus.get(i)    # repere de lumiere de l'etape 4
@@ -2088,7 +2153,7 @@ class Guide:
             r = []
             for _ in range(3):
                 im = fx.image()
-                d = RO.disque(im, centre)
+                d = self.rond(im)
                 t = d and RO.reflet(im, d)
                 if t:
                     r.append(t)
@@ -2163,7 +2228,7 @@ class Guide:
         n = []
         for _ in range(3):
             im = self.flux.image()
-            d = RO.disque(im, self.flux.centre_image())
+            d = self.rond(im)
             n.append(RO.niveau(im, d) if d else 0.)
         n.sort()
         if n[0] > 0 and n[2] <= 1.15 * n[0]:
@@ -2188,8 +2253,10 @@ class Guide:
         vx, vy, cote = bureau().vue(2)
         gauche = RO.Vue(centre, self.virtuel[R], self.virtuel[R2], cote)
         gauche.poser(fx.image())
+        self.noter_rond()
         with self.scan_sans_micro():
             pose, focus, rayon = self.reflet_seance(pose_prim)
+            gene = bool(rayon and self.par_vis and self.reflet_voile(pose, focus))
             poser(focus, pose)
         while not self.events.empty():
             log('Evenement ancien ignore', self.events.get_nowait())
@@ -2225,6 +2292,10 @@ class Guide:
         # (29/12 : 36 au lieu de 114, l'image etait reglee de nouveau sans fin).
         niv0, hors, essais, dernier = self.repere_reflet() if vis else None, 0, 0, horloge()
 
+        if gene:                # lumiere deja genante a l'arrivee (01/01 : lampe allumee des le depart)
+            log('Reflet : lumiere genante, reflet illisible')
+            self.ui.msg(self.GENE)
+
         def reprendre_araignee(juger=False):
             """Vue de gauche refaite a sa propre pose. Le reticule y est tourne pour coller a l'araignee (utilisateur, 29/12) ;
             araignee : ecart de son croisement au centre, en px, ou None si elle n'est pas lue."""
@@ -2241,13 +2312,38 @@ class Guide:
             gauche.poser(images[-1])
             t = horloge()
 
-        def refaire():
+        # gene : lumiere inutilisable, aucun chiffre tant que le rond noir n'a pas sa taille ou que le reflet lu se deplace avec la pose
+        def juger_lumiere():
+            """Lumiere utilisable ? La nettete cherchee sous une lumiere genante ne vaut rien : elle est refaite ensuite."""
+            nonlocal gene
+            avant = gene
+            gene = not any(self.rond(fx.image()) for _ in range(3)) or bool(self.reflet_voile(pose, focus))
+            if avant and not gene:
+                refaire(nettete=True)
+                gene = bool(self.reflet_voile(pose, focus))
+            if gene:
+                log('Reflet : lumiere genante, reflet illisible')
+                self.ui.msg(self.GENE)
+            elif not sombre:
+                consigne()
+
+
+        def refaire(lumiere=False, nettete=False):
             """La lumiere a change ou le reflet tremble : regler de nouveau les curseurs, sans rien demander."""
-            nonlocal pose, focus, rayon, niv0, hors, dernier, t
+            nonlocal pose, focus, rayon, niv0, hors, dernier, t, pose_prim
             self.ui.msg('Je règle de nouveau l’image du reflet. Ne touche à rien.')
+            if lumiere:                     # pose du primaire, taille du rond noir et vue de l'araignee, sous la nouvelle lumiere
+                poser(focus_prim, pose_prim)
+                try:
+                    pose_prim = self.pose_primaire = fx.base(pose_prim[0]), self.get(GAIN), fx.lum
+                except ValueError as exc:
+                    log('Pose du primaire non refaite', exc)
+                self.noter_rond()
+                gauche.poser(fx.image())
             poser(focus_prim, pose)
+            fx.image()
             with self.scan_sans_micro():
-                pose, f2, r2 = self.regler_reflet(pose, (focus, rayon))
+                pose, f2, r2 = self.regler_reflet(pose, None if nettete else (focus, rayon))
             if r2:
                 focus, rayon = f2, r2
                 self._reflet_seance = (tuple(centre), focus_prim), pose, focus, rayon
@@ -2352,7 +2448,7 @@ class Guide:
             if not vis and horloge() - t > 8:
                 reprendre_araignee()
             im = fx.image()
-            d = RO.disque(im, centre)
+            d = self.rond(im)
             if doute:                                   # la vue reste en direct pendant la question
                 montrer_direct(im, d)
                 continue
@@ -2361,19 +2457,27 @@ class Guide:
                 niv = RO.niveau(im, d) if d else None
                 if niv0 is None:
                     niv0 = niv
-                change = niv is None or niv > 220 or (niv0 and (not .5 < niv / niv0 < 1.8 or niv < 55 and niv0 >= 80))
+                change = gene or niv is None or niv > 220 or (niv0 and (not .5 < niv / niv0 < 1.8 or niv < 55 and niv0 >= 80))
                 hors = hors + 1 if change else 0
-                if hors >= 5 and horloge() - dernier > 4:
+                if hors == 3:               # plus aucun chiffre ni sens de vis : ils dateraient d'avant
+                    self.tableau(self.disque, self.bord)
+                    self.montrer_vis([])
+                    if not lecon:
+                        self.actions(mesure='Test vis')
+                    ecarts.clear()
+                    suite.clear()
+                    serie.ajouter(horloge(), None)
+                    pret = confirme = vue_a_jour = False
+                if hors >= 5 and horloge() - dernier > (15 if gene else 4):
                     log('Reflet : lumiere changee', niv0, niv)
-                    refaire()
-                    if not sombre:
-                        consigne()
+                    refaire(True)
+                    juger_lumiere()
                     ecarts.clear()
                     suite.clear()
                     serie.ajouter(horloge(), None)
                     pret = confirme = vue_a_jour = False
                     continue
-                if change and niv is not None:      # image d'une autre pose : elle ne compte pas dans la mesure
+                if change and (niv is not None or gene):      # image d'une autre pose : elle ne compte pas dans la mesure
                     montrer_direct(im, d)
                     continue
             if tache:
@@ -2396,6 +2500,7 @@ class Guide:
                             serie.ajouter(horloge(), None)
                             pret = confirme = vue_a_jour = False
                             self.ui.msg('Centre le reflet de l’OCAL dans le bleu.')
+                            juger_lumiere()
                             continue
                         self.ui.msg('Pas assez de lumière pour mesurer le reflet. Ne tourne rien : éclaire mieux le fond.'
                                     if (niv0 or 0) < 90 else
@@ -2548,7 +2653,7 @@ class Guide:
         self.flux.pile_bords = None
         while True:
             try:
-                mesures = tailles.apprendre(self.flux, centre, stop, log, lambda p: self.ui.msg('%s %d %%' % (texte, 100 * p)))
+                mesures = tailles.apprendre(self.flux, centre, stop, log, lambda p: self.ui.msg('%s %d %%' % (texte, 100 * p)), self.ui.msg)
                 break
             except tailles.ApprentissageIncomplet as exc:
                 if refaire or not isinstance(self, GuideOeil):
@@ -2629,6 +2734,7 @@ class Guide:
             self.dire(PHRASES['arret'], garder=False)
 
     def _deroule(self):
+        self._rond = None
         try:
             import mesure_ocal
         except ImportError:
@@ -3029,7 +3135,7 @@ class GuideOeil(Guide):
             return rep == 'ok'
 
         if not demander('Nouveau télescope : je te propose de vérifier le centrage de l’OCAL, en le tournant de quart de tour '
-                        'en quart de tour (5 mesures).', 'Faire le test', 'Plus tard'):
+                        'en quart de tour (5 mesures). Ce contrôle est facultatif.', 'Faire le test', 'Plus tard'):
             log('Controle par rotation remis a plus tard')
             return False
         f, depart = self.flux, self.flux.centre
@@ -3037,14 +3143,19 @@ class GuideOeil(Guide):
             log('Controle par rotation impossible : porte-oculaire pointe a la main')
             return False
         touche = False
+        trois = 'Trois essais refusés. Ce contrôle est facultatif : tu peux le passer. '
         normale = 'Remets l’OCAL dans sa position normale, bien enfoncé et serré.'
         try:
+            refus = 0
             while True:
                 centres, angles, vues, k, note = [], [], [], 0, ''
                 while k <= RT.TOURS:
                     if k:
-                        if not demander(note + 'Mesure %d sur %d. Tourne l’OCAL d’un quart de tour, toujours dans le sens horaire. '
-                                        'Enfonce-le, serre-le, puis retire tes mains.' % (k + 1, RT.TOURS + 1), 'Mesurer', 'Annuler'):
+                        # Apres un refus, l'OCAL a deja tourne : ne pas redemander un quart de tour entier (01/01).
+                        geste = '' if note not in ('', RT.PAS_TOURNE + ' ') else (
+                            'Tourne l’OCAL d’un quart de tour, dans le sens horaire. ' if k == 1 else 'Tourne encore l’OCAL d’un quart de tour, dans le même sens. ')
+                        if not demander((trois if refus >= RT.REFUS else '') + note + 'Mesure %d sur %d. ' % (k + 1, RT.TOURS + 1) + geste
+                                        + 'Enfonce-le, serre-le, puis retire tes mains.', 'Mesurer', 'Passer ce test'):
                             log('Controle par rotation annule')
                             demander(normale, 'C’est fait')
                             return True
@@ -3056,15 +3167,23 @@ class GuideOeil(Guide):
                         log('Rotation : bord illisible', k, exc)
                         if not k:
                             raise
-                        note = 'Bord du porte-oculaire illisible : vérifie que l’OCAL est bien enfoncé. '
+                        note, refus = 'Bord du porte-oculaire illisible : vérifie que l’OCAL est bien enfoncé. Ne le tourne pas davantage. ', refus + 1
                         continue
                     if k:
                         a, q = RT.angle(vues[0], vue, rayon)
                         sens = np.sign(angles[1] if k > 1 else a) or 1
-                        defaut = 'Rotation non reconnue. ' if q < .4 else RT.quart_de_tour(angles[-1], a, k, sens)
+                        defaut = 'Rotation non reconnue. Ne le tourne pas davantage.' if q < .4 else RT.quart_de_tour(angles[-1], a, k, sens)
                         log('Rotation', k, 'angle %.1f' % a, 'ressemblance %.2f' % q, 'centre', centre, defaut or 'ok')
+                        if defaut == RT.REPRENDRE:
+                            refus += 1
+                            if not demander((trois if refus >= RT.REFUS else '') + defaut + ' ' + normale, 'C’est fait', 'Passer ce test'):
+                                log('Controle par rotation annule')
+                                demander(normale, 'C’est fait')
+                                return True
+                            centres, angles, vues, k, note = [], [], [], 0, ''
+                            continue
                         if defaut:
-                            note = defaut.strip() + ' '
+                            note, refus = defaut + ' ', refus + 1
                             continue
                     else:
                         a = 0.
@@ -3072,6 +3191,7 @@ class GuideOeil(Guide):
                     centres.append(centre)
                     angles.append(a)
                     vues = vues or [vue]
+                    refus = 0 if k else refus
                     k, note = k + 1, ''
                 b = RT.bilan(centres, angles, FX.depart())
                 log('Controle par rotation', b)
@@ -3244,7 +3364,7 @@ class GuideOeil(Guide):
                 except queue.Empty:
                     pass
                 im = fx.image()
-                d = RO.disque(im, centre) if miroir == 'primaire' else None
+                d = self.rond(im) if miroir == 'primaire' else None
                 tache = VV.disque_clair(im, centre) if miroir == 'secondaire' else d and RO.reflet(im, d)
                 if vis.scope != telescope.cle():
                     log('Test interrompu, changement de télescope')

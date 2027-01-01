@@ -267,15 +267,6 @@ def choisir(g, G, cible, po, initial, ancien=None):
     raise G.Arret()
 
 
-def eclaircir(im):
-    """Affichage seulement : le bord du porte-oculaire est souvent sombre sur sombre. Aucune mesure sur cette image."""
-    haut = max(30., float(np.percentile(im[::8, ::8], 90)))
-    milieu = min(.99, max(1., float(np.median(im[::8, ::8]))) / haut)
-    gamma = float(np.clip(np.log(.45) / np.log(milieu), .45, 1.))       # une image deja claire n'est pas delavee davantage (01/01)
-    table = (255 * np.clip(np.arange(256) / haut, 0, 1) ** gamma).astype('u1')
-    return cv2.LUT(im, table)
-
-
 def affiner_po(g, G, montre):
     """Le vrai bord tout pres du cercle montre (3 % au plus), a sa mise au point nette ; sinon le cercle montre, tel quel.
     Montre a la main sur une image un peu floue, il etait 2 % trop grand (utilisateur, 25/12)."""
@@ -346,8 +337,7 @@ def porte_oculaire(g, G, lu=None):
     nettetes = [min(900, max(100, vu + d)) for d in (0, 60, 120, -60, -120)] if vu else (640, 740, 840, 440, 540)
     n = 0
     try:
-        f.base()
-        g.put(G.E, min(g.get(G.E) + 1, f.plages[G.E]['max']))
+        g.put(G.E, f.sombre(f.base()))          # image brute, a la pose de l'image d'ouverture (01/01) : aucun traitement
         g.put(G.F, nettetes[n])
         g.ui.placer(*bureau.droite)
         aide = tr('Porte-oculaire : clique quatre points sur son grand bord rond, en haut, en bas, à gauche et à droite. Clic droit pour annuler un point.')
@@ -356,7 +346,7 @@ def porte_oculaire(g, G, lu=None):
         while not G.ARRET.is_set():
             s, m = c.echelle, c.milieu
             mat = np.array([[s, 0, m - s*milieu[0]], [0, s, m - s*milieu[1]]])
-            vue = cv2.warpAffine(eclaircir(f.brute()), mat, (cote, cote))
+            vue = cv2.warpAffine(f.brute(), mat, (cote, cote))
             for u, v in c.provisoire():
                 cv2.circle(vue, (round(m+u*s), round(m+v*s)), 5, (60, 220, 255), 2, cv2.LINE_AA)
             valide = c.fit is not None and (c.propose or len(c.points) >= 4) and 200 < c.fit[2] < demi

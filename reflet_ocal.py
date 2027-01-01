@@ -12,6 +12,7 @@ import tailles
 
 JAUNE, BLEU, VERT, ROUGE = (60, 220, 255), (255, 150, 60), (80, 220, 80), (80, 80, 255)
 FOND = 60, 52, 48
+ROND = .25                  # 79 images reelles : 19 % au plus sous une bonne lumiere ; 39 % avec la lampe (01/01)
 
 
 def disque(im, centre):
