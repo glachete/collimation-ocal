@@ -10,6 +10,7 @@ Apprentissage : on balaie la mise au point et on essaie les detecteurs a toutes 
 - primaire : F et D saisis donnent sa taille probable, jamais une limite ;
 - plus un bord est pres, plus sa mise au point est haute : primaire, secondaire, porte-oculaire.
 Telescopes de Newton. Essaye en vrai sur un seul telescope, les autres tailles sont simulees."""
+import time
 import cv2
 import numpy as np
 
@@ -526,7 +527,9 @@ def balayer(flux, stop, progression=lambda fait: None, pile=None, plage=(None, N
     reglages = poses(flux)
     focus = [f for f in range(900, 99, -40) if flux.plages[F]['min'] <= f <= flux.plages[F]['max']]
     focus = [f for f in focus if (plage[0] is None or f >= plage[0]) and (plage[1] is None or f <= plage[1])]
+    diag = getattr(flux, 'diag_cible', None)
     for i, f in enumerate(focus):
+        debut = time.monotonic()
         progression(i / len(focus))
         flux.put(F, f)
         images = []
@@ -539,7 +542,15 @@ def balayer(flux, stop, progression=lambda fait: None, pile=None, plage=(None, N
             c = min(h, w)
             pile.origine = (w - c) // 2, (h - c) // 2
             images.append(im[pile.origine[1]:pile.origine[1] + c, pile.origine[0]:pile.origine[0] + c].copy())
+        if diag:
+            diag.duree('acquisition_s', time.monotonic()-debut)
+            if i in (len(focus)//4, len(focus)//2):
+                j = min(2 if i == len(focus)//4 else 1, len(images)-1)
+                diag.image('po', images[j], (f, *reglages[j], getattr(flux,'lum',None)), pile.origine, 'balayage')
+        debut = time.monotonic()
         pile.ajouter(f, images)
+        if diag:
+            diag.duree('analyse_s', time.monotonic()-debut)
     return pile
 
 
@@ -553,15 +564,22 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None):
     ox, oy = pile.origine
     montre = getattr(flux, 'po_pointe', False) or getattr(flux, 'centre_verrouille', False)
     po = [flux.centre[0] - ox, flux.centre[1] - oy, flux.rayon_po, 0] if montre and getattr(flux, 'rayon_po', None) else None
+    diag = getattr(flux, 'diag_cible', None)
+    debut = time.monotonic()
     r = TM.Recherche(pile, stop, log, lambda fait: progression(.75 + .25 * fait))
     t = r.trois(po)
+    if diag:
+        diag.duree('analyse_s', time.monotonic()-debut)
     if not all(t.values()) and not r.doute:             # un seul nouvel essai avant de demander a l'utilisateur (25/12)
         log('Second essai pour', [c for c in t if not t[c]])
         if not getattr(pile, 'refaite', False):         # images reprises une fois ; porte-oculaire montre ensuite : memes images
             balayer(flux, stop, lambda fait: progression(.6 * fait), pile, plage_utile(t))
             pile.refaite = True
+        debut = time.monotonic()
         avant, r = r, TM.Recherche(pile, stop, log, lambda fait: progression(.6 + .4 * fait), True)
         t = r.completer(t, avant, po)
+        if diag:
+            diag.duree('analyse_s', time.monotonic()-debut)
     flux.focus_nets = r.nets()
     flux.proposes = {c: [b[0] + ox, b[1] + oy, *b[2:]] for c, b in r.proposes.items()}      # a montrer, jamais retenus seuls
     flux.focus_nets.update({c: int(b[3]) for c, b in flux.proposes.items()})

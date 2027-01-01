@@ -1,5 +1,6 @@
 """Quatre points sur le flux direct. Le PO reste verrouillé pendant le pointage."""
 import capture_ocal
+from diag_cible import SUIVI
 import queue
 
 import cv2
@@ -186,6 +187,7 @@ def choisir(g, G, cible, po, initial, ancien=None):
     bureau = G.bureau()
     x, y, cote = bureau.vue(2) if SCENE.active else bureau.vue()
     SCENE.legender(nom, nom, 'Loupe sous la souris')
+    aide_rapport = not ancien and SUIVI.deja(cible)
     c = Cercle(cote, f.demi, initial)
     b = ancien or proposition(f, cible, f.centre)
     if b:
@@ -238,9 +240,10 @@ def choisir(g, G, cible, po, initial, ancien=None):
             limite = g.virtuel[G.R] if not secondaire else po
             mini = g.virtuel[G.R2] if ancien and secondaire else 100
             valide = c.pointe and mini < c.rayon < min(po, limite) and not (ancien and c.propose)
+            SUIVI.manuel(cible, brute, reglages, f.origine() if hasattr(f,'origine') else (0,0), centre, c)
             if boutons != (len(c.points), valide):
                 boutons = len(c.points), valide
-                g.actions(**({'ok': 'C’est bon'} if valide else {'note': cible} if secondaire else {}),
+                g.actions(**({'ok': 'C’est bon'} if valide else {**({'note': cible} if secondaire else {}), 'aide': aide_rapport}),
                           **({'non': 'Garder l’ancien cercle'} if ancien else {'mesure': 'Réessayer', 'non': 'Annuler'}))
                 if ancien and c.propose:
                     g.ui.msg(ANCIEN)
@@ -267,9 +270,11 @@ def choisir(g, G, cible, po, initial, ancien=None):
             if ev == 'ok' and valide and not c.glisse:      # jamais avant son accord (utilisateur, 25/12)
                 g.ui.msg('Points reçus. Je vérifie le bord sur plusieurs images.')
                 g._amorces_points[cible] = (centre, c.fit, reglages)
+                SUIVI.manuel(cible, brute, reglages, f.origine() if hasattr(f,'origine') else (0,0), centre, c, True)
                 capture_ocal.retenir(g, G, cible, brute, 'validation', c.rayon, reglages)
                 return c.rayon
     finally:
+        SUIVI.fin_point()
         try:
             cv2.destroyWindow(nom)
             cv2.waitKey(1)
@@ -282,12 +287,15 @@ def choisir(g, G, cible, po, initial, ancien=None):
 
 
 def eclaircir(im):
-    """Affichage seulement : le bord du porte-oculaire est souvent sombre sur sombre. Aucune mesure sur cette image."""
-    haut = max(30., float(np.percentile(im[::8, ::8], 90)))
-    milieu = min(.99, max(1., float(np.median(im[::8, ::8]))) / haut)
-    gamma = float(np.clip(np.log(.45) / np.log(milieu), .45, 1.))       # une image deja claire n'est pas delavee davantage (01/01)
-    table = (255 * np.clip(np.arange(256) / haut, 0, 1) ** gamma).astype('u1')
-    return cv2.LUT(im, table)
+    """Affichage seulement : le bord du porte-oculaire est souvent sombre sur sombre. Aucune mesure sur cette image.
+    Le fond reste sombre, sinon son bruit couvre tout de bandes vertes ; les zones claires sont comprimees, jamais brulees (01/01)."""
+    im = cv2.blur(im, (5, 5))
+    vue = im[::8, ::8].astype(float)
+    noir = np.minimum(30., np.percentile(vue, 40, axis=(0, 1)))                # par couleur : pas de voile vert
+    demi = max(14., float(np.percentile((vue - noir).max(axis=2), 85)))      # ce niveau sort a mi-hauteur
+    v = np.clip(np.arange(256)[:, None] - noir, 0, None) / demi
+    fin = (255 - noir) / demi
+    return cv2.LUT(im, (255 * v / (v + 1) * (fin + 1) / fin).astype('u1')[None])
 
 
 def affiner_po(g, G, montre):
@@ -358,11 +366,12 @@ def porte_oculaire(g, G, lu=None):
     vu = getattr(f, 'focus_nets', None)
     vu = avant[0] if lu else vu.get('po') if isinstance(vu, dict) else None         # la ou les methodes le voient net
     nettetes = [min(900, max(100, vu + d)) for d in (0, 60, 120, -60, -120)] if vu else (640, 740, 840, 440, 540)
-    n = 0
+    n, aide_rapport = 0, SUIVI.deja('po')
     try:
         f.base()
         g.put(G.E, min(g.get(G.E) + 1, f.plages[G.E]['max']))
         g.put(G.F, nettetes[n])
+        reglages = tuple(g.get(k) for k in curseurs)
         g.ui.placer(*bureau.droite)
         aide = tr('Porte-oculaire : clique quatre points sur son grand bord rond, en haut, en bas, à gauche et à droite. Clic droit pour annuler un point.')
         boutons = None
@@ -370,7 +379,9 @@ def porte_oculaire(g, G, lu=None):
         while not G.ARRET.is_set():
             s, m = c.echelle, c.milieu
             mat = np.array([[s, 0, m - s*milieu[0]], [0, s, m - s*milieu[1]]])
-            vue = cv2.warpAffine(eclaircir(f.brute()), mat, (cote, cote))
+            brute = f.brute()
+            SUIVI.manuel('po', brute, reglages, (0,0), milieu, c)
+            vue = cv2.warpAffine(eclaircir(brute), mat, (cote, cote))
             for u, v in c.provisoire():
                 cv2.circle(vue, (round(m+u*s), round(m+v*s)), 5, (60, 220, 255), 2, cv2.LINE_AA)
             valide = c.fit is not None and (c.propose or len(c.points) >= 4) and 200 < c.fit[2] < demi
@@ -393,7 +404,7 @@ def porte_oculaire(g, G, lu=None):
                     g.actions(ok='C’est bon', mesure='Autre netteté', non='Annuler')
                 else:
                     g.ui.msg(aide)
-                    g.actions(mesure='Autre netteté', non='Annuler', note='po')
+                    g.actions(mesure='Autre netteté', non='Annuler', note='po', aide=aide_rapport)
             try:
                 ev = g.events.get_nowait()
             except queue.Empty:
@@ -403,9 +414,11 @@ def porte_oculaire(g, G, lu=None):
             if ev == 'non':
                 return None
             if ev == 'mesure':
-                n = (n + 1) % len(nettetes)
+                n, aide_rapport, boutons = (n + 1) % len(nettetes), True, None
                 g.put(G.F, nettetes[n])
+                reglages = tuple(g.get(k) for k in curseurs)
             if ev == 'ok' and valide:
+                SUIVI.manuel('po', brute, reglages, (0,0), milieu, c, True)
                 if lu and c.propose:
                     return lu
                 u, v, r = c.fit
@@ -414,6 +427,7 @@ def porte_oculaire(g, G, lu=None):
                 return affiner_po(g, G, (float(milieu[0] + u), float(milieu[1] + v), float(r)))
         raise G.Arret()
     finally:
+        SUIVI.fin_point()
         try:
             cv2.destroyWindow(nom)
             cv2.waitKey(1)

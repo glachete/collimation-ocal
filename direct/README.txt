@@ -43,7 +43,7 @@ FIRST TRY
    Hold the button to move a point finely. Click a point to pick it up again.
    Right-click removes one. Once confirmed, the edge is kept.
    Edge hard to see: place a sheet of white paper behind the secondary, without touching the mirror or the screws.
-6. New telescope: a check of the OCAL centering is offered. Turn it a quarter turn
+6. New telescope: an optional check of the OCAL centering is offered. Turn it a quarter turn
    clockwise for each measurement. "Later" offers it again. Nothing is corrected.
 7. At "Ready", check the circles, then run Test A B C and Test 1 2 3 once per telescope.
    A is the secondary screw on the focuser side; B and C are the other two, in any order.
@@ -69,3 +69,11 @@ A sent report carries no name, so it cannot be found and deleted.
 
 Your settings stay in the donnees folder. A new version installed in another folder takes
 them over automatically at first launch, without changing the old one.
+
+If something goes wrong
+Open "i" then "Report a problem", if possible while it is stuck. Up to three OCAL images
+are shown to you: check reflections, then choose "Send with images", "Measurements only"
+or "Cancel". The report also holds the OCAL model, F and D, the version, the camera
+settings, measurements, rejections, your clicks on the edge and timings. Never a name or
+an address. It goes to the developer via Google Forms. Keep the program open while the
+images are being sent.

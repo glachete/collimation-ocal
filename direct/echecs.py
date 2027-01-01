@@ -5,6 +5,7 @@ import re
 SIGNALER = ('Signale aussi le problème avec le bouton : ton rapport aide à trouver la cause et à la corriger.')
 MONTRER = 'Au prochain essai, tu montreras toi-même les deux miroirs.'
 ABANDON = 'Les bords ne restent pas centrés'
+TAILLE = .025           # meme taille a moins de cela (01/01, bilan a 1,8 %) ; ailleurs le secondaire depasse le primaire de 24 % au moins
 MEME = .015             # part du rayon : même taille et même place à moins de cela, c'est sans doute un seul bord
 
 CAUSES = [(genre, re.compile(motif, re.I), cause, essai) for genre, motif, cause, essai in (
@@ -56,4 +57,4 @@ def message(exc, absent=None, montrer=True, relance=True):
 def meme_bord(secondaire, primaire):
     """Deux cercles (x, y, rayon) presque identiques. Une vraie superposition existe (manuel p. 8) : question posée, jamais un refus."""
     (x, y, r), (u, v, s) = secondaire[:3], primaire[:3]
-    return abs(r - s) <= MEME * s and ((x - u) ** 2 + (y - v) ** 2) ** .5 <= MEME * s
+    return abs(r - s) <= TAILLE * s and ((x - u) ** 2 + (y - v) ** 2) ** .5 <= MEME * s

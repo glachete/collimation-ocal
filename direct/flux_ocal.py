@@ -57,6 +57,8 @@ class Flux:
     famille, natif, hauteur = '4', (LARGEUR, HAUTEUR), HAUTEUR      # modele d'OCAL, fixe par ouvrir()
 
     def __init__(self, log=print):
+        from diag_cible import SUIVI
+        self.diag_cible = SUIVI
         self.log, self.cap, self.pilote, self.temoin = log, None, None, None
         self.lum = NEUTRE               # luminosite retenue pour la lumiere du moment
         self.centre = None              # centre du porte-oculaire sur le capteur (px)

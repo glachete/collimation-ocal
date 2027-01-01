@@ -140,10 +140,11 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     m, trou, hl = 22, 9, 62
     refaire = boutons.get('refaire')            # cartes des vis cliquables : refaire une seule vis
     note = NOTES.get(boutons.get('note'))
+    aide = boutons.get('aide')                  # pointage deja tente : proposer le rapport
     materiel = boutons.get('materiel')          # ouverture : le telescope peut encore etre change
     gris, pret = boutons.get('gris'), boutons.get('pret')       # preparation en cours : boutons grises et moulinet ; puis coche
     choisi = boutons.get('choisi')              # vue montree : son bouton est en surbrillance, a sa place
-    boutons = {k: v for k, v in boutons.items() if k not in ('refaire', 'gris', 'pret', 'choisi', 'note', 'materiel')}
+    boutons = {k: v for k, v in boutons.items() if k not in ('refaire', 'gris', 'pret', 'choisi', 'note', 'aide', 'materiel')}
     tour = re.findall(r'sens (anti)?horaire', message or '')     # une seule rotation demandee : sa fleche devant la consigne
     tour = tour[0] == '' if len(tour) == 1 and not (gris or pret) else None
     icone = 30 if gris or pret or tour is not None else 0
@@ -152,6 +153,8 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     nv = (len(vis) + rang - 1) // rang if vis else 0
     hm, hv = (len(lignes) * 30 + 30 if lignes else 0), 116
     ln = couper(note, 19, L - 2 * m - 54) if note else []
+    if aide:
+        ln += couper('Si ça continue, ouvre « i » puis « Signaler un problème ».', 19, L - 2 * m - 54)
     hn = 58 + len(ln) * 27 if ln else 0
     hd = 98 if direct else 0
     tailles = {ev: max(104, large(t, 20, True) + 44) for ev, t in boutons.items()}
@@ -419,7 +422,7 @@ def rendre_info(materiel, masquer, survol=None, rapport='', bilans='désactivés
     valeurs = [(t, couper(v, 18, L - 2 * m - 190)) for t, v in materiel]
     hm = 62 + sum(len(v) * 24 + 7 for _, v in valeurs)
     lr = large('Signaler un problème', 18, True) + 40
-    souci = couper(rapport or ('Mesures et erreur. Image OCAL sur accord uniquement.' if envoi.actif() else
+    souci = couper(rapport or ('Mesures et erreur. Images OCAL sur accord uniquement.' if envoi.actif() else
                                'Crée un fichier à envoyer. Rien ne part tout seul.'), 16, L - 2 * m - lr - 50)
     hs = max(60, 22 + len(souci) * 21)
     hb = 60

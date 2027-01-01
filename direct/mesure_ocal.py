@@ -703,15 +703,22 @@ def preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
             changer(F,f)
             valeurs=[]
             for _ in range(n):
+                diag = getattr(flux, 'diag_cible', None)
+                debut = time.monotonic()
                 im=lire()
+                mesure_t = time.monotonic()
                 try:
                     m,q=_mesurer(im,ctx)
                 except ValueError as exc:
+                    if diag:
+                        diag.sonde(flux, cible, im, f, debut, mesure_t, erreur=exc)
                     rejets[str(exc)] = rejets.get(str(exc),0)+1
                     if (flux and cible == 'primaire' and eclairage == 'tissu'
                             and not ctx.rigide and n == 1 and not any(scores.values())):
                         partiels[f] = _score_partiel(im, ctx)
                     continue
+                if diag:
+                    diag.sonde(flux, cible, im, f, debut, mesure_t, mesure=m, score=q)
                 valeurs.append(q)
             scores[f]=float(np.median(valeurs)) if len(valeurs)>n//2 else 0.
             if flux and scores[f] > meilleur_score:

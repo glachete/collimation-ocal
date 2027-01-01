@@ -23,6 +23,7 @@ import bilan
 import donnees
 import langue
 import capture_ocal
+import diag_cible
 from langue import tr
 import center_code as CC
 import systeme as SY        # avant ocalqt : sous Linux il le remplace
@@ -200,6 +201,7 @@ def log(*a):
     line = time.strftime('%H:%M:%S ') + texte
     bilan.noter(texte)
     DIRECT.noter(texte)
+    diag_cible.SUIVI.noter(*a)
     try:                        # disque plein ou fichier bloque : la collimation continue sans cette ligne
         with open(JOURNAL, 'a', encoding='utf8') as f:
             f.write(line + '\n')
@@ -683,35 +685,47 @@ class Panneau(threading.Thread):
     def signaler(self=None):
         """Prepare le diagnostic et l'envoie, seulement sur ce clic. Sans envoi possible, il est montre dans son dossier.
         Rend la phrase a afficher ; la suite de l'envoi la remplace."""
+        verrou = diag_cible.EN_COURS              # du clic a la fin des deux envois : un double clic ne renvoie rien
+        if not verrou.acquire(False):
+            return 'Envoi déjà en cours.'
         try:
             f = diagnostic.exporter()
         except (OSError, ValueError):
+            verrou.release()
             return 'Aucune séance à signaler : lance d’abord la collimation.'
         if envoi.actif() and self is not None:
-            texte = f.read_text(encoding='utf8')
-            joint = False
             trame = getattr(self, 'trame_echec', None) or getattr(self, 'trame_ocal', None)
-            if trame is not None:
-                try:
-                    choix = capture_ocal.choisir(self.page.f, texte, trame, envoi.MAXI)
+            lot = None
+            try:
+                texte = f.read_text(encoding='utf8')
+                lot = diag_cible.SUIVI.lot(maj.VERSION, MO.famille, telescope.lire(), trame)
+                if lot[1]:
+                    choix = diag_cible.confirmer(self.page.f, lot)
                     if choix is None:
+                        verrou.release()
                         return 'Envoi annulé.'
-                    joint = choix != texte
-                    if joint:
-                        f.write_text(choix, encoding='utf8')
-                    texte = choix
-                except Exception as exc:
-                    log('Aperçu impossible', type(exc).__name__)
-                    return 'Aperçu indisponible. Rien envoyé.'
+                    if choix == 'images':       # une petite image dans le rapport : elle arrive meme si la suite est coupee
+                        petit = capture_ocal.preparer(texte, trame or lot[1][-1], envoi.MAXI)
+                        if petit:
+                            texte = petit[0]
+                            f.write_text(texte, encoding='utf8')
+                    else:
+                        lot = None
+                else:
+                    lot = None
+            except Exception as exc:
+                log('Aperçu impossible', type(exc).__name__)
+                verrou.release()
+                return 'Aperçu indisponible. Rien envoyé.'
+            def dire(phrase):
+                if self.page:
+                    self.page.rapport = phrase
             def partir():
-                succes = 'Rapport envoyé. Merci !'
-                if joint:
-                    try:
-                        capture_ocal.conserver_png(f.parent, trame)
-                        succes = 'Rapport et aperçu envoyés. PNG local dans donnees/captures.'
-                    except Exception as exc:
-                        log('PNG indisponible', type(exc).__name__)
-                        succes = 'Rapport et aperçu envoyés. Échec de la copie PNG.'
+                try:
+                    envoyer()
+                finally:
+                    verrou.release()
+            def envoyer():
                 try:
                     etat = envoi.envoyer(texte)
                 except Exception as exc:
@@ -720,13 +734,14 @@ class Panneau(threading.Thread):
                 log('Envoi du diagnostic', etat)
                 if etat == 'refuse':
                     SY.montrer_fichier(f)
-                if self.page:
-                    self.page.rapport = {
-                        'envoye': succes,
-                        'hors_ligne': 'Pas d’Internet. Connecte-toi, puis clique de nouveau pour envoyer le rapport.',
-                        'refuse': 'L’envoi n’a pas marché. Envoie Diagnostic-OCAL.json à la personne qui t’a partagé le programme.'}[etat]
+                if etat == 'envoye' and lot:
+                    return dire(diag_cible.joindre(lot, dire))
+                dire({'envoye': 'Rapport envoyé. Merci !',
+                      'hors_ligne': 'Pas d’Internet. Connecte-toi, puis clique de nouveau pour envoyer le rapport.',
+                      'refuse': 'L’envoi n’a pas marché. Envoie Diagnostic-OCAL.json à la personne qui t’a partagé le programme.'}[etat])
             threading.Thread(target=partir, daemon=True).start()
             return 'Envoi du rapport…'
+        verrou.release()
         SY.montrer_fichier(f)
         return 'Diagnostic-OCAL.json est prêt. Envoie-le à la personne qui t’a partagé le programme.'
 
@@ -1435,6 +1450,7 @@ class Guide:
             provisoire = getattr(getattr(self, 'ctx_ocal', None), 'montre', False) is True
             if not vals:
                 capture_ocal.retenir_echec(self, sys.modules[__name__], c, getattr(self, 'derniere_image', None))
+                diag_cible.SUIVI.controle(self, getattr(self, 'derniere_image', None), c)
             if not vals and provisoire:
                 raise FX.ContourIllisible('Mesure du bord instable')
             if not vals and isinstance(self.flux, FX.Flux):
@@ -1460,6 +1476,7 @@ class Guide:
                 log('Bord mal lu', c, len(vals), 'images sur', n)
             # Le rapport montre ce bord, au moment ou il n'est pas lu (29/12 : l'image jointe etait celle de l'autre miroir).
             capture_ocal.retenir_echec(self, sys.modules[__name__], c, getattr(self, 'derniere_image', None))
+            diag_cible.SUIVI.controle(self, getattr(self, 'derniere_image', None), c)
             time.sleep(1.5)
         raise FX.ContourIllisible('Bord du %s mal lu : trop décalé ou mal éclairé' % c if refus else 'Mesure du bord instable')
 
@@ -2726,6 +2743,8 @@ class Guide:
             return
         self.mo = mesure_ocal
         self._reflet_seance = None
+        diag_cible.SUIVI.reset()
+        self.ui.trame_ocal = self.ui.trame_echec = None     # jamais l'image d'une autre seance ou d'un autre tube
         log('Demarrage saisie du telescope')      # derniere etape atteinte, reprise par le rapport (27/12)
         if not self.telescope_connu():
             return
@@ -3202,7 +3221,7 @@ class GuideOeil(Guide):
             return rep == 'ok'
 
         if not demander('Nouveau télescope : je te propose de vérifier le centrage de l’OCAL, en le tournant de quart de tour '
-                        'en quart de tour (5 mesures).', 'Faire le test', 'Plus tard'):
+                        'en quart de tour (5 mesures). Ce contrôle est facultatif.', 'Faire le test', 'Plus tard'):
             log('Controle par rotation remis a plus tard')
             return False
         f, depart = self.flux, self.flux.centre
@@ -3210,15 +3229,20 @@ class GuideOeil(Guide):
             log('Controle par rotation impossible : porte-oculaire pointe a la main')
             return False
         touche = False
+        trois = 'Trois essais refusés. Ce contrôle est facultatif : tu peux le passer. '
         normale = 'Remets l’OCAL dans sa position normale, bien enfoncé et serré.'
         SCENE.montrer_etape('rotation')
         try:
+            refus = 0
             while True:
                 centres, angles, vues, k, note = [], [], [], 0, ''
                 while k <= RT.TOURS:
                     if k:
-                        if not demander(note + 'Mesure %d sur %d. Tourne l’OCAL d’un quart de tour, toujours dans le sens horaire. '
-                                        'Enfonce-le, serre-le, puis retire tes mains.' % (k + 1, RT.TOURS + 1), 'Mesurer', 'Annuler'):
+                        # Apres un refus, l'OCAL a deja tourne : ne pas redemander un quart de tour entier (01/01).
+                        geste = '' if note not in ('', RT.PAS_TOURNE + ' ') else (
+                            'Tourne l’OCAL d’un quart de tour, dans le sens horaire. ' if k == 1 else 'Tourne encore l’OCAL d’un quart de tour, dans le même sens. ')
+                        if not demander((trois if refus >= RT.REFUS else '') + note + 'Mesure %d sur %d. ' % (k + 1, RT.TOURS + 1) + geste
+                                        + 'Enfonce-le, serre-le, puis retire tes mains.', 'Mesurer', 'Passer ce test'):
                             log('Controle par rotation annule')
                             demander(normale, 'C’est fait')
                             return True
@@ -3230,15 +3254,23 @@ class GuideOeil(Guide):
                         log('Rotation : bord illisible', k, exc)
                         if not k:
                             raise
-                        note = 'Bord du porte-oculaire illisible : vérifie que l’OCAL est bien enfoncé. '
+                        note, refus = 'Bord du porte-oculaire illisible : vérifie que l’OCAL est bien enfoncé. Ne le tourne pas davantage. ', refus + 1
                         continue
                     if k:
                         a, q = RT.angle(vues[0], vue, rayon)
                         sens = np.sign(angles[1] if k > 1 else a) or 1
-                        defaut = 'Rotation non reconnue. ' if q < .4 else RT.quart_de_tour(angles[-1], a, k, sens)
+                        defaut = 'Rotation non reconnue. Ne le tourne pas davantage.' if q < .4 else RT.quart_de_tour(angles[-1], a, k, sens)
                         log('Rotation', k, 'angle %.1f' % a, 'ressemblance %.2f' % q, 'centre', centre, defaut or 'ok')
+                        if defaut == RT.REPRENDRE:
+                            refus += 1
+                            if not demander((trois if refus >= RT.REFUS else '') + defaut + ' ' + normale, 'C’est fait', 'Passer ce test'):
+                                log('Controle par rotation annule')
+                                demander(normale, 'C’est fait')
+                                return True
+                            centres, angles, vues, k, note = [], [], [], 0, ''
+                            continue
                         if defaut:
-                            note = defaut.strip() + ' '
+                            note, refus = defaut + ' ', refus + 1
                             continue
                     else:
                         a = 0.
@@ -3246,6 +3278,7 @@ class GuideOeil(Guide):
                     centres.append(centre)
                     angles.append(a)
                     vues = vues or [vue]
+                    refus = 0 if k else refus
                     k, note = k + 1, ''
                 b = RT.bilan(centres, angles, FX.depart())
                 log('Controle par rotation', b)

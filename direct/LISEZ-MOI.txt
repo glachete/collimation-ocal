@@ -43,7 +43,7 @@ PREMIER ESSAI
    Maintiens le clic pour déplacer un point finement. Clique dessus pour le reprendre.
    Clic droit pour en enlever un. Une fois validé, le bord est gardé.
    Bord difficile à voir : place une feuille blanche derrière le secondaire, sans toucher au miroir ni aux vis.
-6. Nouveau télescope : un contrôle du centrage de l’OCAL est proposé. Tourne-le d’un quart
+6. Nouveau télescope : un contrôle facultatif du centrage de l’OCAL est proposé. Tourne-le d’un quart
    de tour à chaque mesure, sens horaire. « Plus tard » le repropose. Rien n’est corrigé.
 7. À « Prêt », vérifie les cercles, puis fais une fois par télescope Test A B C et Test 1 2 3.
    A est la vis du secondaire côté porte-oculaire ; B et C sont les deux autres, dans
@@ -69,3 +69,11 @@ Un bilan envoyé ne porte aucun nom : il ne peut pas être retrouvé pour l’ef
 
 Tes réglages restent dans le dossier donnees. Une nouvelle version installée dans un autre
 dossier les reprend toute seule au premier lancement, sans modifier l’ancien.
+
+En cas de problème
+Ouvre « i » puis « Signaler un problème », si possible pendant que ça coince. Jusqu’à
+trois images de l’OCAL te sont montrées : vérifie les reflets, puis choisis « Envoyer
+avec les images », « Mesures seules » ou « Annuler ». Le rapport contient aussi le modèle
+d’OCAL, F et D, la version, les réglages de la caméra, les mesures, les refus, tes clics
+sur le bord et des durées. Jamais de nom ni d’adresse. Il part au développeur via Google
+Forms. Garde le programme ouvert pendant l’envoi des images.
