@@ -28,7 +28,6 @@ REFERENCE = {'po': 673., 'secondaire': 421., 'primaire': 367.}
 ANCIEN = '356-1650'          # premier profil : ses fichiers existent deja, sans suffixe. Un nom, pas une mesure.
 REFLET = 115500.            # px x mm : demi-loupe sur le reflet de l'OCAL, qui grossit en 1/F
 ECART_FD = .18              # ecart admis entre la taille vue du primaire et celle calculee avec F et D
-PO_MINI = 1.5               # fois le primaire attendu (F et D) : 1,8 et 2,1 mesures. En dessous, chercher encore, jamais refuser
 MIROIR_MAXI = .9            # du porte-oculaire : plus grand, c'est son propre bord revu (254/1200, 23/12)
 PRIMAIRE_MINI = 140.       # px : limite de resolution du detecteur, pas une taille attendue
 
@@ -260,46 +259,72 @@ def candidats_po(im):
             yield b
 
 
-def centre_po(flux, log):
-    """Deux images concordantes avant la mesure fine et le verrouillage.
-    Un cercle a peine plus grand que le primaire est sans doute un miroir (254/1200 du 01/01 : 363 px lus, primaire attendu a 360) :
-    la recherche continue alors sur toutes les mises au point, et sans meilleur bord il est seulement propose a l'utilisateur."""
+FOCUS_PO = (540, 500, 580, 460, 620, 660, 700, 740, 780, 820, 860, 900, 380, 340)
+NETTETE_PO = .10            # en dessous, un cercle seul est montre, pas retenu. Regle sur nos images, a confirmer sur d'autres tubes
+
+
+def suites_po(vus):
+    """Un meme bord suivi d'une mise au point a la voisine. vus : (focus, pose, (x, y, r, nettete)).
+    Une image ne donne qu'une voix par bord."""
+    suites = []
+    for f, e, c in sorted(vus, key=lambda v: (v[0], v[1], v[2][2])):
+        proches = []
+        for s in suites:
+            f0, _, c0 = s[-1]
+            if (f - f0 <= 120 and all(v[:2] != (f, e) for v in s) and abs(c[2] / c0[2] - 1) < .015 + .0005 * (f - f0)
+                    and np.hypot(c[0] - c0[0], c[1] - c0[1]) < .02 * c0[2]):
+                proches.append((abs(c[2] - c0[2]), len(proches), s))
+        if proches:
+            min(proches)[2].append((f, e, c))
+        else:
+            suites.append([(f, e, c)])
+    return suites
+
+
+def juger_po(vus):
+    """(bord a retenir ou None, bord a montrer ou None), chacun (focus, pose, (x, y, r, nettete)). Ni F ni D ici.
+    Le porte-oculaire est le bord le plus proche : un bord plus net aux focus bas est un miroir. Vu en bas seulement, on ne sait pas."""
+    surs, faibles = [], []
+    for s in suites_po(vus):
+        bas = [v[2][3] for v in s if v[0] <= 400]
+        haut = [v[2][3] for v in s if v[0] >= 460]
+        if bas and haut and max(bas) > 1.1 * max(haut):
+            continue
+        (surs if haut and len(s) >= 2 else faibles).append(max(s, key=lambda v: v[2][3]))
+    nets = [v for v in surs if v[2][3] >= NETTETE_PO]
+    if len(nets) == 1:                          # une trace a peine visible a cote ne fait pas un concurrent
+        return nets[0], None
+    montre = max(nets or surs or faibles, key=lambda v: (500 <= v[0] <= 620, v[2][3]), default=None)
+    return None, montre
+
+
+def centre_po(flux, log, stop=lambda: None):
+    """Porte-oculaire cherche sur tout le champ : toutes les mises au point, puis comparaison (releve du 01/01 sur 16 series).
+    S'arreter au premier cercle faisait retenir un miroir. Un seul bord net est retenu, sinon il est propose a l'utilisateur."""
     from flux_ocal import CP
     if getattr(flux, 'centre_verrouille', False):
         raise ValueError('Centre déjà verrouillé')
     F, E = CP + 'Focus', CP + 'Exposure'
-    flux.put(F, 540)
-    base, maxi = flux.base(), flux.plages[E]['max']
-    precedent, petit, grand = [], None, None
-    limite = PO_MINI * prevues()['primaire']
-    # Le porte-oculaire est le bord le plus proche, donc au focus le plus haut : plus bas, on lirait un miroir a sa place.
-    for f in (540, 500, 580, 460, 620, 660, 700, 740, 780, 820, 860, 900):
+    flux.put(F, FOCUS_PO[0])
+    base, limites = flux.base(), flux.plages[E]
+    poses = sorted({min(limites['max'], max(limites['min'], v)) for v in (base + 3, base, base - 2)})
+    vus = []
+    for f in FOCUS_PO:
         flux.put(F, f)
-        for e in (min(base+3, maxi), base if base < maxi else maxi - 2):       # jamais deux fois la meme pose : elle se confirmerait seule
+        for e in poses:
+            stop()
             flux.put(E, e)
-            candidats = list(candidats_po(flux.brute()))
-            for a in candidats:
-                if a[2] >= limite and (grand is None or a[3] > grand[0][3]):
-                    grand = a, f
-            # Un contour plus petit ne doit pas gagner si le bord extérieur
-            # n'est visible que sur une des deux images.
-            exterieur = max((a[2] for a in candidats + precedent), default=0.)
-            communs = [a for a in candidats if a[2] >= exterieur - 4 and any(
-                np.hypot(a[0]-b[0], a[1]-b[1]) < 4 and abs(a[2]-b[2]) < 4
-                for b in precedent)]
-            if communs:
-                a = max(communs, key=lambda a: a[2])
-                if a[2] < limite:
-                    log('Porte-oculaire douteux, peut-etre un miroir', [round(v, 2) for v in a], 'focus', f)
-                    petit, precedent = petit or (a, f), candidats
-                    continue
-                flux.rayon_po, flux.focus_po = a[2], f
-                log('Porte-oculaire retrouve', [round(v, 2) for v in a])
-                return a[:2]
-            if candidats:
-                precedent = candidats
-    if petit:
-        a, f = grand or petit
+            vus += [(f, e, tuple(a)) for a in candidats_po(flux.brute())]
+    retenu, montre = juger_po(vus)
+    log('Porte-oculaire sur tout le champ', len(vus), 'cercles, retenu', retenu, 'a montrer', montre)
+    if retenu:
+        f, e, a = retenu
+        flux.put(F, f)
+        flux.put(E, e)
+        flux.rayon_po, flux.focus_po = a[2], f
+        return a[:2]
+    if montre:
+        f, _, a = montre
         flux.proposes = {**(getattr(flux, 'proposes', None) or {}), 'po': [*a[:3], f]}
         flux.focus_nets = {**(getattr(flux, 'focus_nets', None) or {}), 'po': f}
     raise ValueError('Bord du porte-oculaire introuvable. Vérifie que l’OCAL est bien enfoncé.')
