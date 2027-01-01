@@ -225,6 +225,8 @@ def page():
             verifier()
 
     def creer():
+        import reprise
+        reprise.reprendre()             # l'ancien raccourci dit ou sont les anciens reglages : avant de le remplacer
         raccourci()
         fini.append(1)
         etat.config(text=tr('Le raccourci « Collimation » est sur le Bureau.'))

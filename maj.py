@@ -54,10 +54,13 @@ def a_presenter(deja_utilise):
     """Nouveautes a montrer une seule fois, au premier lancement de cette version. Rien a une toute premiere installation."""
     d = donnees.lire(VUE, {})
     d = d if isinstance(d, dict) else {}
-    if d.get('version_vue') == VERSION:
+    repris = d.pop('repris_de', None)           # reglages de l'ancienne version, copies par reprise.py : dit une fois
+    if d.get('version_vue') == VERSION and not repris:
         return []
     donnees.ecrire(VUE, {**d, 'version_vue': VERSION})
-    return list(NOUVEAUTES) if deja_utilise else []
+    dit = [('Réglages repris de la version %s : télescopes, vis et Center Code. L’ancien dossier n’a pas été modifié.' % repris,
+            'Settings taken from version %s: telescopes, screws and Center Code. The old folder was not changed.' % repris)] if repris else []
+    return dit + list(NOUVEAUTES) if deja_utilise or repris else []
 
 
 def surveiller(prevenir):

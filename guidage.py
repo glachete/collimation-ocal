@@ -35,6 +35,7 @@ import etapes_ocal as EO
 import flux_ocal as FX
 import araignee_ocal as AR
 import reflet_ocal as RO
+import reprise
 import telescope
 import ocal_modele as MO
 import trois_vis as TV
@@ -3991,8 +3992,11 @@ def main():
     lock = SY.verrou()
     if lock is None:
         sys.exit(2)
+    repris = reprise.reprendre()                # avant toute lecture : nouvelle version dans un nouveau dossier
     bilan.ouvrir()
     log('=' * 20, time.strftime('%Y-%m-%d'))
+    if repris:
+        log('Reglages repris de la version', repris)
     log('Systeme', SY.version())
     noter_materiel()
     events = queue.Queue()

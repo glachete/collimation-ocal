@@ -77,7 +77,7 @@ def po_vu():
 
 def po_accepte(rayon, accepte):
     """Meme cercle que celui accepte ? Au-dela de 5 %, un autre bord a pu prendre sa place : la question revient."""
-    return bool(accepte) and abs(rayon / accepte - 1) <= .05
+    return bool(accepte) and abs(rayon - accepte) <= .05 * accepte + 1e-6      # 5 % juste compris, malgre l'arrondi
 
 
 def noter_po_vu(rayon):

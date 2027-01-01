@@ -1,4 +1,4 @@
-﻿OCAL Collimation 0.1.0-beta.47 · public beta
+﻿OCAL Collimation 0.1.0-beta.48 · public beta
 Focuser radius is measured in the images independently of telescope focal length and aperture.
 
 For Newtonians, on Windows 10/11, with 64-bit Python 3.11 or later.
@@ -69,6 +69,7 @@ Updates
 At startup, if you are online, the program reads the latest version number from GitHub
 and tells you if it is newer. Nothing installs by itself. Close Collimation, then extract
 the new ZIP to the same place and replace the files: your settings, in the "donnees"
-folder, are kept.
+folder, are kept. In a new folder, they are taken from the old version automatically at
+first launch, and the screen says so. The old folder is not changed.
 
 Always check the final result on a star.

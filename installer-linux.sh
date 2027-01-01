@@ -26,6 +26,7 @@ fi
 "$PY" -m venv .venv || exit 1
 .venv/bin/python -m pip install --disable-pip-version-check numpy opencv-python pillow || {
     echo "Téléchargement impossible, vérifie Internet / Download failed, check your connection."; exit 1; }
+.venv/bin/python -B reprise.py
 .venv/bin/python -B - <<'FIN'
 from pathlib import Path
 from PIL import Image

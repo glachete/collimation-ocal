@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.32'
-VERSION = '0.1.0-beta.47'
+ANDROID = '0.9.33'
+VERSION = '0.1.0-beta.48'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Nouvelle version dans un nouveau dossier : tes réglages (télescopes, vis, Center Code) sont repris tout seuls de l’ancienne, qui n’est pas modifiée.',
+     'New version in a new folder: your settings (telescopes, screws, Center Code) are taken from the old one automatically. The old folder is not changed.'),
+    ('Trois lignes en direct pendant la séance, sur PC direct et Android : ce que le programme mesure, ce qu’il voit et ses doutes.',
+     'Three live lines during the session, on PC direct and Android: what the program measures, what it sees and its doubts.'),
     ('Porte-oculaire : toutes les mises au point sont comparées avant de choisir, un miroir n’est plus pris à sa place. Le cercle trouvé t’est montré une fois par télescope, même déjà enregistré.',
      'Focuser: all focus positions are compared before choosing, so a mirror is no longer mistaken for it. The circle found is shown to you once per telescope, even one already saved.'),
     ('Deux tutoriels animés, préparation puis collimation, au premier lancement et dans la page « i » (PC direct et Android). Tout suit le manuel OCAL.',
      'Two animated tutorials, preparation then collimation, at first launch and on the “i” page (PC direct and Android). They follow the OCAL manual.'),
-    ('Un souci pendant la séance ? Le programme dit la cause s’il la connaît, quoi changer, et propose « Réessayer » ou « Signaler un problème ».',
-     'Something went wrong during a session? The program gives the cause when it knows it, what to change, and offers “Try again” or “Report a problem”.'),
-    ('Même bord lu pour le secondaire et le primaire : c’est dit avant de toucher aux vis. Hauteur : « à monter » ou « à descendre ». Test A B C : A est la vis côté porte-oculaire.',
-     'Same edge read for the secondary and the primary: you are told before touching any screw. Height: “to raise” or “to lower”. Test A B C: A is the screw on the focuser side.'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'
