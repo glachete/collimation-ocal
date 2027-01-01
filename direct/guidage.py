@@ -33,6 +33,8 @@ import etapes_ocal as EO
 import flux_ocal as FX
 import araignee_ocal as AR
 import reflet_ocal as RO
+import reprise
+from en_direct import DIRECT
 import telescope
 import ocal_modele as MO
 import trois_vis as TV
@@ -197,6 +199,7 @@ def log(*a):
     texte = ' '.join(str(x) for x in a)
     line = time.strftime('%H:%M:%S ') + texte
     bilan.noter(texte)
+    DIRECT.noter(texte)
     try:                        # disque plein ou fichier bloque : la collimation continue sans cette ligne
         with open(JOURNAL, 'a', encoding='utf8') as f:
             f.write(line + '\n')
@@ -506,6 +509,7 @@ class Panneau(threading.Thread):
         demander = not self.demo and bilan.accord() is None
         montrer_tuto = not self.demo and tutoriel_a_montrer()
         ouverte = lambda p: p is not None and p.f.winfo_exists()
+        tour = 0
         if not self.demo:
             neuf = maj.a_presenter(telescope.FICHIER.exists() or tailles.FICHIER.exists())
             if neuf:
@@ -513,7 +517,7 @@ class Panneau(threading.Thread):
             maj.surveiller(lambda v: self.q.put(('maj', v)))
 
         def poll():
-            nonlocal afficher_aide, demander, montrer_tuto
+            nonlocal afficher_aide, demander, montrer_tuto, tour
             try:
                 while True:
                     genre, val = self.q.get_nowait()
@@ -538,6 +542,9 @@ class Panneau(threading.Thread):
                     # 'place' : le panneau a sa colonne, rien a deplacer
             except queue.Empty:
                 pass
+            tour += 1
+            if not tour % 5 and not self.demo:          # deux fois par seconde au plus : lisible, et la mesure garde le processeur
+                f.direct = DIRECT.lignes()
             f.dessiner()
             if demander and not ouverte(getattr(self, 'page_nouveautes', None)):       # une fenetre a la fois
                 demander = False
@@ -4203,8 +4210,11 @@ def main():
     lock = SY.verrou()
     if lock is None:
         sys.exit(2)
+    repris = reprise.reprendre()                # avant toute lecture : nouvelle version dans un nouveau dossier
     bilan.ouvrir()
     log('=' * 20, time.strftime('%Y-%m-%d'))
+    if repris:
+        log('Reglages repris de la version', repris)
     log('Systeme', SY.version())
     noter_materiel()
     events = queue.Queue()

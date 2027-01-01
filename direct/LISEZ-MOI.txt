@@ -56,4 +56,5 @@ des étapes, recherches des bords, lumière, écarts, alertes « même bord », 
 Jamais d’image, de nom ni d’adresse. Sans Internet, le bilan est abandonné.
 Un bilan envoyé ne porte aucun nom : il ne peut pas être retrouvé pour l’effacer.
 
-Tes réglages restent dans le dossier donnees.
+Tes réglages restent dans le dossier donnees. Une nouvelle version installée dans un autre
+dossier les reprend toute seule au premier lancement, sans modifier l’ancien.

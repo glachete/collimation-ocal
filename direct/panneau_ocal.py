@@ -21,7 +21,7 @@ F = 2                   # dessin en double puis reduit : bords lisses
 HAUT, BAS = (8, 11, 22), (14, 20, 40)
 CARTE, BORD, SURVOL = (23, 31, 54), (40, 52, 84), (38, 52, 90)
 BLANC, TEXTE, GRIS, CYAN = (238, 243, 255), (169, 184, 220), (118, 134, 172), (99, 230, 255)
-VERT, ROUGE = (75, 227, 122), (255, 107, 107)
+VERT, ROUGE, AMBRE = (75, 227, 122), (255, 107, 107), (255, 183, 77)
 CERCLES = {'vert': (75, 227, 122), 'rouge': (255, 90, 90), 'bleu': (90, 150, 255)}
 
 
@@ -124,8 +124,19 @@ NOTES = {           # pointage difficile : manuel p. 9 (2.32), textes valides pa
     'po': 'Place une grande feuille blanche contre la paroi du tube, en face du porte-oculaire. Elle doit dépasser tout autour du bord.'}
 
 
-def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre='', mini=0):
-    """Image complete et zones cliquables [(x0, y0, x1, y1, evenement)]."""
+def tenir(t, largeur):
+    """Taille et texte traduit qui tiennent sur une ligne."""
+    t = tr(t)
+    for taille in (18, 17, 16, 15):
+        if police(taille).getlength(t) / F <= largeur:
+            return taille, t
+    while t and police(15).getlength(t + '…') / F > largeur:
+        t = t[:-1]
+    return 15, t.rstrip() + '…'
+
+
+def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre='', mini=0, direct=None):
+    """Image complete et zones cliquables [(x0, y0, x1, y1, evenement)]. direct : (je mesure, je vois, doute)."""
     m, trou, hl = 22, 9, 62
     refaire = boutons.get('refaire')            # cartes des vis cliquables : refaire une seule vis
     note = NOTES.get(boutons.get('note'))
@@ -142,10 +153,11 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     hm, hv = (len(lignes) * 30 + 30 if lignes else 0), 116
     ln = couper(note, 19, L - 2 * m - 54) if note else []
     hn = 58 + len(ln) * 27 if ln else 0
+    hd = 98 if direct else 0
     tailles = {ev: max(104, large(t, 20, True) + 44) for ev, t in boutons.items()}
     passer = tailles['passer'] + trou if 'passer' in boutons else 0         # a droite de l'action principale
     seul = 'ok' in boutons and bool(passer) or 'ok' in boutons and sum(tailles.values()) + trou * (len(boutons) - 1) > L - 2 * m      # trop large : sa propre ligne
-    h = 74 + 61 * seul + len(etapes) * (hl + trou) + nv * (hv + trou) + (hm + trou if hm else 0) + (hn + trou if hn else 0) + 60 + m + 4
+    h = 74 + 61 * seul + len(etapes) * (hl + trou) + nv * (hv + trou) + (hm + trou if hm else 0) + (hn + trou if hn else 0) + (hd + trou if hd else 0) + 60 + m + 4
     h = max(round(h), round(mini))            # plein ecran : le fond descend jusqu'en bas
     c, zones = Dessin(h), []
 
@@ -246,6 +258,16 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
             c.texte(m + 24, y + 58 + i * 27, t, 19)
         y += hn + trou
 
+    if direct:
+        c.carte(m, y, L - m, y + hd, HAUT, melange(HAUT, BORD, .8))
+        for i, (nom, t) in enumerate(zip(('Je mesure', 'Je vois', 'Doute'), direct)):
+            doute = i == 2 and bool(t)
+            yl = y + 21 + i * 28
+            c.texte(m + 20, yl, nom, 16, AMBRE if doute else GRIS, doute)
+            taille, t = tenir(t or ('aucun' if i == 2 else '—'), L - 2 * m - 150)
+            c.texte(m + 128, yl, t, taille, AMBRE if doute else GRIS if i == 2 else TEXTE if i == 0 else BLANC)
+        y += hd + trou
+
     y += 4
     x = L - m
     y += 61 * seul
@@ -312,6 +334,7 @@ class Fenetre:
         self.zone = None                    # (largeur, hauteur) imposees par la fenetre plein ecran
         self.root, self.clic, self.demo, self.sous_titre = root, clic, demo, sous_titre
         self.etapes, self.vis, self.message, self.boutons = list(etapes), [], '', {'stop': 'Stop'}
+        self.direct = None                  # (je mesure, je vois, doute)
         self.survol, self.zones, self.etat = None, [], None
         self.c = tk.Canvas(root, width=L, height=10, highlightthickness=0, bd=0, bg='#%02x%02x%02x' % HAUT)
         if cadre is None:
@@ -358,12 +381,12 @@ class Fenetre:
 
     def redessiner(self):
         etat = (tuple(map(tuple, self.etapes)), tuple(map(tuple, self.vis)), self.message,
-                tuple(self.boutons.items()), self.survol, self.demo, langue.active(), self.sous_titre())
+                tuple(self.boutons.items()), self.survol, self.demo, langue.active(), self.direct, self.sous_titre())
         if etat == self.etat:               # rien de neuf : pas de scintillement
             return
         self.etat = etat
         w, h = self.zone or (L, 0)
-        im, self.zones = rendre(self.etapes, self.vis, self.message, self.boutons, self.survol, self.demo, etat[-1], h * L / w)
+        im, self.zones = rendre(self.etapes, self.vis, self.message, self.boutons, self.survol, self.demo, etat[-1], h * L / w, self.direct)
         if self.zone:
             k = min(w / im.width, h / im.height)            # contenu trop haut : tout est reduit ensemble
             l, x = round(im.width * k), (w - round(im.width * k)) // 2

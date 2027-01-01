@@ -3,12 +3,20 @@ from pathlib import Path
 import sys
 import win32com.client
 
+import commun                           # noqa: F401
+import reprise
+
 base=Path(__file__).resolve().parent
 shell=win32com.client.Dispatch('WScript.Shell')
 lien=Path(shell.SpecialFolders('Desktop'))/'OCAL Autonome EXP4.lnk'
 s=shell.CreateShortcut(str(lien))
 if lien.exists() and Path(s.WorkingDirectory).resolve()!=base:
-    raise SystemExit('Un autre lien existe déjà avec ce nom.')
+    vieux=Path(s.WorkingDirectory)
+    if vieux.exists() and not (vieux/'demarrer.py').is_file():      # pas le notre
+        raise SystemExit('Un autre lien existe déjà avec ce nom.')
+v=reprise.reprendre()                   # l'ancien lien dit ou sont les anciens reglages : avant de le remplacer
+if v:
+    print('Réglages repris de la version',v)
 exe=Path(sys.executable).with_name('pythonw.exe')
 assert exe.exists() and (base/'icones/collimation.ico').is_file()
 s.TargetPath=str(exe)

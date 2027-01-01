@@ -19,6 +19,7 @@ import numpy as np
 
 import ocal_modele as MO
 import systeme as SY
+from en_direct import DIRECT
 from scene import SCENE
 
 LARGEUR, HAUTEUR = 4000, 3000
@@ -191,6 +192,7 @@ class Flux:
         if not self.cap.set(CURSEURS[k], brut):
             raise RuntimeError('Réglage refusé par la caméra : %s' % k)
         if k == CP + 'Focus':
+            DIRECT.focus(v)
             time.sleep(.35)             # course de l'objectif
         # Trames qui portent encore l'ancien reglage (mesure du 29/12, OCAL 4.1) : trois, et une quatrieme gardee par le
         # pilote quand le programme a calcule juste avant. Le focus a deja attendu la course de l'objectif.

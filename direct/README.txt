@@ -56,4 +56,5 @@ step, edge searches, light, offsets, “same edge” alerts, buttons used and re
 Never pictures, names or addresses. Without Internet the report is discarded.
 A sent report carries no name, so it cannot be found and deleted.
 
-Your settings stay in the donnees folder.
+Your settings stay in the donnees folder. A new version installed in another folder takes
+them over automatically at first launch, without changing the old one.
