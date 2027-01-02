@@ -7,18 +7,18 @@ from pathlib import Path
 
 import langue
 
-ANDROID = '0.9.37'
-VERSION = '0.1.0-beta.51'
+ANDROID = '0.9.38'
+VERSION = '0.1.0-beta.52'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Le contrôle final est annoncé comme automatique, en deux temps : l’image peut s’assombrir, il n’y a rien à faire (PC et Android).',
+     'The final check is now announced as automatic, in two parts: the image may get darker, there is nothing to do (PC and Android).'),
+    ('La hauteur du secondaire est toujours donnée à la fin, même quand elle est bonne (PC et Android).',
+     'The secondary height is always given at the end, even when it is fine (PC and Android).'),
+    ('Bilans automatiques : ils disent aussi le résultat du test de rotation et pourquoi l’OCAL n’est pas vu. La question est donc reposée une fois.',
+     'Automatic reports: they now include the rotation test result and why the OCAL is not seen, so the question is asked once more.'),
     ('Test de rotation : si le bord n’est plus lisible après un quart de tour, la netteté et la lumière sont refaites avant de refuser la mesure (PC et Android).',
      'Rotation test: if the edge becomes unreadable after a quarter turn, focus and light are readjusted before the measurement is rejected (PC and Android).'),
-    ('La séance recommence toute seule quand il le faut (câble débranché, OCAL qui a bougé, changement de télescope), et la raison est affichée (PC et Android).',
-     'The session restarts by itself when needed (cable unplugged, OCAL moved, telescope changed), and the reason is shown (PC and Android).'),
-    ('Premier lancement : le porte-oculaire est cherché en premier, puis les deux miroirs à l’intérieur (PC et Android).',
-     'First launch: the focuser is searched first, then the two mirrors inside it (PC and Android).'),
-    ('Deux télescopes de mêmes F et D peuvent être gardés séparément (PC et Android).',
-     'Two telescopes with the same F and D can be kept separately (PC and Android).'),
 )
 ICI = Path(__file__).resolve().parent
 NUM = r'([+-]?\d{1,5}(?:\.\d{0,10})?(?:e[+-]?\d{1,2})?)'

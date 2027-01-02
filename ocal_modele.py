@@ -60,6 +60,14 @@ def detecter():
         return reconnaitre([], choix())
 
 
+def absence():
+    """Pourquoi aucun OCAL n'est vu, pour le bilan : trois mots fixes, jamais le nom d'une camera (02/01)."""
+    try:
+        return 'camera_non_reconnue' if cameras() else 'aucune_camera'
+    except Exception:
+        return 'liste_illisible'
+
+
 def absent():
     """Phrases a afficher quand aucun OCAL n'est reconnu, None s'il y en a un ou si la liste est illisible.
     Les noms des cameras restent a l'ecran : ni journal ni rapport (30/12)."""

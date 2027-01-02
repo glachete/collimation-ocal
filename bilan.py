@@ -19,7 +19,7 @@ import telescope
 
 SCHEMA = 'ocal.bilan.1'
 FICHIER = donnees.fichier('bilans.json')
-TEXTE = 2                       # version du texte accepte : un « Oui » donne a un texte plus ancien est redemande (31/12)
+TEXTE = 3                       # version du texte accepte : un « Oui » donne a un texte plus ancien est redemande (31/12, 02/01)
 MODE = 'direct' if hasattr(diagnostic, 'EDITION') else 'ocalqt'
 ETAPES = 60                     # au-dela, celles du milieu deviennent « etapes_omises » : la derniere reste la vraie
 LISTE = 40                      # changements de lumiere, gestes : les premiers et les derniers
@@ -57,6 +57,7 @@ GESTES = tuple((re.compile(m), nom) for m, nom in (
 COMPTES = tuple((re.compile(m), nom) for m, nom in (
     (r'Reflet trop bruite', 'reflet_bruite'), (r'Bord du secondaire perdu', 'bord_perdu'), (r'Reference impossible', 'reference_impossible'),
     (r'Porte-oculaire pas vu au centre attendu', 'po_cherche_partout'), (r'Reflet au depart .*non vu', 'reflet_non_vu_au_depart'),
+    (r'Rotation : bord illisible', 'rotation_illisible'), (r'Porte-oculaire non relu au reglage de la seance', 'rotation_relue'),
     (r'Meme bord lu deux fois', 'meme_bord'), (r'Meme bord remontre$', 'meme_bord_remontre'), (r'Meme bord valide$', 'meme_bord_valide'),
     (r'Controle final des bords .* False$', 'controle_final_refuse'), (r'Controle rapide PO \d+ incertain', 'po_relu')))
 REFLET = re.compile(r'Etape 4 reflet stable \(%s, %s\) reticule (aligne|force|confirme)' % (F64, F64))
@@ -64,6 +65,12 @@ FOCUS_REFLET = re.compile(r'Reflet : focus (\d{1,4}) .*rayon %s' % F64)
 ARAIGNEE = re.compile(r'Araignee (\d) branches, tournee de %s, croisement %s %s' % (N, N, N))
 HAUTEUR = re.compile(r'Hauteur du secondaire %s px' % N)
 TEST = re.compile(r'Test des vis (abc|123) (appris|annule|stop)')
+ROTATION = tuple((re.compile(m), nom) for m, nom in (
+    (r'Test de rotation reussi$', 'reussi'), (r'Test de rotation non confirme$', 'non_confirme'), (r'Controle par rotation annule$', 'passe'),
+    (r'Controle par rotation remis a plus tard$', 'plus_tard'), (r'Controle par rotation impossible', 'impossible')))
+ROTATION_REFUS = re.compile(r'Rotation \d angle .*(?<! ok)$')
+ABSENT = re.compile(r'OCAL absent (aucune_camera|camera_non_reconnue|liste_illisible)$')
+VU = re.compile(r'OCAL vu, famille ([234])$')
 FINI = re.compile(r'Panneau Réglage (validé|terminé)')
 REPRISE = 'Recommencer'
 TUBE = re.compile(r'Demarrage ouverture de la camera|Telescope choisi a l')
@@ -194,9 +201,25 @@ class Bilan:
         m = TEST.match(texte)
         if m:
             self.vu.setdefault('tests', {})[m[1]] = m[2]
+        for motif, nom in ROTATION:
+            if motif.match(texte):
+                self.vu['rotation_ocal'] = nom
+        if ROTATION_REFUS.match(texte):
+            self.comptes['rotation_refusee'] += 1
+        m = ABSENT.match(texte)
+        if m:
+            self.fixe['ocal_absent'] = m[1]
+        m = VU.match(texte)
+        if m:
+            self.fixe.update(ocal_reconnu=m[1])
+            self.fixe.pop('ocal_absent', None)
+        if diagnostic.IMAGE.match(texte):        # camera ouverte : elle a ete trouvee
+            self.fixe.pop('ocal_absent', None)
         m = diagnostic.MATERIEL.fullmatch(texte)
         if m:
             self.fixe.update(version=m[1], ocal_choisi=m[2], ocal_reconnu=m[3])
+            if m[3] != 'non':
+                self.fixe.pop('ocal_absent', None)
         m = diagnostic.SYSTEME.fullmatch(texte)
         if m:
             self.fixe['systeme'] = m[1]

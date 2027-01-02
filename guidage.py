@@ -156,7 +156,8 @@ PHRASES = {
     'lecon_finie': "C'est appris. Suis la petite fenêtre : tout doit passer au vert, puis clique OK.",
     'etape4_vis': "Au primaire. Suis la petite fenêtre : la tache rouge va au centre du cercle bleu. "
                   "Quand tout est vert, clique OK.",
-    'controle': "Contrôle final, sans geste.",
+    'controle_primaire': "Contrôle final automatique, 1 sur 2 : primaire. L’image peut s’assombrir. Ne touche à rien.",
+    'controle_secondaire': "Contrôle final automatique, 2 sur 2 : secondaire. L’image peut s’assombrir. Ne touche à rien.",
     'derive_primaire': "Le bord du primaire n'est plus centré. On reprend les étapes 1 et 2.",
     'derive_secondaire': "Le bord du secondaire n'est plus centré. On reprend les étapes 1 et 2.",
     'fin': "Les deux bords sont dans la tolérance. Le contrôle est terminé. Bonne séance !",
@@ -1402,13 +1403,13 @@ class Guide:
         self.revision_pose = getattr(self, 'revision_pose', 0) + 1
         return self.preparer(self.cible, silencieux=True)
 
-    def preparer(self, cible, silencieux=False):
+    def preparer(self, cible, silencieux=False, phrase=None):
         """Mise au point et contexte de mesure, sans changer l'eclairage. La premiere fois, prend la reference
         de ce bord (focus, pose, rayon) ; mesure_ocal la garde ensuite toute la seance."""
         self.verifier()
         premier = cible not in self.focus_fait
         if not silencieux:
-            self.dire(PHRASES[('focus_' if premier else 'mesure_') + cible], garder=False)
+            self.dire(PHRASES[phrase or ('focus_' if premier else 'mesure_') + cible], garder=False)
         self.focus_fait.add(cible)
         self.cible = cible
         self.ombre_depuis = None
@@ -1819,9 +1820,8 @@ class Guide:
 
     def controle_final(self):
         """Apres l'etape 4 : les deux bords, sans geste. True si bons, False si l'un a bouge, None si arret."""
-        self.dire(PHRASES['controle'], garder=False)
         for cible in ('primaire', 'secondaire'):
-            if not self.preparer(cible):
+            if not self.preparer(cible, phrase='controle_' + cible):
                 return None
             m = self.etapes_stable()[cible]
             # secondaire : gauche/droite, et hauteur comparee a celle d'avant l'etape 4
@@ -2778,6 +2778,8 @@ class Guide:
             log('Demarrage lecture des reglages')
             self.r = o.reglages(self.w)
             self.ranger_ocalqt(False)
+        if MO.detecter()[0] is not None:
+            log('OCAL vu, famille', MO.detecter()[1])
         log('Demarrage ouverture de la camera')
         self.ouvrir_camera()
         log('Demarrage camera ouverte')
@@ -3341,6 +3343,7 @@ class GuideOeil(Guide):
                     k, note = k + 1, ''
                 b = RT.bilan(centres, angles, FX.depart())
                 log('Controle par rotation', b)
+                log('Test de rotation', 'reussi' if b['ok'] else 'non confirme')
                 if b['ok']:
                     RT.garder(b)
                     demander(RT.phrase(b), 'Continuer')
@@ -3658,10 +3661,9 @@ class GuideOeil(Guide):
     def controle_final(self):
         self.actions()
         self.montrer_vis([])
-        self.dire(PHRASES['controle'], garder=False)
         mesures = {}
         for cible in ('primaire', 'secondaire'):
-            if not self.preparer(cible):
+            if not self.preparer(cible, phrase='controle_' + cible):
                 return None
             mesures[cible] = self.etapes_stable()[cible]
         d, b = mesures['primaire'], mesures['secondaire']
@@ -4270,6 +4272,8 @@ def noter_materiel():
         t, e, cameras = telescope.lire(), bureau(), list(MO.cameras())
         log(diagnostic.materiel(maj.VERSION, MO.choix(), MO.reconnaitre(cameras)[0] and MO.reconnaitre(cameras)[1],
                                 t['focale'], t['diametre'], (e.largeur, e.hauteur), cameras))
+        if MO.reconnaitre(cameras)[0] is None:
+            log('OCAL absent', MO.absence())        # pour le bilan, sans nom de camera (02/01)
     except Exception as exc:
         log('Materiel illisible', type(exc).__name__)
 
