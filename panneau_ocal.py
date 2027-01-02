@@ -240,7 +240,7 @@ def rendre(etapes, vis, message, boutons, survol=None, demo=False, sous_titre=''
     y += 4
     x = L - m
     y += 61 * seul
-    for ev in ('stop', 'mesure', 'rotation', '123', 'abc', 'non', 'ok', 'passer'):     # de droite a gauche, l'action principale a gauche
+    for ev in ('stop', 'mesure', 'net', 'rotation', '123', 'abc', 'non', 'ok', 'passer'):     # de droite a gauche, l'action principale a gauche
         if ev not in boutons:
             continue
         t, principal = boutons[ev], ev == 'ok'

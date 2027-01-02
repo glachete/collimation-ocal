@@ -504,15 +504,6 @@ def poses(flux):
                                (maxi, flux.plages[G]['max'])]))
 
 
-def plage_utile(t):
-    """(mini, maxi) des mises au point utiles aux bords manquants : le primaire est net avant le secondaire, lui-meme avant
-    le porte-oculaire. Marge de deux pas ; None du cote ou aucun bord sur ne borne."""
-    ordre = 'primaire', 'secondaire', 'po'
-    m = [i for i, c in enumerate(ordre) if not t[c]]
-    bas, haut = [t[c][3] for c in ordre[:m[0]] if t[c][3]], [t[c][3] for c in ordre[m[-1] + 1:] if t[c][3]]
-    return max(bas) - 80 if bas else None, min(haut) + 80 if haut else None
-
-
 ECART_LUMIERE = 1.4         # en dessous, le soir qui tombe ou un nuage : la recherche s'en arrange
 
 
@@ -571,9 +562,16 @@ def po_en_premier(flux, log, stop):
     return flux.po_trouve
 
 
-def balayer(flux, stop, progression=lambda fait: None, pile=None, plage=(None, None)):
+def contient(grand, petit):
+    """Le porte-oculaire entoure les miroirs et il est le plus proche, donc net au moins aussi haut (a deux pas pres). grand est confirme par deux
+    methodes. Cas reel du 02/01/2027 : secondaire net a 535, retenu seul, le porte-oculaire bien visible autour."""
+    return bool(grand and petit and petit[2] < .93 * grand[2] and grand[3] >= petit[3] - 80
+                and np.hypot(grand[0] - petit[0], grand[1] - petit[1]) < .25 * grand[2])
+
+
+def balayer(flux, stop, progression=lambda fait: None, pile=None):
     """Images de toutes les mises au point, du plus pres au plus loin, fusionnees pour la recherche des bords.
-    pile, plage : second essai, seules les mises au point utiles sont reprises, avec la lumiere du moment."""
+    Toujours toute la plage de la camera (utilisateur, 02/01/2027). pile : second essai, avec la lumiere du moment."""
     from flux_ocal import CP
     import methodes
     F, E, G = CP + 'Focus', CP + 'Exposure', CP + 'Gain'
@@ -584,7 +582,6 @@ def balayer(flux, stop, progression=lambda fait: None, pile=None, plage=(None, N
     flux.put(F, 300)
     reglages = poses(flux)
     focus = [f for f in range(900, 99, -40) if flux.plages[F]['min'] <= f <= flux.plages[F]['max']]
-    focus = [f for f in focus if (plage[0] is None or f >= plage[0]) and (plage[1] is None or f <= plage[1])]
     diag = getattr(flux, 'diag_cible', None)
     for i, f in enumerate(focus):
         debut = time.monotonic()
@@ -617,11 +614,10 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, dire=lambd
     Un bord que deux methodes ne confirment pas n'est pas devine : ApprentissageIncomplet dit lesquels montrer a la main."""
     import trois_methodes as TM
     trouve = getattr(flux, 'po_trouve', False) and not getattr(flux, 'po_pointe', False)
-    haut = flux.focus_po + 80 if trouve else None       # les miroirs sont nets plus bas que lui : inutile de monter plus haut
     pile = getattr(flux, 'pile_bords', None)            # porte-oculaire montre entre-temps : memes images
     if pile is None:
         for _ in range(3):
-            pile = flux.pile_bords = balayer(flux, stop, lambda fait: progression(.75 * fait), plage=(None, haut))
+            pile = flux.pile_bords = balayer(flux, stop, lambda fait: progression(.75 * fait))
             if lumiere_changee(flux) is None:
                 break
             attendre_lumiere(flux, stop, dire, log)         # images prises sous deux lumieres : toutes reprises
@@ -630,7 +626,7 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, dire=lambd
             raise LumiereInstable('La lumière a changé pendant la mesure.')
     ox, oy = pile.origine
     montre = getattr(flux, 'po_pointe', False) or getattr(flux, 'centre_verrouille', False) or trouve
-    po = [flux.centre[0] - ox, flux.centre[1] - oy, flux.rayon_po, 0] if montre and getattr(flux, 'rayon_po', None) else None
+    po = [flux.centre[0] - ox, flux.centre[1] - oy, flux.rayon_po, flux.focus_po if trouve else 0] if montre and getattr(flux, 'rayon_po', None) else None
     diag = getattr(flux, 'diag_cible', None)
     debut = time.monotonic()
     r = TM.Recherche(pile, stop, log, lambda fait: progression(.75 + .25 * fait))
@@ -640,6 +636,14 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, dire=lambd
         if all(seuls.values()) and not r.doute:
             log('Porte-oculaire du premier passage écarté', po, seuls['po'])
             t, po, montre, flux.po_trouve = seuls, None, False, False
+        elif contient(seuls['po'], po):                 # c'etait un miroir : le vrai bord est autour, meme s'il manque un miroir
+            log('Le premier passage avait pris un miroir pour le porte-oculaire', po, seuls['po'])
+            t, po = seuls, seuls['po']
+            flux.centre, flux.rayon_po, flux.focus_po = (float(po[0] + ox), float(po[1] + oy)), float(po[2]), int(po[3])
+            r.doute = False
+        elif not seuls['po'] and contient(r.proposes.get('po'), po):        # une seule methode le voit autour : montre, jamais retenu
+            log('Premier passage douteux, bord plus grand à montrer', po, r.proposes['po'])
+            t, po, montre, flux.po_trouve, flux.rayon_po = seuls, None, False, False, None
         else:
             r.doute = False
             t = r.trois(po)
@@ -648,7 +652,7 @@ def apprendre(flux, centre, stop, log, progression=lambda fait: None, dire=lambd
     if not all(t.values()) and not r.doute:             # un seul nouvel essai avant de demander a l'utilisateur (25/12)
         log('Second essai pour', [c for c in t if not t[c]])
         if not getattr(pile, 'refaite', False):         # images reprises une fois ; porte-oculaire montre ensuite : memes images
-            balayer(flux, stop, lambda fait: progression(.6 * fait), pile, plage_utile(t))
+            balayer(flux, stop, lambda fait: progression(.6 * fait), pile)
             pile.refaite = True
         debut = time.monotonic()
         avant, r = r, TM.Recherche(pile, stop, log, lambda fait: progression(.6 + .4 * fait), True)

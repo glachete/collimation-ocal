@@ -208,7 +208,7 @@ class Bilan:
             self.comptes['rotation_refusee'] += 1
         m = ABSENT.match(texte)
         if m:
-            self.fixe['ocal_absent'] = m[1]
+            self.fixe.update(ocal_absent=m[1], ocal_reconnu='non')     # etat courant : vu puis debranche = absent
         m = VU.match(texte)
         if m:
             self.fixe.update(ocal_reconnu=m[1])
