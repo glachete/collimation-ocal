@@ -1450,7 +1450,8 @@ class Guide:
                 finally:
                     if oreille is not None:
                         oreille.seuil_ok = SEUIL_CONF
-                # Un OK ne peut pas remplacer le retour du bord.
+                # Un OK ne peut pas remplacer le retour du bord. Le bouton disparait : la consigne aussi (testeur, 02/01).
+                self.ui.msg('Je mesure. Ne touche à rien.')
                 t0, vals = horloge(), []
             m = self.etapes_rapide(.6)
             now = horloge()
@@ -2822,6 +2823,7 @@ class GuideOeil(Guide):
             texte = 'Centre le reflet dans le bleu. Vérifie le réticule sur l’araignée.'
         elif texte == PHRASES['lache_ok']:
             self.actions(ok='Reprendre')
+            texte = texte.replace('clique OK', 'clique sur Reprendre')     # le nom du bouton, pas « OK » (testeur, 02/01)
         elif texte == PHRASES['impossible']:
             return  # conserver le message exact déjà affiché
         elif texte == PHRASES['fin']:
@@ -4061,7 +4063,7 @@ class GuideOeil(Guide):
             self.tableau(xy, None if perime else bord, stable=(s1, s2, stable))
             # Après annulation ne pas substituer les anciens axes à une mesure.
             sens = TV.sens_abc(vis) if vis.appris else dict.fromkeys('ABC', 0)
-            if xy is None or bord is None:
+            if xy is None or bord is None or auto and len(bascules) >= 4:       # lecture qui saute : aucune vis conseillee (02/01)
                 self.montrer_vis([])
             else:
                 g = (not dedans and PO.gestes(reste_d, reste_b, marges, sens, geste)) or PO.gestes(reste_d, reste_b, fines, sens)

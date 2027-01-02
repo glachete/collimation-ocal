@@ -8,20 +8,18 @@ import rapport_ocal
 from rapport_ocal import (ARRET, BORD, CAPTURE, DEMARRAGE, ERREURS, IMAGE, INSTABLE,
                           LIEU, MAL_LU, MATERIEL, STABLE, materiel)
 
-ANDROID = '0.9.39'
-VERSION = '0.1.0-beta.53'
+ANDROID = '0.9.40'
+VERSION = '0.1.0-beta.54'
 # (francais, anglais), 4 au plus, courtes. Lues aussi en ligne par maj.py : texte simple seulement.
 NOUVEAUTES = (
+    ('Mesure qui saute : plus aucun conseil de vis tant qu’elle n’est pas stable (PC et Android).',
+     'Jumping measurement: no screw advice until it is stable (PC and Android).'),
     ('Porte-oculaire : si le programme a d’abord pris un miroir pour lui, il reconnaît le bord plus grand autour et se corrige (PC et Android).',
      'Focuser: if the program first mistook a mirror for it, it now recognises the larger edge around it and corrects itself (PC and Android).'),
     ('Netteté : toute la plage de la caméra est cherchée pour les trois bords, porte-oculaire très proche compris (PC et Android).',
      'Sharpness: the whole focus range of the camera is searched for all three edges, including a very close focuser (PC and Android).'),
     ('Primaire à montrer à la main : la netteté est faite avant de te demander les points (PC et Android).',
      'Showing the primary by hand: the image is focused before you are asked for the points (PC and Android).'),
-    ('Bouton « Autre netteté » aussi pour montrer le secondaire et le primaire (PC).',
-     '“Other sharpness” button also when showing the secondary and the primary (PC).'),
-    ('La hauteur du secondaire est toujours donnée à la fin, même quand elle est bonne (PC et Android).',
-     'The secondary height is always given at the end, even when it is fine (PC and Android).'),
 )
 ICI = Path(__file__).resolve().parent
 SYSTEME = re.compile(r'Systeme ((?:windows|linux)(?: [A-Za-z0-9.?-]{1,20}){1,3})')
