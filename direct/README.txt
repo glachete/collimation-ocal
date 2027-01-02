@@ -66,7 +66,7 @@ Sent at the end of the session: version, system, OCAL model, F and D, time per
 step, edge searches, light, offsets, “same edge” alerts,
 rotation test result, reason if the OCAL is not seen, buttons used and result.
 If an edge is misread, if the measurement jumps or if you have to show an edge: the
-OCAL pictures concerned are sent with the report, after closing. They show the
+OCAL pictures concerned are sent too, as they happen. They show the
 inside of the telescope, with its reflections.
 Never names or addresses. Without Internet, nothing is kept for later.
 A sent report carries no name, so it cannot be found and deleted.

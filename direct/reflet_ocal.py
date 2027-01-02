@@ -90,6 +90,33 @@ def reflet(im, d):
     return float(u + cx - q), float(v + cy - q), ray, nettete
 
 
+def raideur(im, d, t):
+    """Nettete du reflet par la lumiere : plus forte marche de chaque rayon autour de la tache, mediane du tour. La couleur
+    ne departage rien (02/01, 21 mises au point sur un vrai OCAL : 0,10 a 0,13 partout, 0,10 a la bonne) ; ici 0,17 contre 0,05."""
+    r = d[2]
+    q, cx, cy = int(r) + 4, round(t[0]), round(t[1])
+    if min(cx, cy) < q or cx + q > im.shape[1] or cy + q > im.shape[0]:
+        return 0.
+    z = cv2.GaussianBlur(im[cy - q:cy + q, cx - q:cx + q].astype('f').mean(axis=2), (0, 0), 1.5)
+    a = np.linspace(0, 2 * np.pi, 90, endpoint=False)[:, None]
+    h = np.arange(.45 * r, .86 * r, .5)[None]
+    p = cv2.remap(z, (t[0] - cx + q + h * np.cos(a)).astype('f'), (t[1] - cy + q + h * np.sin(a)).astype('f'), cv2.INTER_LINEAR)
+    bas, haut = np.percentile(p, (5, 95))
+    return float(np.median(np.abs(np.diff(p, axis=1)).max(axis=1)) / max(haut - bas, 8))
+
+
+def par_la_lumiere(notes):
+    """Ces notes (raideur, par focus ; 0 : illisible) ont-elles un vrai sommet ? Sinon la couleur decide, comme avant.
+    Une note qui monte encore au dernier focus essaye n'est pas un sommet (relecture de Codex, 02/01)."""
+    n = [v for v in notes.values() if v]
+    return len(n) >= 3 and max(n) >= max(.02, 1.5 * float(np.median(n))) and not au_bout(notes)
+
+
+def au_bout(notes):
+    """La meilleure note est-elle au premier ou au dernier focus essaye ?"""
+    return bool(notes) and max(notes, key=notes.get) in (min(notes), max(notes))
+
+
 class Lissage:
     """Moyenne des dernieres images, pour l'affichage seulement : moins de grain et de carres de compression.
     Repart de l'image neuve des que le reflet bouge : aucune trainee pendant qu'on tourne une vis."""

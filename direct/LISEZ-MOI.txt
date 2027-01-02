@@ -67,7 +67,7 @@ des étapes, recherches des bords, lumière, écarts, alertes « même bord »,
 résultat du test de rotation, raison si l’OCAL n’est pas vu, boutons utilisés
 et résultat.
 Si un bord est mal lu, si la mesure saute ou si tu dois montrer un bord : les images
-de l’OCAL concernées partent avec le bilan, après la fermeture. On y voit
+de l’OCAL concernées partent aussi, au fur et à mesure. On y voit
 l’intérieur du télescope, avec ses reflets.
 Jamais de nom ni d’adresse. Sans Internet, rien n’est gardé pour plus tard.
 Un bilan envoyé ne porte aucun nom : il ne peut pas être retrouvé pour l’effacer.

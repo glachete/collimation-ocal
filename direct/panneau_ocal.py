@@ -558,7 +558,7 @@ TEXTE_ACCORD = (       # montre a utilisateur avant publication (29/12)
     'Envoyé : version, système, modèle d’OCAL, F et D du télescope, durée de chaque étape, recherches des bords, réglages de '
     'lumière, écarts mesurés, alertes « même bord », résultat du test de rotation, raison si l’OCAL n’est pas vu, boutons utilisés '
     'et résultat.',
-    'Si un bord est mal lu, si la mesure saute ou si tu dois montrer un bord : les images de l’OCAL concernées partent avec le bilan. On y voit l’intérieur du télescope, avec ses reflets.',
+    'Si un bord est mal lu, si la mesure saute ou si tu dois montrer un bord : les images de l’OCAL concernées partent aussi. On y voit l’intérieur du télescope, avec ses reflets.',
     'Jamais envoyé : nom, adresse, fichier de l’ordinateur. Le numéro du bilan est tiré au hasard à chaque séance.',
     'Sans Internet, le bilan est abandonné, rien n’est gardé pour plus tard. Tu peux changer d’avis à tout moment dans la page « i ».')
 

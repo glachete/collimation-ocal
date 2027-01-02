@@ -1,5 +1,5 @@
 """Diagnostic ciblé PC Direct. Images analysées BGR en RAM, sans dessin ni capture du bureau.
-Un lot figé par clic. Sans clic : un lot par souci, envoyés à la fermeture, seulement avec un « Oui » aux bilans automatiques (utilisateur, 02/01/2027).
+Un lot figé par clic. Sans clic : un lot par souci, envoyé au fur et à mesure, seulement avec un « Oui » aux bilans automatiques (utilisateur, 02/01/2027).
 """
 import io
 import json
@@ -39,7 +39,9 @@ REPOS = 60.                     # secondes : le meme souci sur le meme bord ne r
 class Suivi:
     def __init__(self):
         self.contexte = None    # pose par guidage : rend (version, modele, tube)
-        self.attente, self.fils = [], []        # archives prêtes, gardees en memoire d'une tentative a l'autre
+        self.fils, self.dossier, self.envoyeur, self.rang = [], None, None, 0       # gardes d'une tentative a l'autre
+        self.lancer = subprocess.Popen
+        self.envoi = threading.Lock()
         self.lock = threading.RLock()
         self.reset()
 
@@ -161,7 +163,7 @@ class Suivi:
 
     @facultatif
     def souci(self, sorte, cible):
-        """Images du souci, preparees tout de suite en arriere-plan, envoyees a la fermeture. Rien sans l'accord au texte des bilans."""
+        """Images du souci, preparees et envoyees tout de suite, en arriere-plan. Rien sans l'accord au texte des bilans."""
         import bilan
         ident = bilan.images_permises()
         with self.lock:
@@ -180,30 +182,55 @@ class Suivi:
 
     @facultatif
     def _preparer(self, lot):
+        import bilan
         tampon = io.BytesIO()
         archive(lot, tampon, QUALITE)
-        if tampon.tell() <= 10 * 1024**2:
-            self.attente.append(tampon.getvalue())
+        with self.envoi:
+            if tampon.tell() > 10 * 1024**2 or bilan.images_permises() != lot[0]['bilan']:      # accord retire, ou autre seance
+                return
+            if self.envoyeur is None or self.envoyeur.poll() is not None:
+                self._ouvrir()
+            z = self.dossier / ('%04d.zip' % self.rang)
+            self.rang += 1
+            z.with_suffix('.tmp').write_bytes(tampon.getvalue())
+            z.with_suffix('.tmp').replace(z)                # jamais un lot a moitie ecrit
 
-    @facultatif
-    def finir(self, lancer=subprocess.Popen):
-        """Fermeture, avant que le bilan soit clos : un processus a part envoie tout, puis efface son dossier."""
-        import bilan
-        for fil in self.fils:
-            fil.join(5.)
-        lots, self.attente, self.fils = self.attente, [], []
-        if not lots or bilan.images_permises() is None:         # accord relu au moment d'envoyer
-            return
+    def _ouvrir(self):
+        """Un processus a part envoie les lots du dossier. Il voit notre fin par son entree standard, finit, puis efface tout."""
         d = Path(tempfile.mkdtemp(prefix='ocal-soucis-'))
         try:
-            for i, z in enumerate(lots):
-                (d / ('%03d.zip' % i)).write_bytes(z)
-            options = dict(creationflags=0x08000008) if sys.platform == 'win32' else dict(start_new_session=True)
-            return lancer([sys.executable, '-B', str(Path(__file__).resolve().with_name('envoi_fin.py')), str(d), str(chemin_transport())],
-                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options)
+            options = dict(creationflags=0x08004000) if sys.platform == 'win32' else dict(start_new_session=True)
+            self.envoyeur = self.lancer([sys.executable, '-B', str(Path(__file__).resolve().with_name('envoi_fin.py')), str(d),
+                                         str(chemin_transport())], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, **options)
+            self.dossier = d
         except Exception:
             shutil.rmtree(d, ignore_errors=True)
             raise
+
+    @facultatif
+    def annuler(self):
+        """Accord retire : ce qui n'est pas parti ne part plus."""
+        with self.envoi:
+            if self.envoyeur is not None:
+                (self.dossier / 'annule').touch()
+                self.envoyeur.stdin.close()
+                self.envoyeur = None
+
+    @facultatif
+    def finir(self):
+        """Fermeture, avant que le bilan soit clos : ce qui reste part pendant que le programme est deja ferme."""
+        import bilan
+        for fil in self.fils:
+            fil.join(5.)
+        self.fils = []
+        purger()
+        if bilan.images_permises() is None:
+            self.annuler()
+        with self.envoi:
+            if self.envoyeur is not None:
+                self.envoyeur.stdin.close()
+                self.envoyeur = None
 
     def fin_point(self):
         with self.lock:
@@ -256,6 +283,17 @@ def archive(lot, chemin, qualite=None):
             z.writestr(nom, png.tobytes())
             images.append(dict(meta, fichier=nom))
         z.writestr('journal.json', json.dumps(dict(journal,images=images),allow_nan=False))
+
+
+def purger(age=3600.):
+    """PC eteint pendant un envoi : les images restees dans le dossier temporaire sont effacees, jamais envoyees plus tard."""
+    for d in Path(tempfile.gettempdir()).glob('ocal-soucis-*'):
+        try:
+            vieux = time.time() - d.stat().st_mtime > age
+        except OSError:                 # efface entre-temps par l'autre processus
+            continue
+        if vieux:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def chemin_transport():

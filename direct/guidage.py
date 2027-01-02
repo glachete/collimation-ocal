@@ -543,7 +543,7 @@ class Panneau(threading.Thread):
         if self.page_bilans and self.page_bilans.f.winfo_exists():
             self.page_bilans.f.lift()
             return
-        self.page_bilans = panneau_ocal.Accord(root, bilan.accord, bilan.choisir)
+        self.page_bilans = panneau_ocal.Accord(root, bilan.accord, choisir_bilans)
 
     def agir(self, ev):
         """Un bouton de la collimation ferme le mode d'emploi, qui cachait l'image d'OcalQt (17/12)."""
@@ -2145,7 +2145,7 @@ class Guide:
         if garder:
             return ech[i], *garder
 
-        rayons = {}
+        rayons, clarte = {}, {}
 
         def note(f):
             if ARRET.is_set():
@@ -2159,15 +2159,27 @@ class Guide:
                 d = self.rond(im)
                 t = d and RO.reflet(im, d)
                 if t:
-                    r.append(t)
+                    r.append((*t, RO.raideur(im, d, t)))
             if len(r) < 2 or np.max(np.ptp(np.array(r)[:, :2], axis=0)) > 4:    # tache instable : du bruit
                 return 0.
+            clarte[f] = float(np.median([t[4] for t in r]))
             rayons[f] = float(np.median([t[2] for t in r]))
             return float(np.median([t[3] for t in r]))
 
         plage = fx.plages[F]
         prim = self._pics_ocal['primaire'][1]
         notes = {f: note(f) for f in range(max(plage['min'], 100), min(plage['max'], prim + 120) + 1, 30)}
+        while True:                         # la lumiere monte encore a la fin : continuer jusqu'a la redescente
+            vus = {f: clarte.get(f, 0.) for f in notes}
+            f = max(vus) + 30
+            if f > plage['max'] or not max(vus.values()) or max(vus, key=vus.get) != max(vus):
+                break
+            notes[f] = note(f)
+        lumiere = RO.par_la_lumiere(vus)
+        log('Reflet : courbe, lumiere' + (' suivie' if lumiere else ' sans sommet'), {k: round(v, 3) for k, v in clarte.items()},
+            'couleur', {k: round(v, 3) for k, v in notes.items()})
+        if lumiere:
+            notes = {f: clarte.get(f, 0.) for f in notes}
         if any(notes.values()):
             # Une note isolee entre deux focus illisibles est du bruit (17/12 : 145 choisi au lieu de 250) : juger avec les voisins.
             gros = sorted(notes)
@@ -2178,7 +2190,8 @@ class Guide:
                 f = max(notes, key=notes.get)
                 for v in (f - pas, f + pas):
                     if v not in notes and plage['min'] <= v <= plage['max']:
-                        notes[v] = note(v)
+                        couleur = note(v)
+                        notes[v] = clarte.get(v, 0.) if lumiere else couleur
         f = max(notes, key=notes.get) if any(notes.values()) else prim
         log('Reflet : focus', f, 'nettete', {k: round(v, 3) for k, v in sorted(notes.items())}, 'rayon', rayons.get(f))
         self.manque_lumiere = not rayons.get(f) and ech[i][:2] == ech[-1][:2]
@@ -3990,7 +4003,7 @@ class GuideOeil(Guide):
             ok = PO.bords_ok(*PO.sans(d, b, getattr(self, 'laisses', ())), telescope.marges())
             if ok and self.corriger_hauteur(d, b):
                 phrase = 'oeil_encore'
-            elif ok and self.affiner(d, b):
+            elif ok and not getattr(self, 'enchainer', False) and self.affiner(d, b):
                 phrase = 'oeil_encore'
             elif ok:
                 self.disque, self.bord, self.hauteur = d, b, b[1]
@@ -4114,7 +4127,8 @@ class GuideOeil(Guide):
     def boutons_reglage(self):
         """« Remontrer » seulement si un bord a ete montre a la main (utilisateur, 27/12)."""
         m = self.montres()
-        self.actions(ok='Contrôler', **({'non': 'Remontrer un bord' if len(m) == 2 else 'Remontrer le ' + m[0]} if m else {}),
+        # Tout est dans la tolerance : le meme bouton dit « Continuer » (02/01/2027), le capteur verifie puis on enchaine.
+        self.actions(ok='Continuer' if getattr(self, 'continuable', False) else 'Contrôler', **({'non': 'Remontrer un bord' if len(m) == 2 else 'Remontrer le ' + m[0]} if m else {}),
                      **({'passer': 'Passer ce réglage'} if getattr(self, 'passable', False) else {}),
                      mesure='Test vis')
 
@@ -4191,6 +4205,7 @@ class GuideOeil(Guide):
         test : seulement le test des vis A, B et C ; rend 'appris' ou 'annule'."""
         vert, e = self.montrer_ocalqt()
         self.exposer_affichage(vert, e)
+        self.continuable, self.enchainer, bonnes = False, False, 0
         vis, lecon, releve, lus = TV.TroisVis('secondaire'), None, False, []
         xy = bord = None
         while not self.events.empty():
@@ -4254,6 +4269,7 @@ class GuideOeil(Guide):
                     reponse = ev
                     break
                 elif ev in ('ok', 'stop'):
+                    self.enchainer = ev == 'ok' and self.continuable
                     reponse = ev
                     break
             except queue.Empty:
@@ -4374,14 +4390,19 @@ class GuideOeil(Guide):
                     conseil = NON_LUS[self.non_lus]
             elif auto and len(bascules) >= 4:       # à la limite : la mesure hésite
                 conseil = 'La mesure hésite. Lâche les vis, ne touche plus au tube, ou clique sur Contrôler.'
-            conseil = conseil or ('Garde le tube immobile.' if auto else 'Clique sur Contrôler après correction.')
-            if fige and not auto and not PO.bords_ok(reste_d, reste_b, marges):
+            conseil = conseil or ('Garde le tube immobile.' if auto else 'Clique sur Continuer.' if dedans
+                                  else 'Clique sur Contrôler après correction.')
+            if fige and not auto and not dedans:
                 conseil += ' Puis clique sur Contrôler.'
             if getattr(self, 'hauteur_en_cours', False) and not perime and bord is not None:
                 haut = PO.conseil_hauteur(bord, telescope.marges()['position'])
                 self.hauteur_en_cours = haut is not None        # dans la tolerance : B, C, rotation et A reprennent
                 conseil = haut or conseil
             self.ui.msg(conseil)
+            bonnes = bonnes + 1 if dedans and not getattr(self, 'hauteur_en_cours', False) and 'Contrôler' not in conseil else 0
+            if (bonnes >= SUITE) != self.continuable and not (stable and auto):
+                self.continuable = not self.continuable
+                self.boutons_reglage()
             if stable and auto:
                 log("Bords stables à l'écran, vérification sur capteur")
                 reponse = 'ok'
@@ -4461,6 +4482,12 @@ def main():
     finally:
         fenetre.set()
         fil.join(20.)
+
+
+def choisir_bilans(oui):
+    bilan.choisir(oui)
+    if not oui:
+        diag_cible.SUIVI.annuler()
 
 
 def seance(events, ui, vivante):
