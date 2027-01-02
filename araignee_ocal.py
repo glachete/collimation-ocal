@@ -116,7 +116,7 @@ def juger(images, centre, r_prim, disque):
     if len(lues) < 2:
         return None
     lues.sort(key=lambda v: v[0])
-    if lues[-1][0] - lues[0][0] > 2:
+    if np.ptp([a.centre for _, a in lues], axis=0).max() > 2:       # sur chaque axe, avec son sens (Codex, 02/01)
         return None
     ecart, a = lues[len(lues) // 2]
     return a, ecart

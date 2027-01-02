@@ -298,7 +298,7 @@ TEXTES = [
     ('À l’écran c’est bon, mais le contrôle trouve encore un écart.', 'Good on screen, but the check still finds an offset.'),
     ('Bord du secondaire illisible à l’écran. Lâche les vis et attends : je mesure tout seul.',
      'Secondary edge not readable on screen. Let go of the screws and wait: I measure by myself.'),
-    ('Clique sur Contrôler après correction.', 'Click Check after correcting.'),
+    ('Clique sur Contrôler après correction.', 'Click Check after correcting.'), ('Clique sur Continuer.', 'Click Continue.'),
     ('Lâche la vis, puis clique sur Reprendre.', 'Let go of the screw, then click Resume.'),
     ('Je mesure. Ne touche à rien.', 'Measuring. Do not touch anything.'),
     ('Contrôle final automatique, 1 sur 2 : primaire. L’image peut s’assombrir. Ne touche à rien.',
