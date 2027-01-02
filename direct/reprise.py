@@ -12,10 +12,10 @@ from diagnostic import VERSION
 
 APPRIS = ('telescope.json', 'telescopes.json', 'tailles.json', 'vis_collimation.json', 'center_code.json', 'ocals.json')
 # Seuls fichiers copies. Jamais bilans.json : l'accord pour les bilans se donne ici, il ne vient pas d'un autre dossier.
-REGLAGES = (*APPRIS, 'focus_po.json', 'focus_primaire.json', 'hauteur_secondaire.json', 'dernier_centrage.json', 'rotation.json',
+REGLAGES = (*APPRIS, 'focus_po.json', 'focus_bords.json', 'focus_primaire.json', 'hauteur_secondaire.json', 'dernier_centrage.json', 'rotation.json',
             'reperes.json', 'gestes_ocal.json', 'ocal_modele.json', 'ocalqt.json')
 # Reperes propres a un telescope et a son OCAL : hauteur_secondaire_254-1200.json, _254-1200-ocal2.json (tailles.suffixe)
-PAR_TELESCOPE = re.compile(r'(dernier_centrage|hauteur_secondaire)_\d{1,5}-\d{1,6}(-[\w.-]{1,40})?\.json')
+PAR_TELESCOPE = re.compile(r'(dernier_centrage|focus_bords|hauteur_secondaire)_\d{1,5}-\d{1,6}(-[\w.-]{1,40})?\.json')
 PREFERENCES = ('langue', 'info_masquee', 'tutoriel_vu')
 LIENS = ('OCAL Autonome EXP4.lnk', 'Collimation.lnk')
 NUMERO = re.compile(r"^VERSION = '(\d+\.\d+\.\d+)-beta\.(\d+)'", re.M)

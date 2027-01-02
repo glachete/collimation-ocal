@@ -330,17 +330,36 @@ def cercle_connu(guide, cible, centre):
     return float(b[0]-ox), float(b[1]-oy), float(b[2]), (int(b[3]),), False
 
 
-def amorce_journal(G, cible, defaut):
-    """Dernier focus reussi pour ce bord : simple point de depart de la recherche, toujours refaite (exigence 6)."""
+def _focus_bords():
+    """{bord: dernier focus reussi} de ce telescope et de son OCAL seulement (utilisateur, 02/01/2027)."""
+    d = _focus_cameras().get(_camera(), {})
+    return {k: f for k, f in d.items() if type(f) is int and 100 <= f <= 900} if isinstance(d, dict) else {}
+
+
+def _camera():
+    """Center Code : deux OCAL de la meme famille n'ont pas les memes mises au point (relecture de Codex, 02/01/2027)."""
+    return '/'.join(map(str, _profil_po()[1:])) or 'inconnu'
+
+
+def _focus_cameras():
+    d = donnees.lire(donnees.fichier('focus_bords%s.json' % tailles.suffixe()), {})
+    return d if isinstance(d, dict) else {}
+
+
+def garder_focus(G, cible, focus):
     try:
-        lignes = open(G.JOURNAL, encoding='utf8', errors='replace').read()[-400000:].splitlines()
-    except (AttributeError, OSError):
-        return defaut, False
-    for ligne in reversed(lignes):
-        m = re.search(r'Étapes OCAL %s focus (\d+) ' % cible, ligne)
-        if m:
-            return int(m[1]), True
-    return defaut, False
+        gardes = _focus_bords()
+        if gardes.get(cible) != int(focus):
+            donnees.ecrire(donnees.fichier('focus_bords%s.json' % tailles.suffixe()),
+                           {**{k: v for k, v in _focus_cameras().items() if isinstance(v, dict)}, _camera(): {**gardes, cible: int(focus)}})
+    except OSError as exc:
+        G.log('Focus du bord non mémorisé', exc)
+
+
+def amorce_focus(cible, defaut):
+    """(focus, deja trouve) : simple point de depart de la recherche, toujours refaite (exigence 6)."""
+    f = _focus_bords().get(cible)
+    return (defaut, False) if f is None else (f, True)
 
 
 def mesure_etapes(im, ctx):
@@ -414,7 +433,7 @@ def _focus_po():
     for d in _focus_gardes():
         try:
             f, r, score = d['focus'], d['rayon'], d['score']
-            if (d['profil'] == _profil_po() and type(f) is int and 100 <= f <= 700
+            if (d['profil'] == _profil_po() and type(f) is int and 100 <= f <= 900
                     and 100 < r < 1500 and 0 < score < 2):
                 return f, r, score
         except (KeyError, TypeError, ValueError):
@@ -547,7 +566,7 @@ def _preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
     zoom = 1 if po else 2
     if (focus is None) != (exposition is None):
         raise ValueError('Fournir le focus et son exposition ensemble')
-    if focus is not None and not (100 <= focus <= (900 if cible=='secondaire' else 700)
+    if focus is not None and not (100 <= focus <= 900
                                   and exposition in range(-13,1)):
         raise ValueError('Référence de séance hors plage')
     get, put = guide.get, guide.put
@@ -694,21 +713,23 @@ def _preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
         connu = False
         rapide = _focus_po() if po and flux and precedent is None else None
         if precedent is None:
-            if po:
-                seed = 550
-            elif cible=='secondaire':
-                seed = dernier_pic(donnees.fichier('centrage.log')) or 400
-            else:
-                seed = G.lire_focus_primaire()[0]
+            seed = {'po': 550, 'secondaire': 400, 'primaire': 280}[cible]
             if flux:
-                seed, connu = amorce_journal(G, cible, seed)
-            seed = int(np.clip(seed,150,650))
+                seed, connu = amorce_focus(cible, seed)
+            elif cible == 'secondaire':     # ancien mode pas à pas, sans flux direct
+                seed = dernier_pic(donnees.fichier('centrage.log')) or seed
+            elif not po:
+                seed = G.lire_focus_primaire()[0]
+            seed = int(np.clip(seed,100,900))
+            vu = getattr(flux, 'focus_po', None) if po and flux else None
             if rapide:
                 seed, connu = rapide[0], True
+            elif isinstance(vu, (int, float)) and 100 <= vu <= 900:       # la ou il vient d'etre trouve, ou montre a la main
+                seed, connu = int(vu), True
         else:
             _, pic_initial, expo_initiale = precedent
             G.log('Reprise du focus de séance',cible,pic_initial,expo_initiale)
-        haute = 900 if cible=='secondaire' else 700
+        haute = 900       # toute la plage de la camera, pour les trois bords (utilisateur, 02/01/2027)
         if aide and precedent is None and aide[3][0] is not None:
             seed = int(np.clip(aide[3][0],100,haute))
         scores = {}
@@ -963,6 +984,8 @@ def _preparer_etapes(guide, G, cible='primaire', angle_deg=None, *,
                 changer(R if cible=='secondaire' else R2,r)
             stop()
             G.log('Étapes OCAL',cible,'focus',pic,'expo',expo,'GD HB R',np.median(points,axis=0))
+            if flux:
+                garder_focus(G, cible, pic)
             if not po:
                 guide._bords_mesures = {**getattr(guide,'_bords_mesures',{}),cible:tuple(map(float,np.median(points,axis=0)))}
             ctx=replace(ctx,focus=int(pic),exposition=int(expo),gain=get(gain),luminosite=get(lum) if flux else 32,

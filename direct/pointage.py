@@ -67,6 +67,11 @@ class Cercle:
         """Cercle vu par une seule methode : a valider tel quel ; le premier clic l'efface (utilisateur, 25/12)."""
         self.fit, self.rayon, self.pointe, self.propose = (u, v, r), r, True, True
 
+    def oublier(self):
+        """Autre mise au point : le bord change un peu de taille, les points deja poses ne valent plus (relecture de Codex)."""
+        if not self.propose:
+            self.points, self.fit, self.pointe, self.glisse = [], None, False, False
+
     @property
     def echelle(self):
         return self.zoom * self.milieu / self.demi
@@ -174,6 +179,37 @@ PROPOSE = 'Une seule méthode voit ce bord. Le cercle le suit-il ? Valide, ou cl
 ANCIEN = 'Ton ancien cercle est affiché. Pour le refaire, clique quatre points sur le bord : il disparaît au premier clic.'
 
 
+def raideur(im, centre, mini, maxi):
+    """Pente la plus forte entre ces deux rayons, mediane sur le tour : juge la nettete sans connaitre le rayon du bord."""
+    t, q = np.arange(72)[:, None] * np.pi / 36, np.arange(mini, maxi, 2.)
+    v = im.max(axis=2) if im.ndim == 3 else im
+    v = cv2.remap(v, (centre[0] + np.cos(t) * q).astype('f'), (centre[1] + np.sin(t) * q).astype('f'), cv2.INTER_LINEAR).astype('f')
+    return float(np.median(np.abs(np.gradient(cv2.GaussianBlur(v, (5, 1), 1.), axis=1)).max(axis=1)))
+
+
+def focus_primaire(g, G, centre, maxi, depart):
+    """Mise au point ou le primaire est net, avant de demander de le montrer (02/01/2027 : image floue chez un testeur).
+    Il est dans le secondaire et plus loin que lui : net a un focus plus bas. Essaye sur dix series d'images reelles."""
+    f, notes = g.flux, {}
+
+    def noter(foc):
+        if G.ARRET.is_set():
+            raise G.Arret()
+        if 100 <= foc <= 900 and foc not in notes:
+            g.put(G.F, foc)
+            notes[foc] = raideur(f.image(), centre, .45 * maxi, .97 * maxi)
+    for foc in range(100, 901, 40):
+        noter(foc)
+    if not notes or max(notes.values()) < 2.:       # rien de lisible : le depart prevu reste
+        return depart
+    pic = max(notes, key=notes.get)
+    noter(pic - 20)
+    noter(pic + 20)
+    pic = max(notes, key=notes.get)
+    G.log('Mise au point du primaire avant pointage', pic, {k: round(v, 1) for k, v in sorted(notes.items())})
+    return pic
+
+
 def choisir(g, G, cible, po, initial, ancien=None):
     """La zone pointée sert uniquement à amorcer la détection sur les images suivantes.
     ancien : (u, v, r) montré plus tôt, laissé à l'écran jusqu'au premier clic ; il n'est jamais validé une seconde fois."""
@@ -209,9 +245,11 @@ def choisir(g, G, cible, po, initial, ancien=None):
         else:
             nets = getattr(f, 'focus_nets', None)
             vu = nets.get(cible) if isinstance(nets, dict) else None
-            g.put(G.F, vu or g.mo.amorce_journal(G, cible, 400 if secondaire else 300)[0])
+            g.put(G.F, vu or g.mo.amorce_focus(cible, 400 if secondaire else 300)[0])
             base = f.base()
             g.put(G.E, f.sombre(base) if secondaire else base)
+        if not secondaire and not ctx:
+            g.put(G.F, focus_primaire(g, G, centre, min(po, g.virtuel[G.R]), g.get(G.F)))
         while not g.events.empty():
             if g.events.get_nowait() == 'stop':
                 raise G.Arret()
@@ -220,6 +258,7 @@ def choisir(g, G, cible, po, initial, ancien=None):
         visible = False
         boutons = None
         reglages = tuple(g.get(k) for k in curseurs)
+        n, depart = 0, reglages[0]
         while not G.ARRET.is_set():
             if f.centre_image() != centre or not f.centre_verrouille:
                 raise ValueError('Centre du porte-oculaire non validé.')
@@ -244,7 +283,7 @@ def choisir(g, G, cible, po, initial, ancien=None):
             if boutons != (len(c.points), valide):
                 boutons = len(c.points), valide
                 g.actions(**({'ok': 'C’est bon'} if valide else {**({'note': cible} if secondaire else {}), 'aide': aide_rapport}),
-                          **({'non': 'Garder l’ancien cercle'} if ancien else {'mesure': 'Réessayer', 'non': 'Annuler'}))
+                          **({'non': 'Garder l’ancien cercle'} if ancien else {'net': 'Autre netteté', 'mesure': 'Réessayer', 'non': 'Annuler'}))
                 if ancien and c.propose:
                     g.ui.msg(ANCIEN)
                 elif valide:
@@ -265,6 +304,12 @@ def choisir(g, G, cible, po, initial, ancien=None):
                 return None
             if ev == 'mesure':
                 return 0.
+            if ev == 'net':                 # bouton demande par l'utilisateur (02/01/2027), comme au porte-oculaire
+                n += 1
+                g.put(G.F, min(900, max(100, depart + (0, 40, -40, 80, -80)[n % 5])))
+                reglages = tuple(g.get(k) for k in curseurs)
+                c.oublier()
+                boutons = None
             if not f.centre_verrouille or f.centre_image()!=centre:
                 raise ValueError('Centre du porte-oculaire non validé.')
             if ev == 'ok' and valide and not c.glisse:      # jamais avant son accord (utilisateur, 25/12)
