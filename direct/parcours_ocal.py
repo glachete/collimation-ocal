@@ -97,9 +97,11 @@ def conseil_hauteur(bord, limite):
 
 
 def bilan_hauteur(hb, limite, fin=1.):
-    """Phrase de fin : de combien le secondaire reste a monter ou a descendre (utilisateur, 19/12 et 31/12). Vide sous la precision."""
-    if hb is None or not np.isfinite(hb) or abs(hb) <= fin:
+    """Phrase de fin : de combien le secondaire reste a monter ou a descendre (utilisateur, 19/12 et 31/12). Vide si elle n'a pas ete mesuree."""
+    if hb is None or not np.isfinite(hb):
         return ''
+    if abs(hb) <= fin:                  # bonne : dit quand meme, sans sens (utilisateur, 02/01)
+        return ' Hauteur du secondaire : %s px, dans la tolérance.' % px(hb)
     return ' Hauteur du secondaire : %s px %s, %s.' % (px(hb), 'à descendre' if hb > 0 else 'à monter',
                                                       'dans la tolérance' if abs(hb) <= limite else 'hors tolérance (max %s px)' % px(limite))
 

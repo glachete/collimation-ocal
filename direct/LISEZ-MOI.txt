@@ -63,7 +63,9 @@ Désactivés par défaut. La question est posée au premier lancement, et tu cha
 d’avis quand tu veux dans la page « i ». C’est une contribution volontaire :
 les réussites comme les échecs nous aident à améliorer le programme.
 Envoyé à la fin de la séance : version, système, modèle d’OCAL, F et D, durée
-des étapes, recherches des bords, lumière, écarts, alertes « même bord », boutons utilisés et résultat.
+des étapes, recherches des bords, lumière, écarts, alertes « même bord »,
+résultat du test de rotation, raison si l’OCAL n’est pas vu, boutons utilisés
+et résultat.
 Jamais d’image, de nom ni d’adresse. Sans Internet, le bilan est abandonné.
 Un bilan envoyé ne porte aucun nom : il ne peut pas être retrouvé pour l’effacer.
 

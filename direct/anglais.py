@@ -151,9 +151,10 @@ TEXTES = [
      'At the end of each session, whether it succeeds, is stopped or fails, the program can send a report to its author through a '
      'Google form. It is a voluntary contribution to improving the software. Your successes and your failures both help us.'),
     ('Envoyé : version, système, modèle d’OCAL, F et D du télescope, durée de chaque étape, recherches des bords, réglages de '
-     'lumière, écarts mesurés, alertes « même bord », boutons utilisés et résultat.',
+     'lumière, écarts mesurés, alertes « même bord », résultat du test de rotation, raison si l’OCAL n’est pas vu, boutons utilisés '
+     'et résultat.',
      'Sent: version, system, OCAL model, telescope F and D, time spent on each step, edge searches, light settings, measured '
-     'offsets, “same edge” alerts, buttons used and result.'),
+     'offsets, “same edge” alerts, rotation test result, reason if the OCAL is not seen, buttons used and result.'),
     ('Jamais envoyé : image, nom, adresse, fichier de l’ordinateur. Le numéro du bilan est tiré au hasard à chaque séance.',
      'Never sent: pictures, names, addresses, files from the computer. The report number is random and changes every session.'),
     ('Sans Internet, le bilan est abandonné, rien n’est gardé pour plus tard. Tu peux changer d’avis à tout moment dans la page « i ».',
@@ -315,6 +316,7 @@ TEXTES = [
     ('Tourne le support du secondaire, sens {} vu de l’ouverture du tube.',
      'Rotate the secondary holder {}, seen from the open end of the tube.'),
     ('S’il est bloqué, desserre à peine A B C, puis resserre.', 'If it is stuck, barely loosen A B C, then retighten.'),
+    ('Hauteur du secondaire : {n} px, dans la tolérance.', 'Secondary height: {} px, within tolerance.'),
     ('Hauteur du secondaire : {n} px {}, dans la tolérance.', 'Secondary height: {} px {}, within tolerance.'),
     ('Hauteur du secondaire : {n} px {}, hors tolérance (max {n} px).', 'Secondary height: {} px {}, out of tolerance (max {} px).'),
     ('à monter', 'to raise'), ('à descendre', 'to lower'),
@@ -340,7 +342,10 @@ TEXTES = [
      'Secondary edge not readable on screen. Let go of the screws and wait: I measure by myself.'),
     ('Clique sur Contrôler après correction.', 'Click Check after correcting.'),
     ('Lâche la vis, puis clique OK.', 'Let go of the screw, then click Resume.'),
-    ('Contrôle final, sans geste.', 'Final check, hands off.'),
+    ('Contrôle final automatique, 1 sur 2 : primaire. L’image peut s’assombrir. Ne touche à rien.',
+     'Automatic final check, 1 of 2: primary. The image may get darker. Do not touch anything.'),
+    ('Contrôle final automatique, 2 sur 2 : secondaire. L’image peut s’assombrir. Ne touche à rien.',
+     'Automatic final check, 2 of 2: secondary. The image may get darker. Do not touch anything.'),
     ('Réglage validé, contrôle final réussi.', 'Alignment confirmed, final check passed.'),
     ('La collimation à l’OCAL est terminée. Fais maintenant la collimation sur étoile. Tu peux cliquer sur Stop.',
      'Collimation with the OCAL is finished. Now do the star collimation. You can click Stop.'),
