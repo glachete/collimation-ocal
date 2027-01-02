@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.37 · bêta
+# Collimation OCAL · Android 0.9.38 · bêta
 
 [English below](#english)
 
@@ -6,10 +6,11 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.37 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.38 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
+- Contrôle final annoncé comme automatique, en deux temps : l’image peut s’assombrir, il n’y a rien à faire. La hauteur du secondaire est toujours donnée à la fin.
 - Trois lignes en direct pendant la séance : ce que l’application mesure, ce qu’elle voit et ses doutes, en orange.
 - Porte-oculaire : toutes les mises au point sont comparées avant de choisir. Le cercle trouvé t’est montré une fois par télescope : **C’est bon** s’il suit le bord, sinon touche quatre points.
 - Deux tutoriels animés, **Préparation** puis **Collimation**, au premier lancement et dans la page « i » : le tube à gauche, l’écran du programme à droite, dans l’ordre du manuel OCAL. Plein écran, téléphone à l’horizontale. **Suivant**, **Précédent**, ou touche un bord de l’image. Pas encore essayés sur un vrai téléphone.
@@ -46,16 +47,17 @@ Nouveau, comme sur PC :
 5. Si le bord n’est pas trouvé, touche le haut, le bas, la gauche et la droite du bord, en évitant les attaches, puis **C’est bon**. La recherche reprend seule.
 6. **Test A B C** et **Test 1 2 3** apprennent le sens des vis une fois pour ce télescope. Au secondaire, deux petits gestes suffisent : desserre un peu B et serre C d’autant, puis desserre un peu B et C et serre A d’autant. Le miroir reste tenu, sans contrainte. Tu peux utiliser **Contrôler les bords sans réglage** pour vérifier un tube déjà collimaté, sans aucun geste.
 7. Pour signaler un problème, touche **Signaler un problème** et attends la confirmation. Le diagnostic n’est envoyé qu’à ce moment-là, et tu choisis d’y joindre ou non les images de l’OCAL. Touche **Stop** avant de débrancher.
-8. **Bilans automatiques** : contribution volontaire à l’amélioration du programme, désactivée par défaut. La question est posée au premier lancement, et tu changes d’avis quand tu veux dans l’aide. Si tu dis oui, un bilan part à la fin de chaque séance, réussie ou non : version, système, modèle d’OCAL, F et D, durée des étapes, recherches des bords, lumière, écarts, alertes « même bord », boutons utilisés et résultat. Jamais d’image, de nom ni d’adresse. Sans Internet, il est abandonné. Un bilan envoyé ne porte aucun nom et ne peut donc pas être retrouvé pour être effacé.
+8. **Bilans automatiques** : contribution volontaire à l’amélioration du programme, désactivée par défaut. La question est posée au premier lancement, et tu changes d’avis quand tu veux dans l’aide. Si tu dis oui, un bilan part à la fin de chaque séance, réussie ou non : version, système, modèle d’OCAL, F et D, durée des étapes, recherches des bords, lumière, écarts, alertes « même bord », résultat du test de rotation, raison si l’OCAL n’est pas vu, boutons utilisés et résultat. Jamais d’image, de nom ni d’adresse. Sans Internet, il est abandonné. Un bilan envoyé ne porte aucun nom et ne peut donc pas être retrouvé pour être effacé.
 
 ## English
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.37 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.38 still needs testing on a phone.
 
 New, same as on PC:
 
+- The final check is announced as automatic, in two parts: the image may get darker, there is nothing to do. The secondary height is always given at the end.
 - Three live lines during the session: what the app measures, what it sees and its doubts, in orange.
 - Focuser: all focus positions are compared before choosing. The circle found is shown to you once per telescope: confirm it if it follows the edge, otherwise touch four points.
 - Two animated tutorials, **Preparation** then **Collimation**, at first launch and on the “i” page: the tube on the left, the program screen on the right, in the order of the OCAL manual. Full screen, phone held sideways. **Next**, **Previous**, or tap one side of the image. Not yet tried on a real phone.
@@ -92,4 +94,4 @@ New, same as on PC:
 5. If the edge is not found, touch the top, bottom, left and right of the edge, avoiding clips, then **Looks right**. Detection resumes on its own.
 6. **Test A B C** and **Test 1 2 3** learn the screw directions once for this telescope. For the secondary, two small movements are enough: loosen B slightly and tighten C by the same amount, then loosen B and C slightly and tighten A by the same amount. The mirror stays held, without strain. **Check edges only** measures an already collimated tube without any movement.
 7. To report a problem, tap **Report a problem** and wait for confirmation. The diagnostic is sent only at that moment, and you choose whether to attach the OCAL pictures. Tap **Stop** before unplugging.
-8. **Automatic reports**: a voluntary contribution to improving the program, off by default. The question is asked at first launch, and you can change your mind at any time in the help page. If you say yes, a report is sent at the end of each session, successful or not: version, system, OCAL model, F and D, time per step, edge searches, light, offsets, “same edge” alerts, buttons used and result. Never pictures, names or addresses. Without Internet it is discarded. A sent report carries no name, so it cannot be found and deleted.
+8. **Automatic reports**: a voluntary contribution to improving the program, off by default. The question is asked at first launch, and you can change your mind at any time in the help page. If you say yes, a report is sent at the end of each session, successful or not: version, system, OCAL model, F and D, time per step, edge searches, light, offsets, “same edge” alerts, rotation test result, reason if the OCAL is not seen, buttons used and result. Never pictures, names or addresses. Without Internet it is discarded. A sent report carries no name, so it cannot be found and deleted.
