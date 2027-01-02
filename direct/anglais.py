@@ -146,17 +146,20 @@ TEXTES = [
     ('activés · hors ligne, bilan abandonné', 'on · offline, report discarded'),
     ('activés · dernier bilan non reçu', 'on · last report not received'),
     ('Aider à améliorer le programme ?', 'Help improve the program?'),
-    ('À la fin de chaque séance, réussie, arrêtée ou en erreur, le programme peut envoyer un bilan à son auteur, dans un formulaire '
-     'Google. C’est une contribution volontaire à l’amélioration du logiciel. Tes réussites comme tes échecs nous sont utiles.',
-     'At the end of each session, whether it succeeds, is stopped or fails, the program can send a report to its author through a '
-     'Google form. It is a voluntary contribution to improving the software. Your successes and your failures both help us.'),
+    ('Ces rapports servent à améliorer le programme, tes réussites comme tes échecs. À la fin de chaque séance, un bilan part à son '
+     'auteur, dans un formulaire Google. Si tu ne veux pas, décoche la case avant de continuer.',
+     'These reports help improve the program, your successes as well as your failures. At the end of each session a report goes to its '
+     'author through a Google form. If you do not want this, untick the box before you continue.'),
+    ('Envoyer ces rapports', 'Send these reports'),
     ('Envoyé : version, système, modèle d’OCAL, F et D du télescope, durée de chaque étape, recherches des bords, réglages de '
      'lumière, écarts mesurés, alertes « même bord », résultat du test de rotation, raison si l’OCAL n’est pas vu, boutons utilisés '
      'et résultat.',
      'Sent: version, system, OCAL model, telescope F and D, time spent on each step, edge searches, light settings, measured '
      'offsets, “same edge” alerts, rotation test result, reason if the OCAL is not seen, buttons used and result.'),
-    ('Jamais envoyé : image, nom, adresse, fichier de l’ordinateur. Le numéro du bilan est tiré au hasard à chaque séance.',
-     'Never sent: pictures, names, addresses, files from the computer. The report number is random and changes every session.'),
+    ('Si un bord est mal lu, si la mesure saute ou si tu dois montrer un bord : les images de l’OCAL concernées partent avec le bilan. On y voit l’intérieur du télescope, avec ses reflets.',
+     'If an edge is misread, if the measurement jumps or if you have to show an edge: the OCAL pictures concerned are sent with the report. They show the inside of the telescope, with its reflections.'),
+    ('Jamais envoyé : nom, adresse, fichier de l’ordinateur. Le numéro du bilan est tiré au hasard à chaque séance.',
+     'Never sent: names, addresses, files from the computer. The report number is random and changes every session.'),
     ('Sans Internet, le bilan est abandonné, rien n’est gardé pour plus tard. Tu peux changer d’avis à tout moment dans la page « i ».',
      'Without Internet the report is discarded, nothing is kept for later. You can change your mind at any time on the “i” page.'),
     ('Non merci', 'No thanks'),

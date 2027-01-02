@@ -1,7 +1,11 @@
 """Diagnostic ciblé PC Direct. Images analysées BGR en RAM, sans dessin ni capture du bureau.
-Un seul lot figé par clic. Aucun lien avec les bilans automatiques.
+Un lot figé par clic. Sans clic : un lot par souci, envoyés à la fermeture, seulement avec un « Oui » aux bilans automatiques (utilisateur, 02/01/2027).
 """
+import io
 import json
+import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -29,8 +33,13 @@ def facultatif(f):
     return appeler
 
 
+REPOS = 60.                     # secondes : le meme souci sur le meme bord ne redonne pas des images identiques
+
+
 class Suivi:
     def __init__(self):
+        self.contexte = None    # pose par guidage : rend (version, modele, tube)
+        self.attente, self.fils = [], []        # archives prêtes, gardees en memoire d'une tentative a l'autre
         self.lock = threading.RLock()
         self.reset()
 
@@ -43,6 +52,8 @@ class Suivi:
             self.cible = None
             self.origine_pile = None
             self.ouvert = set()
+            self.sauts = []
+            self.partis = {}
 
     @facultatif
     def duree(self, cle, duree):
@@ -125,12 +136,74 @@ class Suivi:
         reglages = tuple(trame[1][k] for k in ('focus','exposition','gain','luminosite'))
         self.image(cible, im, reglages, guide.flux.origine(), 'controle', rejet='non_confirme')
 
+    @facultatif
+    def saut(self, cible, paire, reglages, centre, phase, echelle=None):
+        """Une mesure change alors que rien ne bouge : les deux images qui se contredisent (testeur, 02/01/2027).
+        paire : [(image, (x, y, rayon)), (image, (x, y, rayon))]. Elles remplacent les precedentes."""
+        if cible not in CIBLES or len(paire) != 2 or any(im is None or im.ndim != 3 for im, _ in paire):
+            return
+        cles = 'focus', 'exposition', 'gain', 'luminosite'
+        sauts = [(im.copy(), dict(cible=cible, phase=phase, t_s=round(time.monotonic()-self.t0, 3), rejet='saut',
+                                  centre_image_px=list(map(float, centre)), echelle=None if echelle is None else float(echelle),
+                                  cercle=list(map(float, lu[:3])), taille=list(map(int, im.shape[1::-1])),
+                                  **{k: None if v is None else int(v) for k, v in zip(cles, reglages)})) for im, lu in paire]
+        with self.lock:
+            self.sauts = sauts
+        self.souci('saut', cible)
+
     def deja(self, cible):
         """Vrai si ce bord a deja ete a montrer pendant la seance : le pointage est difficile."""
         with self.lock:
             avant = cible in self.ouvert
             self.ouvert.add(cible)
-            return avant
+        self.souci('pointage', cible)
+        return avant
+
+    @facultatif
+    def souci(self, sorte, cible):
+        """Images du souci, preparees tout de suite en arriere-plan, envoyees a la fermeture. Rien sans l'accord au texte des bilans."""
+        import bilan
+        ident = bilan.images_permises()
+        with self.lock:
+            t = time.monotonic()
+            if ident is None or self.contexte is None or t - self.partis.get((sorte, cible), -REPOS) < REPOS:
+                return
+            lot = self.lot(*self.contexte(), saut=sorte == 'saut')
+            if not lot[1] or lot[0]['cible'] != cible:
+                return
+            self.partis[sorte, cible] = t
+            lot[0].update(origine='automatique', souci=sorte, bilan=ident)
+            fil = threading.Thread(target=self._preparer, args=(lot,), daemon=True)
+            self.fils.append(fil)
+            fil.start()
+            return fil
+
+    @facultatif
+    def _preparer(self, lot):
+        tampon = io.BytesIO()
+        archive(lot, tampon, QUALITE)
+        if tampon.tell() <= 10 * 1024**2:
+            self.attente.append(tampon.getvalue())
+
+    @facultatif
+    def finir(self, lancer=subprocess.Popen):
+        """Fermeture, avant que le bilan soit clos : un processus a part envoie tout, puis efface son dossier."""
+        import bilan
+        for fil in self.fils:
+            fil.join(5.)
+        lots, self.attente, self.fils = self.attente, [], []
+        if not lots or bilan.images_permises() is None:         # accord relu au moment d'envoyer
+            return
+        d = Path(tempfile.mkdtemp(prefix='ocal-soucis-'))
+        try:
+            for i, z in enumerate(lots):
+                (d / ('%03d.zip' % i)).write_bytes(z)
+            options = dict(creationflags=0x08000008) if sys.platform == 'win32' else dict(start_new_session=True)
+            return lancer([sys.executable, '-B', str(Path(__file__).resolve().with_name('envoi_fin.py')), str(d), str(chemin_transport())],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options)
+        except Exception:
+            shutil.rmtree(d, ignore_errors=True)
+            raise
 
     def fin_point(self):
         with self.lock:
@@ -138,11 +211,13 @@ class Suivi:
                 self.duree('attente_pointage_s', time.monotonic()-self.debut_point)
                 self.debut_point = None
 
-    def lot(self, version, modele, tube, trame=None):
+    def lot(self, version, modele, tube, trame=None, saut=True):
         """Trois images au plus. trame : celle du bord en echec, toujours du lot."""
         with self.lock:
             vues = self.images + ([self.point] if self.point else [])
-            cible = trame[1]['cible'] if trame is not None else self.cible
+            if saut and self.sauts and self.debut_point is None:         # sauf si un bord est en train d'etre montre
+                vues, trame = list(self.sauts), None
+            cible = vues[0][1]['cible'] if vues and vues[0][1].get('rejet') == 'saut' else trame[1]['cible'] if trame is not None else self.cible
             vues = [v for v in vues if v[1]['cible'] == cible]      # un seul bord par envoi, celui qui pose probleme
             if trame is not None and not any(im is trame[0] for im, _ in vues):
                 vues = vues[-2:] + [trame]
@@ -160,7 +235,10 @@ class Suivi:
 SUIVI = Suivi()
 
 
-def archive(lot, chemin):
+QUALITE = 92                    # images automatiques : dix fois plus legeres, bords intacts a l'oeil ; le bouton reste sans perte
+
+
+def archive(lot, chemin, qualite=None):
     journal, vues = lot
     if not vues:
         raise ValueError('empty')
@@ -170,6 +248,8 @@ def archive(lot, chemin):
             # WebP sans perte (qualité >100). PNG si OpenCV ne fournit pas WebP.
             ext, opt = ('.webp',[cv2.IMWRITE_WEBP_QUALITY,101]) if cv2.haveImageWriter('.webp') else ('.png',[cv2.IMWRITE_PNG_COMPRESSION,2])
             nom = 'image_%d%s' % (i,ext)
+            if qualite:
+                opt = [cv2.IMWRITE_WEBP_QUALITY, qualite] if ext == '.webp' else opt
             ok, png = cv2.imencode(ext, im, opt)
             if not ok:
                 raise ValueError('encode')
@@ -178,14 +258,18 @@ def archive(lot, chemin):
         z.writestr('journal.json', json.dumps(dict(journal,images=images),allow_nan=False))
 
 
+def chemin_transport():
+    dossier = Path(__file__).resolve().parent
+    chemin = dossier / 'envoi_images.py'
+    if not chemin.is_file() and (dossier/'fabriquer.py').is_file():
+        chemin = dossier.parent / 'diagnostic-bords' / 'envoi_images.py'
+    return chemin
+
+
 def envoyer(lot, dire, transport=None):
     if transport is None:
         import importlib.util
-        dossier = Path(__file__).resolve().parent
-        chemin = dossier / 'envoi_images.py'
-        if not chemin.is_file() and (dossier/'fabriquer.py').is_file():
-            chemin = dossier.parent / 'diagnostic-bords' / 'envoi_images.py'
-        spec = importlib.util.spec_from_file_location('envoi_images',chemin)
+        spec = importlib.util.spec_from_file_location('envoi_images',chemin_transport())
         transport = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(transport)
     with tempfile.TemporaryDirectory(prefix='ocal-cible-') as d:

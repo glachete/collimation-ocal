@@ -553,17 +553,21 @@ class Info:
 
 
 TEXTE_ACCORD = (       # montre a utilisateur avant publication (29/12)
-    'À la fin de chaque séance, réussie, arrêtée ou en erreur, le programme peut envoyer un bilan à son auteur, dans un formulaire '
-    'Google. C’est une contribution volontaire à l’amélioration du logiciel. Tes réussites comme tes échecs nous sont utiles.',
+    'Ces rapports servent à améliorer le programme, tes réussites comme tes échecs. À la fin de chaque séance, un bilan part à son '
+    'auteur, dans un formulaire Google. Si tu ne veux pas, décoche la case avant de continuer.',
     'Envoyé : version, système, modèle d’OCAL, F et D du télescope, durée de chaque étape, recherches des bords, réglages de '
     'lumière, écarts mesurés, alertes « même bord », résultat du test de rotation, raison si l’OCAL n’est pas vu, boutons utilisés '
     'et résultat.',
-    'Jamais envoyé : image, nom, adresse, fichier de l’ordinateur. Le numéro du bilan est tiré au hasard à chaque séance.',
+    'Si un bord est mal lu, si la mesure saute ou si tu dois montrer un bord : les images de l’OCAL concernées partent avec le bilan. On y voit l’intérieur du télescope, avec ses reflets.',
+    'Jamais envoyé : nom, adresse, fichier de l’ordinateur. Le numéro du bilan est tiré au hasard à chaque séance.',
     'Sans Internet, le bilan est abandonné, rien n’est gardé pour plus tard. Tu peux changer d’avis à tout moment dans la page « i ».')
 
 
-def rendre_accord(accord, survol=None):
-    """Question des bilans automatiques. Le bouton mis en avant est « Non ». Rend (image, zones cliquables)."""
+CASE_ACCORD = 'Envoyer ces rapports'
+
+
+def rendre_accord(coche, survol=None):
+    """Question des bilans automatiques, case a decocher. Rend (image, zones cliquables)."""
     m = 22
     lignes = []
     for t in TEXTE_ACCORD:
@@ -576,15 +580,17 @@ def rendre_accord(accord, survol=None):
         if t:
             c.texte(m, y, t, 19, TEXTE)
         y += 28 if t else 12
-    c.texte(m, y + 14, 'Bilans automatiques activés' if accord else 'Bilans automatiques désactivés', 19, BLANC, True)
-    y, x = h - m - 52, m
-    for ev, t in (('non', 'Non merci'), ('oui', 'Oui, je participe')):
-        l, s, principal = large(t, 20, True) + 52, survol == ev, ev == 'non'
-        zones.append((x, y, x + l, y + 52, ev))
-        c.carte(x, y, x + l, y + 52, (melange(CYAN, BLANC, .35) if s else CYAN) if principal else SURVOL if s else CARTE,
-                None if principal else BORD, 26, 0 if principal else 1)
-        c.texte(x + l / 2, y + 26, t, 20, HAUT if principal else BLANC, True, 'mm')
-        x += l + 9
+    s = survol == 'coche'
+    c.carte(m, y + 2, m + 28, y + 30, CYAN if coche else CARTE, CYAN if s or coche else TEXTE, 7, 2)
+    if coche:
+        c.coche(m + 14, y + 16, 9, HAUT)
+    c.texte(m + 40, y + 16, CASE_ACCORD, 20, BLANC, True, 'lm')
+    zones.append((m, y - 4, L - m, y + 36, 'coche'))
+    y, t = h - m - 52, 'Continuer'
+    l = large(t, 20, True) + 52
+    zones.append((m, y, m + l, y + 52, 'ok'))
+    c.carte(m, y, m + l, y + 52, melange(CYAN, BLANC, .35) if survol == 'ok' else CYAN, None, 26, 0)
+    c.texte(m + l / 2, y + 26, t, 20, HAUT, True, 'mm')
     return c.im.resize((L, round(h)), Image.LANCZOS), zones
 
 
@@ -643,9 +649,11 @@ class Maj(Info):
 
 
 class Accord(Info):
-    """Question des bilans automatiques. Fermer sans repondre vaut « Non » la premiere fois, et ne change rien ensuite."""
+    """Question des bilans automatiques : case cochee d'office (utilisateur, 02/01/2027), rien ne part avant « Continuer ».
+    Un « Non » a ce texte reste decoche dans la page « i ». Fermer sans repondre vaut « Non » la premiere fois, et ne change rien ensuite."""
     def __init__(self, root, accord, choisir):
         self.accord, self.choisir = accord, choisir
+        self.coche = accord() is not False
         super().__init__(root, lambda: (), lambda: False, None)
         root.update_idletasks()
         self.f.geometry('+%d+%d' % (root.winfo_x(), root.winfo_y() + 60))
@@ -659,12 +667,15 @@ class Accord(Info):
         self.f.destroy()
 
     def cliquer(self, ev):
-        if ev:
-            self.choisir(ev == 'oui')
+        if ev == 'coche':
+            self.coche = not self.coche
+            self.dessiner()
+        elif ev:
+            self.choisir(self.coche)
             self.f.destroy()
 
     def dessiner(self):
-        etat = self.accord(), self.survol, langue.active()
+        etat = self.coche, self.survol, langue.active()
         if etat != self.etat:
             self.etat = etat
             self.f.title(tr('Bilans automatiques'))

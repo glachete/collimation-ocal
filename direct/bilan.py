@@ -19,8 +19,9 @@ import telescope
 
 SCHEMA = 'ocal.bilan.1'
 FICHIER = donnees.fichier('bilans.json')
-TEXTE = 3                       # version du texte accepte : un « Oui » donne a un texte plus ancien est redemande (31/12, 02/01)
 MODE = 'direct' if hasattr(diagnostic, 'EDITION') else 'ocalqt'
+# Version du texte accepte : un « Oui » donne a un texte plus ancien est redemande (31/12, 02/01). PC direct : 4, images des soucis.
+TEXTE = 4 if MODE == 'direct' else 3
 ETAPES = 60                     # au-dela, celles du milieu deviennent « etapes_omises » : la derniere reste la vraie
 LISTE = 40                      # changements de lumiere, gestes : les premiers et les derniers
 BORDS = ('po', 'secondaire', 'primaire')
@@ -80,7 +81,8 @@ def accord():
     """True, False, ou None tant que la question n'a pas eu de reponse."""
     d = donnees.lire(FICHIER)
     v = d.get('accord') if isinstance(d, dict) else None
-    if v is True and d.get('texte') != TEXTE:
+    # PC direct, texte 4 : la question est reposee a tout le monde, « Non » compris (utilisateur, 02/01/2027).
+    if (v is True or MODE == 'direct') and isinstance(v, bool) and d.get('texte') != TEXTE:
         return None
     return v if isinstance(v, bool) else None
 
@@ -304,6 +306,12 @@ def noter(texte):
                 _partir(b.clore(resultat))
     except Exception:
         fermer()
+
+
+def images_permises():
+    """Numero de la seance si les images des soucis peuvent partir (PC direct) : seance reelle en cours et « Oui » au texte actuel."""
+    with _verrou:
+        return _cours.id if MODE == 'direct' and _cours is not None and accord() is True else None
 
 
 def finir(arret, attendre=4.):

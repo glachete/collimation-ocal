@@ -59,13 +59,16 @@ FR | EN at the top of the panel. "Report a problem", on the "i" page, sends a re
 only when you click.
 
 Automatic reports, if you agree
-Off by default. The question is asked at first launch, and you can change your
-mind at any time on the "i" page. It is a voluntary contribution: successes and
-failures both help us improve the program.
+They help improve the program, successes and failures alike. The box is ticked at first
+launch: untick it if you do not want this. Nothing is sent before you answer, and you
+can change your mind at any time on the "i" page.
 Sent at the end of the session: version, system, OCAL model, F and D, time per
 step, edge searches, light, offsets, “same edge” alerts,
 rotation test result, reason if the OCAL is not seen, buttons used and result.
-Never pictures, names or addresses. Without Internet the report is discarded.
+If an edge is misread, if the measurement jumps or if you have to show an edge: the
+OCAL pictures concerned are sent with the report, after closing. They show the
+inside of the telescope, with its reflections.
+Never names or addresses. Without Internet, nothing is kept for later.
 A sent report carries no name, so it cannot be found and deleted.
 
 Your settings stay in the donnees folder. A new version installed in another folder takes

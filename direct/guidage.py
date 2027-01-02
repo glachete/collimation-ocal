@@ -578,6 +578,8 @@ class Panneau(threading.Thread):
                     if choix is None:
                         verrou.release()
                         return 'Envoi annulé.'
+                    if any(m.get('rejet') == 'saut' for _, m in lot[1]):
+                        trame = None            # le rapport montre le meme bord que les images jointes
                     if choix == 'images':       # une petite image dans le rapport : elle arrive meme si la suite est coupee
                         petit = capture_ocal.preparer(texte, trame or lot[1][-1], envoi.MAXI)
                         if petit:
@@ -1308,12 +1310,25 @@ class Guide:
         self._contextes_ocal[cle] = self.ctx_ocal = ctx
         log('Pointage confirmé sur capteur', self.cible, r)
 
+    def garder_saut(self, cible, paire, phase, centre=None, echelle=None):
+        """Pour le rapport seulement : aucune mesure n'en depend."""
+        try:
+            reglages = []
+            for k in (F, E, GAIN, LUM):
+                try:
+                    reglages.append(int(self.get(k)))
+                except Exception:
+                    reglages.append(None)
+            diag_cible.SUIVI.saut(cible, paire, reglages, self.flux.centre_image() if centre is None else centre, phase, echelle)
+        except Exception as exc:
+            log('Images du saut non gardees', type(exc).__name__)
+
     def etapes_stable(self, n=7):
         """Mesure de controle, main retiree : mediane de n images ; centre a 1 px pres et rayon a 1,5 px pres."""
         c = self.cible
         essais, refus = 0, False
         while essais < 3:
-            vals, t = [], time.monotonic()
+            vals, t, vues = [], time.monotonic(), []
             while len(vals) < n and time.monotonic() - t < MO.patience(8, n):
                 try:
                     m = self.etapes_rapide()
@@ -1324,6 +1339,7 @@ class Guide:
                     break
                 if m is not None:
                     vals.append(m[c])
+                    vues.append(getattr(self, 'derniere_image', None))
             if vals is None:
                 continue
             provisoire = getattr(getattr(self, 'ctx_ocal', None), 'montre', False) is True
@@ -1349,6 +1365,8 @@ class Guide:
                     self.ui.dist('%s : %+.1f / %+.1f px' % (c, med[0], med[1]))
                     return {'primaire': None, 'secondaire': None, c: med}
                 log('Instable', c, np.ptp(a, axis=0).round(2).tolist())
+                axe = int(np.argmax(np.ptp(a, axis=0)[:3]))
+                self.garder_saut(c, [(vues[int(f(a[:, axe]))], vals[int(f(a[:, axe]))]) for f in (np.argmin, np.argmax)], 'controle')
                 self.dire(PHRASES['instable_' + c], garder=False)
             else:       # rien ne bouge : c'est le bord qui est mal lu (16/12, message trompeur)
                 refus = True
@@ -1356,6 +1374,8 @@ class Guide:
             # Le rapport montre ce bord, au moment ou il n'est pas lu (29/12 : l'image jointe etait celle de l'autre miroir).
             capture_ocal.retenir_echec(self, sys.modules[__name__], c, getattr(self, 'derniere_image', None))
             diag_cible.SUIVI.controle(self, getattr(self, 'derniere_image', None), c)
+            if refus:
+                diag_cible.SUIVI.souci('illisible', c)
             time.sleep(1.5)
         raise FX.ContourIllisible('Bord du %s mal lu : trop décalé ou mal éclairé' % c if refus else 'Mesure du bord instable')
 
@@ -2756,6 +2776,7 @@ class Guide:
         self.mo = mesure_ocal
         self._reflet_seance = self._rond = None
         diag_cible.SUIVI.reset()
+        diag_cible.SUIVI.contexte = lambda: (maj.VERSION, MO.famille, telescope.lire())
         self.ui.trame_ocal = self.ui.trame_echec = None     # jamais l'image d'une autre seance ou d'un autre tube
         log('Demarrage saisie du telescope')      # derniere etape atteinte, reprise par le rapport (27/12)
         if not self.telescope_connu():
@@ -3391,6 +3412,7 @@ class GuideOeil(Guide):
                                 self._po_lu = centre
                     except ValueError as exc:
                         log('Rotation : bord illisible', k, exc)
+                        diag_cible.SUIVI.souci('rotation', 'po')
                         if not k:
                             raise
                         note, refus = 'Bord du porte-oculaire illisible, même après un nouveau réglage : éclaire mieux, sans changer la lumière pendant le test, et vérifie que l’OCAL est bien enfoncé. Ne le tourne pas davantage. ', refus + 1
@@ -4057,6 +4079,7 @@ class GuideOeil(Guide):
                 return {}
             if SY.AUTONOME:                # image sans cercles, centre et echelle connus
                 im, repere = o.image_nue(self.w)
+                self.vue_nue = im, repere
                 return affichage_ocal.mesure(im, vert, repere, guide=self)
             return affichage_ocal.mesure(o.image(self.w, plein_ecran=False), vert, guide=self)
         except (ValueError, np.linalg.LinAlgError) as exc:
@@ -4184,6 +4207,7 @@ class GuideOeil(Guide):
         sans_geste = getattr(self, 'sans_geste', False)
         auto = phrase != 'oeil_encore' and not sans_geste and not self.pointage_en_attente()
         origine, geste, loin = None, (), 0          # geste : vis demandees a l'image precedente ; loin : images de suite ailleurs
+        cotes = {}
         vu, bons, bascules = None, False, []        # vu : derniere image ou les deux bords sont lus ; bascules : bon <-> pas bon
         self.dire(PHRASES[phrase])
         if test or (not vis.appris and phrase == 'oeil' and not isinstance(getattr(self, 'source', None), FX.Flux)):         # une seule fois par telescope
@@ -4314,6 +4338,13 @@ class GuideOeil(Guide):
                 auto = loin >= SUITE
             avant, bons = bons, bool(PO.bords_ok(reste_d, reste_b, marges))      # numpy.bool ne se multiplie pas (29/12)
             bascules = [t for t in bascules + [instant] * (avant != bons) if instant - t < 10]
+            if avant != bons and 'disque' in m and 'noir' in m and getattr(self, 'vue_nue', None):
+                cotes[bons] = self.vue_nue, m                           # une image de chaque cote de la bascule
+                if len(bascules) >= 4 and len(cotes) == 2:
+                    (v0, m0), (v1, m1) = cotes.values()
+                    quoi = max(('disque', 'noir'), key=lambda k: np.max(np.abs(np.subtract(m0[k][:2], m1[k][:2]))))
+                    self.garder_saut({'disque': 'primaire', 'noir': 'secondaire'}[quoi], [(v0[0], m0[quoi]), (v1[0], m1[quoi])],
+                                     'affichage', v1[1][:2], v1[1][2])
             stable = serie.ajouter(instant, (*xy, *bord) if bons else None)
             # Indications provisoires sur l'écran, contrôle sur capteur avant l'étape 4.
             s1 = position.ajouter(instant, bord[:1] if bord is not None else None)
@@ -4472,6 +4503,7 @@ def seance(events, ui, vivante):
                 ui.fin()
                 if not SY.MAC:
                     ui.join(timeout=2.)
+                diag_cible.SUIVI.finir()
                 bilan.finir(ARRET.is_set())
         if not SY.AUTONOME and g and getattr(g, 'w', None) is not None and not ARRET.is_set() and g.par_vis:
             try:
