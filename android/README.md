@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.38 · bêta
+# Collimation OCAL · Android 0.9.39 · bêta
 
 [English below](#english)
 
@@ -6,10 +6,13 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.38 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.39 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
+- Porte-oculaire : si l’application a d’abord pris un miroir pour lui, elle reconnaît le bord plus grand autour et se corrige.
+- Netteté : toute la plage de la caméra est cherchée pour les trois bords, porte-oculaire très proche compris.
+- Primaire à montrer à la main : la netteté est faite avant de te demander les points.
 - Contrôle final annoncé comme automatique, en deux temps : l’image peut s’assombrir, il n’y a rien à faire. La hauteur du secondaire est toujours donnée à la fin.
 - Trois lignes en direct pendant la séance : ce que l’application mesure, ce qu’elle voit et ses doutes, en orange.
 - Porte-oculaire : toutes les mises au point sont comparées avant de choisir. Le cercle trouvé t’est montré une fois par télescope : **C’est bon** s’il suit le bord, sinon touche quatre points.
@@ -53,10 +56,13 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.38 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.39 still needs testing on a phone.
 
 New, same as on PC:
 
+- Focuser: if the app first mistook a mirror for it, it now recognises the larger edge around it and corrects itself.
+- Sharpness: the whole focus range of the camera is searched for all three edges, including a very close focuser.
+- Showing the primary by hand: the image is focused before you are asked for the points.
 - The final check is announced as automatic, in two parts: the image may get darker, there is nothing to do. The secondary height is always given at the end.
 - Three live lines during the session: what the app measures, what it sees and its doubts, in orange.
 - Focuser: all focus positions are compared before choosing. The circle found is shown to you once per telescope: confirm it if it follows the edge, otherwise touch four points.
