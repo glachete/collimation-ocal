@@ -1,4 +1,4 @@
-# Collimation OCAL · Android 0.9.40 · bêta
+# Collimation OCAL · Android 0.9.41 · bêta
 
 [English below](#english)
 
@@ -6,11 +6,12 @@
 
 Au démarrage, si une version plus récente est en ligne, « Télécharger » ouvre le ZIP partagé et « Plus tard » masque le bandeau pour la séance. Hors connexion, la collimation reste disponible.
 
-Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.40 reste à valider sur téléphone.
+Android 10 ou plus récent, processeur ARM, USB hôte et câble de données. Interface en français et en anglais (bouton FR | EN). La 0.9.16 a été essayée sur un Pixel 8 avec un OCAL 4.1 et un Newton 356/1650, jusqu’à la rotation du secondaire. La 0.9.41 reste à valider sur téléphone.
 
 Nouveau, comme sur PC :
 
-- Mesure qui saute : plus aucun conseil de vis tant qu’elle n’est pas stable.
+- Secondaire dans la tolérance : le bouton s’appelle « Continuer » et passe directement à la suite.
+- Mesure qui saute d’un bord à son voisin sans rien toucher : corrigé, même quand le secondaire coupe le reflet du primaire.
 - Porte-oculaire : si l’application a d’abord pris un miroir pour lui, elle reconnaît le bord plus grand autour et se corrige.
 - Netteté : toute la plage de la caméra est cherchée pour les trois bords, porte-oculaire très proche compris.
 - Primaire à montrer à la main : la netteté est faite avant de te demander les points.
@@ -57,11 +58,12 @@ Nouveau, comme sur PC :
 
 At startup, if a newer version is online, Download opens the shared ZIP. Later hides the banner for this session. Collimation works offline.
 
-Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.40 still needs testing on a phone.
+Android 10 or newer, ARM processor, USB host and a data cable. French and English interface (FR | EN button). Version 0.9.16 was tried on a Pixel 8 with an OCAL 4.1 and a 356/1650 Newtonian, up to the secondary rotation. Version 0.9.41 still needs testing on a phone.
 
 New, same as on PC:
 
-- Jumping measurement: no screw advice until it is stable.
+- Secondary within tolerance: the button reads “Continue” and goes straight to the next step.
+- Measurement jumping between two neighbouring edges with nothing touched: fixed, even when the secondary cuts the primary reflection.
 - Focuser: if the app first mistook a mirror for it, it now recognises the larger edge around it and corrects itself.
 - Sharpness: the whole focus range of the camera is searched for all three edges, including a very close focuser.
 - Showing the primary by hand: the image is focused before you are asked for the points.
